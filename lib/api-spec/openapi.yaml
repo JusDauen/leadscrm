@@ -1,22 +1,31 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Referral CRM API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: contacts
+    description: Contact management
+  - name: referrals
+    description: Referral management
+  - name: communications
+    description: Communications (email, call, text)
+  - name: fees
+    description: Fee and commission tracking
+  - name: dashboard
+    description: Dashboard aggregates
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +33,464 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ---- CONTACTS ----
+  /contacts:
+    get:
+      operationId: listContacts
+      tags: [contacts]
+      summary: List all contacts
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [referrer, prospect, client, partner]
+      responses:
+        "200":
+          description: List of contacts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Contact"
+    post:
+      operationId: createContact
+      tags: [contacts]
+      summary: Create a contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+
+  /contacts/{id}:
+    get:
+      operationId: getContact
+      tags: [contacts]
+      summary: Get a contact
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Contact
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateContact
+      tags: [contacts]
+      summary: Update a contact
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+    delete:
+      operationId: deleteContact
+      tags: [contacts]
+      summary: Delete a contact
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ---- REFERRALS ----
+  /referrals:
+    get:
+      operationId: listReferrals
+      tags: [referrals]
+      summary: List all referrals
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, active, closed, lost]
+        - name: contactId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of referrals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Referral"
+    post:
+      operationId: createReferral
+      tags: [referrals]
+      summary: Create a referral
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReferralInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Referral"
+
+  /referrals/{id}:
+    get:
+      operationId: getReferral
+      tags: [referrals]
+      summary: Get a referral
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Referral
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Referral"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateReferral
+      tags: [referrals]
+      summary: Update a referral
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReferralUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Referral"
+    delete:
+      operationId: deleteReferral
+      tags: [referrals]
+      summary: Delete a referral
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ---- COMMUNICATIONS ----
+  /communications:
+    get:
+      operationId: listCommunications
+      tags: [communications]
+      summary: List communications
+      parameters:
+        - name: contactId
+          in: query
+          schema:
+            type: integer
+        - name: referralId
+          in: query
+          schema:
+            type: integer
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [email, call, text]
+      responses:
+        "200":
+          description: List of communications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Communication"
+    post:
+      operationId: createCommunication
+      tags: [communications]
+      summary: Log a communication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommunicationInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Communication"
+
+  /communications/{id}:
+    get:
+      operationId: getCommunication
+      tags: [communications]
+      summary: Get a communication
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Communication
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Communication"
+    patch:
+      operationId: updateCommunication
+      tags: [communications]
+      summary: Update a communication
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommunicationUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Communication"
+    delete:
+      operationId: deleteCommunication
+      tags: [communications]
+      summary: Delete a communication
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ---- FEES ----
+  /fees:
+    get:
+      operationId: listFees
+      tags: [fees]
+      summary: List fees and commissions
+      parameters:
+        - name: referralId
+          in: query
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, paid, overdue, waived]
+      responses:
+        "200":
+          description: List of fees
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Fee"
+    post:
+      operationId: createFee
+      tags: [fees]
+      summary: Create a fee record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fee"
+
+  /fees/{id}:
+    get:
+      operationId: getFee
+      tags: [fees]
+      summary: Get a fee
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Fee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fee"
+    patch:
+      operationId: updateFee
+      tags: [fees]
+      summary: Update a fee
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fee"
+    delete:
+      operationId: deleteFee
+      tags: [fees]
+      summary: Delete a fee
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ---- DASHBOARD (wow endpoints) ----
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get dashboard summary stats
+      responses:
+        "200":
+          description: Summary stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/recent-activity:
+    get:
+      operationId: getRecentActivity
+      tags: [dashboard]
+      summary: Recent activity feed
+      responses:
+        "200":
+          description: Recent activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
+  /dashboard/fee-summary:
+    get:
+      operationId: getFeeSummary
+      tags: [dashboard]
+      summary: Financial overview — fees by status
+      responses:
+        "200":
+          description: Fee summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeSummary"
+
+  /dashboard/referral-pipeline:
+    get:
+      operationId: getReferralPipeline
+      tags: [dashboard]
+      summary: Referral counts by status
+      responses:
+        "200":
+          description: Pipeline breakdown
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PipelineStage"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +498,365 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    # --- Contact ---
+    Contact:
+      type: object
+      required: [id, firstName, lastName, email, type, createdAt]
+      properties:
+        id:
+          type: integer
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: ["string", "null"]
+        company:
+          type: ["string", "null"]
+        type:
+          type: string
+          enum: [referrer, prospect, client, partner]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ContactInput:
+      type: object
+      required: [firstName, lastName, email, type]
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        company:
+          type: string
+        type:
+          type: string
+          enum: [referrer, prospect, client, partner]
+        notes:
+          type: string
+
+    ContactUpdate:
+      type: object
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: ["string", "null"]
+        company:
+          type: ["string", "null"]
+        type:
+          type: string
+          enum: [referrer, prospect, client, partner]
+        notes:
+          type: ["string", "null"]
+
+    # --- Referral ---
+    Referral:
+      type: object
+      required: [id, title, status, referrerId, createdAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, active, closed, lost]
+        referrerId:
+          type: integer
+        prospectId:
+          type: ["integer", "null"]
+        dealValue:
+          type: ["number", "null"]
+        closedAt:
+          type: ["string", "null"]
+          format: date-time
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        referrerName:
+          type: ["string", "null"]
+        prospectName:
+          type: ["string", "null"]
+
+    ReferralInput:
+      type: object
+      required: [title, referrerId]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum: [pending, active, closed, lost]
+        referrerId:
+          type: integer
+        prospectId:
+          type: integer
+        dealValue:
+          type: number
+        notes:
+          type: string
+
+    ReferralUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, active, closed, lost]
+        referrerId:
+          type: integer
+        prospectId:
+          type: ["integer", "null"]
+        dealValue:
+          type: ["number", "null"]
+        closedAt:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+
+    # --- Communication ---
+    Communication:
+      type: object
+      required: [id, type, contactId, subject, body, direction, createdAt]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [email, call, text]
+        contactId:
+          type: integer
+        referralId:
+          type: ["integer", "null"]
+        subject:
+          type: string
+        body:
+          type: string
+        direction:
+          type: string
+          enum: [inbound, outbound]
+        duration:
+          type: ["integer", "null"]
+          description: Call duration in seconds
+        status:
+          type: string
+          enum: [sent, received, missed, draft]
+        contactName:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    CommunicationInput:
+      type: object
+      required: [type, contactId, subject, body, direction]
+      properties:
+        type:
+          type: string
+          enum: [email, call, text]
+        contactId:
+          type: integer
+        referralId:
+          type: integer
+        subject:
+          type: string
+        body:
+          type: string
+        direction:
+          type: string
+          enum: [inbound, outbound]
+        duration:
+          type: integer
+        status:
+          type: string
+          enum: [sent, received, missed, draft]
+
+    CommunicationUpdate:
+      type: object
+      properties:
+        subject:
+          type: string
+        body:
+          type: string
+        status:
+          type: string
+          enum: [sent, received, missed, draft]
+        duration:
+          type: ["integer", "null"]
+
+    # --- Fee ---
+    Fee:
+      type: object
+      required: [id, referralId, type, amount, status, payableTo, createdAt]
+      properties:
+        id:
+          type: integer
+        referralId:
+          type: integer
+        type:
+          type: string
+          enum: [referral_fee, commission, bonus, other]
+        amount:
+          type: number
+        currency:
+          type: string
+        status:
+          type: string
+          enum: [pending, paid, overdue, waived]
+        payableTo:
+          type: string
+          description: Name or entity to receive the fee
+        payableToContactId:
+          type: ["integer", "null"]
+        dueDate:
+          type: ["string", "null"]
+          format: date-time
+        paidAt:
+          type: ["string", "null"]
+          format: date-time
+        notes:
+          type: ["string", "null"]
+        referralTitle:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    FeeInput:
+      type: object
+      required: [referralId, type, amount, payableTo]
+      properties:
+        referralId:
+          type: integer
+        type:
+          type: string
+          enum: [referral_fee, commission, bonus, other]
+        amount:
+          type: number
+        currency:
+          type: string
+        status:
+          type: string
+          enum: [pending, paid, overdue, waived]
+        payableTo:
+          type: string
+        payableToContactId:
+          type: integer
+        dueDate:
+          type: string
+        notes:
+          type: string
+
+    FeeUpdate:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [referral_fee, commission, bonus, other]
+        amount:
+          type: number
+        status:
+          type: string
+          enum: [pending, paid, overdue, waived]
+        payableTo:
+          type: string
+        payableToContactId:
+          type: ["integer", "null"]
+        dueDate:
+          type: ["string", "null"]
+        paidAt:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+
+    # --- Dashboard ---
+    DashboardSummary:
+      type: object
+      required: [totalReferrals, activeReferrals, totalContacts, totalFeesOwed, totalFeesPaid, totalDealValue]
+      properties:
+        totalReferrals:
+          type: integer
+        activeReferrals:
+          type: integer
+        totalContacts:
+          type: integer
+        totalFeesOwed:
+          type: number
+        totalFeesPaid:
+          type: number
+        totalDealValue:
+          type: number
+        overdueFeesCount:
+          type: integer
+
+    ActivityItem:
+      type: object
+      required: [id, type, description, createdAt]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [referral_created, referral_updated, communication_logged, fee_created, fee_paid, contact_created]
+        description:
+          type: string
+        entityId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    FeeSummary:
+      type: object
+      required: [pending, paid, overdue, waived]
+      properties:
+        pending:
+          type: number
+        paid:
+          type: number
+        overdue:
+          type: number
+        waived:
+          type: number
+
+    PipelineStage:
+      type: object
+      required: [status, count, totalValue]
+      properties:
+        status:
+          type: string
+        count:
+          type: integer
+        totalValue:
+          type: number

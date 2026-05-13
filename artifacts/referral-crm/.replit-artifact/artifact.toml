@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Referral CRM"
+version = "1.0.0"
+id = "artifacts/referral-crm"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21094
+
+[services.development]
+run = "pnpm --filter @workspace/referral-crm run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/referral-crm", "run", "build" ]
+publicDir = "artifacts/referral-crm/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21094"
+BASE_PATH = "/"
