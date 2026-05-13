@@ -132,7 +132,7 @@ export default function Dashboard() {
             ) : (
               <ResponsiveContainer width="100%" height={200}>
                 <BarChart data={pipeline ?? []} barSize={28}>
-                  <XAxis dataKey="status" tick={{ fontSize: 12, textTransform: "capitalize" }} axisLine={false} tickLine={false} />
+                  <XAxis dataKey="status" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 12 }} axisLine={false} tickLine={false} allowDecimals={false} />
                   <Tooltip
                     formatter={(value: number, name: string) => [value, name === "count" ? "Referrals" : "Value"]}

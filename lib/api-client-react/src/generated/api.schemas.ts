@@ -16,6 +16,7 @@ export const ContactType = {
   prospect: "prospect",
   client: "client",
   partner: "partner",
+  agent: "agent",
 } as const;
 
 export interface Contact {
@@ -42,6 +43,7 @@ export const ContactInputType = {
   prospect: "prospect",
   client: "client",
   partner: "partner",
+  agent: "agent",
 } as const;
 
 export interface ContactInput {
@@ -62,6 +64,7 @@ export const ContactUpdateType = {
   prospect: "prospect",
   client: "client",
   partner: "partner",
+  agent: "agent",
 } as const;
 
 export interface ContactUpdate {
@@ -97,6 +100,8 @@ export interface Referral {
   /** @nullable */
   prospectId?: number | null;
   /** @nullable */
+  agentId?: number | null;
+  /** @nullable */
   dealValue?: number | null;
   /** @nullable */
   closedAt?: string | null;
@@ -108,6 +113,8 @@ export interface Referral {
   referrerName?: string | null;
   /** @nullable */
   prospectName?: string | null;
+  /** @nullable */
+  agentName?: string | null;
 }
 
 export type ReferralInputStatus =
@@ -126,6 +133,7 @@ export interface ReferralInput {
   status?: ReferralInputStatus;
   referrerId: number;
   prospectId?: number;
+  agentId?: number;
   dealValue?: number;
   notes?: string;
 }
@@ -148,6 +156,8 @@ export interface ReferralUpdate {
   referrerId?: number;
   /** @nullable */
   prospectId?: number | null;
+  /** @nullable */
+  agentId?: number | null;
   /** @nullable */
   dealValue?: number | null;
   /** @nullable */
@@ -408,6 +418,110 @@ export interface PipelineStage {
   totalValue: number;
 }
 
+export type ReferralUpdateRequestStatus =
+  (typeof ReferralUpdateRequestStatus)[keyof typeof ReferralUpdateRequestStatus];
+
+export const ReferralUpdateRequestStatus = {
+  pending: "pending",
+  submitted: "submitted",
+  expired: "expired",
+} as const;
+
+export interface ReferralUpdateRequest {
+  id: number;
+  referralId: number;
+  agentId: number;
+  token: string;
+  status: ReferralUpdateRequestStatus;
+  /** @nullable */
+  message?: string | null;
+  /** @nullable */
+  agentName?: string | null;
+  /** @nullable */
+  referralTitle?: string | null;
+  createdAt: string;
+}
+
+export interface UpdateRequestInput {
+  message?: string;
+}
+
+export type UpdateRequestPublicStatus =
+  (typeof UpdateRequestPublicStatus)[keyof typeof UpdateRequestPublicStatus];
+
+export const UpdateRequestPublicStatus = {
+  pending: "pending",
+  submitted: "submitted",
+  expired: "expired",
+} as const;
+
+export interface UpdateRequestPublic {
+  id: number;
+  token: string;
+  status: UpdateRequestPublicStatus;
+  /** @nullable */
+  message?: string | null;
+  referralId?: number;
+  referralTitle: string;
+  /** @nullable */
+  referralDescription: string | null;
+  referralStatus: string;
+  agentId?: number;
+  agentName: string;
+  agentEmail?: string;
+  alreadySubmitted?: boolean;
+  createdAt?: string;
+}
+
+export type AgentUpdateSubmissionCurrentStatus =
+  (typeof AgentUpdateSubmissionCurrentStatus)[keyof typeof AgentUpdateSubmissionCurrentStatus];
+
+export const AgentUpdateSubmissionCurrentStatus = {
+  on_track: "on_track",
+  needs_attention: "needs_attention",
+  blocked: "blocked",
+  completed: "completed",
+  lost: "lost",
+} as const;
+
+export interface AgentUpdateSubmission {
+  currentStatus: AgentUpdateSubmissionCurrentStatus;
+  progressNotes: string;
+  nextSteps?: string;
+  expectedCloseDate?: string;
+  blockers?: string;
+}
+
+export type AgentUpdateCurrentStatus =
+  (typeof AgentUpdateCurrentStatus)[keyof typeof AgentUpdateCurrentStatus];
+
+export const AgentUpdateCurrentStatus = {
+  on_track: "on_track",
+  needs_attention: "needs_attention",
+  blocked: "blocked",
+  completed: "completed",
+  lost: "lost",
+} as const;
+
+export interface AgentUpdate {
+  id: number;
+  /** @nullable */
+  requestId?: number | null;
+  referralId: number;
+  agentId: number;
+  /** @nullable */
+  agentName?: string | null;
+  currentStatus: AgentUpdateCurrentStatus;
+  progressNotes: string;
+  /** @nullable */
+  nextSteps?: string | null;
+  /** @nullable */
+  expectedCloseDate?: string | null;
+  /** @nullable */
+  blockers?: string | null;
+  createdAt: string;
+}
+
 export type ListContactsParams = {
   search?: string;
   type?: ListContactsType;
@@ -421,6 +535,7 @@ export const ListContactsType = {
   prospect: "prospect",
   client: "client",
   partner: "partner",
+  agent: "agent",
 } as const;
 
 export type ListReferralsParams = {

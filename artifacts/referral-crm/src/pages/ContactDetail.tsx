@@ -283,6 +283,7 @@ export default function ContactDetail() {
                       <SelectItem value="prospect">Prospect</SelectItem>
                       <SelectItem value="client">Client</SelectItem>
                       <SelectItem value="partner">Partner</SelectItem>
+                      <SelectItem value="agent">Agent</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage /></FormItem>

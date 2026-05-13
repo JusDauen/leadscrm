@@ -14,4 +14,5 @@ export const ContactUpdateType = {
   prospect: "prospect",
   client: "client",
   partner: "partner",
+  agent: "agent",
 } as const;

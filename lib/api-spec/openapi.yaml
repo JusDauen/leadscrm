@@ -19,6 +19,8 @@ tags:
     description: Fee and commission tracking
   - name: dashboard
     description: Dashboard aggregates
+  - name: agent-updates
+    description: Agent update requests and submissions
 
 paths:
   /healthz:
@@ -49,7 +51,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [referrer, prospect, client, partner]
+            enum: [referrer, prospect, client, partner, agent]
       responses:
         "200":
           description: List of contacts
@@ -233,6 +235,122 @@ paths:
       responses:
         "204":
           description: Deleted
+
+  # ---- AGENT UPDATE REQUESTS ----
+  /referrals/{id}/update-requests:
+    get:
+      operationId: listUpdateRequests
+      tags: [agent-updates]
+      summary: List update requests for a referral
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of update requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReferralUpdateRequest"
+    post:
+      operationId: createUpdateRequest
+      tags: [agent-updates]
+      summary: Send an update request to the assigned agent
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRequestInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralUpdateRequest"
+
+  /referrals/{id}/updates:
+    get:
+      operationId: listReferralUpdates
+      tags: [agent-updates]
+      summary: List submitted agent updates for a referral
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of agent updates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AgentUpdate"
+
+  /update-requests/{token}:
+    get:
+      operationId: getUpdateRequestByToken
+      tags: [agent-updates]
+      summary: Get an update request by token (public, for agent form)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Update request with referral context
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateRequestPublic"
+        "404":
+          description: Not found
+
+  /update-requests/{token}/submit:
+    post:
+      operationId: submitUpdateRequest
+      tags: [agent-updates]
+      summary: Submit an agent update (public, no auth required)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentUpdateSubmission"
+      responses:
+        "201":
+          description: Submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentUpdate"
+        "404":
+          description: Token not found
+        "409":
+          description: Already submitted
 
   # ---- COMMUNICATIONS ----
   /communications:
@@ -519,7 +637,7 @@ components:
           type: ["string", "null"]
         type:
           type: string
-          enum: [referrer, prospect, client, partner]
+          enum: [referrer, prospect, client, partner, agent]
         notes:
           type: ["string", "null"]
         createdAt:
@@ -545,7 +663,7 @@ components:
           type: string
         type:
           type: string
-          enum: [referrer, prospect, client, partner]
+          enum: [referrer, prospect, client, partner, agent]
         notes:
           type: string
 
@@ -564,7 +682,7 @@ components:
           type: ["string", "null"]
         type:
           type: string
-          enum: [referrer, prospect, client, partner]
+          enum: [referrer, prospect, client, partner, agent]
         notes:
           type: ["string", "null"]
 
@@ -586,6 +704,8 @@ components:
           type: integer
         prospectId:
           type: ["integer", "null"]
+        agentId:
+          type: ["integer", "null"]
         dealValue:
           type: ["number", "null"]
         closedAt:
@@ -603,6 +723,8 @@ components:
           type: ["string", "null"]
         prospectName:
           type: ["string", "null"]
+        agentName:
+          type: ["string", "null"]
 
     ReferralInput:
       type: object
@@ -618,6 +740,8 @@ components:
         referrerId:
           type: integer
         prospectId:
+          type: integer
+        agentId:
           type: integer
         dealValue:
           type: number
@@ -637,6 +761,8 @@ components:
         referrerId:
           type: integer
         prospectId:
+          type: ["integer", "null"]
+        agentId:
           type: ["integer", "null"]
         dealValue:
           type: ["number", "null"]
@@ -860,3 +986,113 @@ components:
           type: integer
         totalValue:
           type: number
+
+    # --- Agent Update Requests ---
+    ReferralUpdateRequest:
+      type: object
+      required: [id, referralId, agentId, token, status, createdAt]
+      properties:
+        id:
+          type: integer
+        referralId:
+          type: integer
+        agentId:
+          type: integer
+        token:
+          type: string
+        status:
+          type: string
+          enum: [pending, submitted, expired]
+        message:
+          type: ["string", "null"]
+        agentName:
+          type: ["string", "null"]
+        referralTitle:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    UpdateRequestInput:
+      type: object
+      properties:
+        message:
+          type: string
+
+    UpdateRequestPublic:
+      type: object
+      required: [id, token, status, referralTitle, agentName, referralDescription, referralStatus]
+      properties:
+        id:
+          type: integer
+        token:
+          type: string
+        status:
+          type: string
+          enum: [pending, submitted, expired]
+        message:
+          type: ["string", "null"]
+        referralId:
+          type: integer
+        referralTitle:
+          type: string
+        referralDescription:
+          type: ["string", "null"]
+        referralStatus:
+          type: string
+        agentId:
+          type: integer
+        agentName:
+          type: string
+        agentEmail:
+          type: string
+        alreadySubmitted:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    AgentUpdateSubmission:
+      type: object
+      required: [currentStatus, progressNotes]
+      properties:
+        currentStatus:
+          type: string
+          enum: [on_track, needs_attention, blocked, completed, lost]
+        progressNotes:
+          type: string
+        nextSteps:
+          type: string
+        expectedCloseDate:
+          type: string
+        blockers:
+          type: string
+
+    AgentUpdate:
+      type: object
+      required: [id, referralId, agentId, currentStatus, progressNotes, createdAt]
+      properties:
+        id:
+          type: integer
+        requestId:
+          type: ["integer", "null"]
+        referralId:
+          type: integer
+        agentId:
+          type: integer
+        agentName:
+          type: ["string", "null"]
+        currentStatus:
+          type: string
+          enum: [on_track, needs_attention, blocked, completed, lost]
+        progressNotes:
+          type: string
+        nextSteps:
+          type: ["string", "null"]
+        expectedCloseDate:
+          type: ["string", "null"]
+        blockers:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time

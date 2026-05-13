@@ -12,6 +12,7 @@ import ReferralDetail from "@/pages/ReferralDetail";
 import Communications from "@/pages/Communications";
 import Finances from "@/pages/Finances";
 import Settings from "@/pages/Settings";
+import AgentUpdateForm from "@/pages/AgentUpdateForm";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,19 +25,24 @@ const queryClient = new QueryClient({
 
 function Router() {
   return (
-    <AppLayout>
-      <Switch>
-        <Route path="/" component={Dashboard} />
-        <Route path="/contacts" component={Contacts} />
-        <Route path="/contacts/:id" component={ContactDetail} />
-        <Route path="/referrals" component={Referrals} />
-        <Route path="/referrals/:id" component={ReferralDetail} />
-        <Route path="/communications" component={Communications} />
-        <Route path="/finances" component={Finances} />
-        <Route path="/settings" component={Settings} />
-        <Route component={NotFound} />
-      </Switch>
-    </AppLayout>
+    <Switch>
+      <Route path="/update/:token" component={AgentUpdateForm} />
+      <Route>
+        <AppLayout>
+          <Switch>
+            <Route path="/" component={Dashboard} />
+            <Route path="/contacts" component={Contacts} />
+            <Route path="/contacts/:id" component={ContactDetail} />
+            <Route path="/referrals" component={Referrals} />
+            <Route path="/referrals/:id" component={ReferralDetail} />
+            <Route path="/communications" component={Communications} />
+            <Route path="/finances" component={Finances} />
+            <Route path="/settings" component={Settings} />
+            <Route component={NotFound} />
+          </Switch>
+        </AppLayout>
+      </Route>
+    </Switch>
   );
 }
 

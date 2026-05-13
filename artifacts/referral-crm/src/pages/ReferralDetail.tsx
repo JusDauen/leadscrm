@@ -1,6 +1,6 @@
 import { useParams, useLocation } from "wouter";
 import { useState } from "react";
-import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus } from "lucide-react";
+import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,10 +18,12 @@ import {
   useUpdateReferral, useDeleteReferral,
   getListReferralsQueryKey,
   useListFees, getListFeesQueryKey,
-  useCreateFee,
-  useUpdateFee,
+  useCreateFee, useUpdateFee,
   useListCommunications,
   useListContacts,
+  useListUpdateRequests, getListUpdateRequestsQueryKey,
+  useCreateUpdateRequest,
+  useListReferralUpdates, getListReferralUpdatesQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -40,6 +42,20 @@ const feeStatusColors: Record<string, string> = {
   waived: "bg-gray-100 text-gray-500",
 };
 
+const updateStatusConfig: Record<string, { label: string; color: string; Icon: React.ElementType }> = {
+  on_track: { label: "On Track", color: "text-green-600", Icon: CheckCircle },
+  needs_attention: { label: "Needs Attention", color: "text-amber-600", Icon: AlertTriangle },
+  blocked: { label: "Blocked", color: "text-red-600", Icon: XCircle },
+  completed: { label: "Completed", color: "text-blue-600", Icon: CheckCircle },
+  lost: { label: "Lost", color: "text-gray-500", Icon: XCircle },
+};
+
+const reqStatusColors: Record<string, string> = {
+  pending: "bg-amber-100 text-amber-700",
+  submitted: "bg-green-100 text-green-700",
+  expired: "bg-gray-100 text-gray-500",
+};
+
 const feeSchema = z.object({
   type: z.enum(["referral_fee", "commission", "bonus", "other"]),
   amount: z.coerce.number().min(0.01, "Required"),
@@ -48,16 +64,26 @@ const feeSchema = z.object({
   notes: z.string().optional(),
 });
 
-type FeeFormData = z.infer<typeof feeSchema>;
-
 const editSchema = z.object({
   title: z.string().min(1, "Required"),
   status: z.enum(["pending", "active", "closed", "lost"]),
+  agentId: z.coerce.number().optional().nullable(),
   dealValue: z.coerce.number().optional(),
   notes: z.string().optional().nullable(),
 });
 
+const requestUpdateSchema = z.object({
+  message: z.string().optional(),
+});
+
+type FeeFormData = z.infer<typeof feeSchema>;
 type EditFormData = z.infer<typeof editSchema>;
+type RequestUpdateData = z.infer<typeof requestUpdateSchema>;
+
+function getUpdateFormUrl(token: string) {
+  const base = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
+  return `${base}/update/${token}`;
+}
 
 export default function ReferralDetail() {
   const params = useParams<{ id: string }>();
@@ -68,26 +94,40 @@ export default function ReferralDetail() {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [addFeeOpen, setAddFeeOpen] = useState(false);
+  const [requestUpdateOpen, setRequestUpdateOpen] = useState(false);
+  const [showUpdates, setShowUpdates] = useState(true);
+  const [copiedToken, setCopiedToken] = useState<string | null>(null);
 
   const { data: referral, isLoading } = useGetReferral(id, {
     query: { enabled: !!id, queryKey: getGetReferralQueryKey(id) },
   });
   const { data: fees } = useListFees({ referralId: id });
   const { data: communications } = useListCommunications({ referralId: id });
+  const { data: contacts } = useListContacts();
+  const { data: updateRequests } = useListUpdateRequests(id, {
+    query: { queryKey: getListUpdateRequestsQueryKey(id) },
+  });
+  const { data: agentUpdates } = useListReferralUpdates(id, {
+    query: { queryKey: getListReferralUpdatesQueryKey(id) },
+  });
 
   const updateReferral = useUpdateReferral();
   const deleteReferral = useDeleteReferral();
   const createFee = useCreateFee();
   const updateFee = useUpdateFee();
+  const createUpdateRequest = useCreateUpdateRequest();
+
+  const agents = contacts?.filter(c => c.type === "agent") ?? [];
 
   const editForm = useForm<EditFormData>({
     resolver: zodResolver(editSchema),
     values: referral ? {
       title: referral.title,
       status: referral.status as "pending" | "active" | "closed" | "lost",
+      agentId: referral.agentId ?? null,
       dealValue: referral.dealValue ?? undefined,
       notes: referral.notes ?? "",
-    } : { title: "", status: "pending", dealValue: undefined, notes: "" },
+    } : { title: "", status: "pending", agentId: null, dealValue: undefined, notes: "" },
   });
 
   const feeForm = useForm<FeeFormData>({
@@ -95,8 +135,13 @@ export default function ReferralDetail() {
     defaultValues: { type: "referral_fee", amount: 0, payableTo: "", status: "pending", notes: "" },
   });
 
+  const requestUpdateForm = useForm<RequestUpdateData>({
+    resolver: zodResolver(requestUpdateSchema),
+    defaultValues: { message: "" },
+  });
+
   function onEdit(data: EditFormData) {
-    updateReferral.mutate({ id, data }, {
+    updateReferral.mutate({ id, data: { ...data, agentId: data.agentId || undefined } }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetReferralQueryKey(id) });
         queryClient.invalidateQueries({ queryKey: getListReferralsQueryKey() });
@@ -130,6 +175,23 @@ export default function ReferralDetail() {
     });
   }
 
+  function onRequestUpdate(data: RequestUpdateData) {
+    createUpdateRequest.mutate({ id, data: { message: data.message || undefined } }, {
+      onSuccess: (result) => {
+        queryClient.invalidateQueries({ queryKey: getListUpdateRequestsQueryKey(id) });
+        toast({ title: "Update request created" });
+        requestUpdateForm.reset();
+        setRequestUpdateOpen(false);
+        const url = getUpdateFormUrl(result.token);
+        window.open(url, "_blank");
+      },
+      onError: (err: Error) => {
+        const msg = err.message?.includes("No agent") ? "Assign an agent to this referral first" : "Failed to create request";
+        toast({ title: msg, variant: "destructive" });
+      },
+    });
+  }
+
   function markFeePaid(feeId: number) {
     updateFee.mutate({ id: feeId, data: { status: "paid", paidAt: new Date().toISOString() } }, {
       onSuccess: () => {
@@ -137,6 +199,12 @@ export default function ReferralDetail() {
         toast({ title: "Fee marked as paid" });
       },
     });
+  }
+
+  function copyLink(token: string) {
+    navigator.clipboard.writeText(getUpdateFormUrl(token));
+    setCopiedToken(token);
+    setTimeout(() => setCopiedToken(null), 2000);
   }
 
   const fmt = (n: number) =>
@@ -148,14 +216,14 @@ export default function ReferralDetail() {
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={() => setLocation("/referrals")} data-testid="button-back">
+        <Button variant="ghost" size="sm" onClick={() => setLocation("/referrals")}>
           <ArrowLeft className="w-4 h-4 mr-1" /> Back
         </Button>
       </div>
 
       <div className="flex items-start justify-between">
         <div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             <h1 className="text-xl font-bold text-foreground">{referral.title}</h1>
             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${statusColors[referral.status] ?? ""}`}>
               {referral.status}
@@ -166,7 +234,18 @@ export default function ReferralDetail() {
           )}
           <p className="text-sm text-muted-foreground mt-0.5">Referred by {referral.referrerName ?? "Unknown"}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setRequestUpdateOpen(true)}
+            data-testid="button-request-update"
+            disabled={!referral.agentId}
+            title={!referral.agentId ? "Assign an agent first" : "Request a progress update from the agent"}
+          >
+            <Send className="w-4 h-4 mr-1.5" />
+            Request Update
+          </Button>
           <Button variant="outline" size="sm" onClick={() => setEditOpen(true)} data-testid="button-edit-referral">
             <Edit className="w-4 h-4 mr-1.5" /> Edit
           </Button>
@@ -177,11 +256,152 @@ export default function ReferralDetail() {
         </div>
       </div>
 
+      {/* Agent banner */}
+      {referral.agentId ? (
+        <Card className="border-primary/20 bg-primary/5">
+          <CardContent className="py-3 px-4 flex items-center gap-3">
+            <UserCheck className="w-4 h-4 text-primary shrink-0" />
+            <div className="flex-1">
+              <p className="text-sm font-medium text-foreground">
+                Agent: <span className="text-primary">{referral.agentName}</span>
+              </p>
+              {agentUpdates && agentUpdates.length > 0 && (() => {
+                const latest = agentUpdates[agentUpdates.length - 1];
+                const cfg = updateStatusConfig[latest.currentStatus];
+                return cfg ? (
+                  <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                    <cfg.Icon className={`w-3 h-3 ${cfg.color}`} />
+                    Latest update: <span className={cfg.color}>{cfg.label}</span> ·{" "}
+                    {new Date(latest.createdAt).toLocaleDateString()}
+                  </p>
+                ) : null;
+              })()}
+            </div>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setRequestUpdateOpen(true)}>
+              <Send className="w-3 h-3 mr-1" /> Request Update
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="border-dashed border-muted-foreground/30">
+          <CardContent className="py-3 px-4 flex items-center gap-3">
+            <UserCheck className="w-4 h-4 text-muted-foreground shrink-0" />
+            <p className="text-sm text-muted-foreground flex-1">No agent assigned — edit this referral to assign one</p>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setEditOpen(true)}>
+              Assign Agent
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       {referral.description && (
         <Card>
           <CardContent className="pt-4 pb-4">
             <p className="text-sm text-foreground">{referral.description}</p>
           </CardContent>
+        </Card>
+      )}
+
+      {/* Agent Update History */}
+      {((agentUpdates?.length ?? 0) > 0 || (updateRequests?.length ?? 0) > 0) && (
+        <Card>
+          <CardHeader className="pb-2">
+            <button
+              className="flex items-center justify-between w-full"
+              onClick={() => setShowUpdates(!showUpdates)}
+            >
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <Clock className="w-4 h-4" />
+                Agent Update History
+                <span className="text-xs font-normal text-muted-foreground">
+                  ({agentUpdates?.length ?? 0} submitted)
+                </span>
+              </CardTitle>
+              {showUpdates ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+            </button>
+          </CardHeader>
+          {showUpdates && (
+            <CardContent className="p-0">
+              {/* Pending requests */}
+              {updateRequests?.filter(r => r.status === "pending").map(req => (
+                <div key={req.id} className="px-5 py-3 border-b border-border bg-amber-50/50 flex items-center gap-3">
+                  <Clock className="w-4 h-4 text-amber-500 shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-medium text-foreground">Awaiting response from {req.agentName}</p>
+                    <p className="text-xs text-muted-foreground">Requested {new Date(req.createdAt).toLocaleDateString()}</p>
+                  </div>
+                  <div className="flex gap-1.5 shrink-0">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs"
+                      onClick={() => copyLink(req.token)}
+                    >
+                      {copiedToken === req.token ? <CheckCircle className="w-3 h-3 mr-1 text-green-600" /> : <Copy className="w-3 h-3 mr-1" />}
+                      {copiedToken === req.token ? "Copied!" : "Copy Link"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs"
+                      onClick={() => window.open(getUpdateFormUrl(req.token), "_blank")}
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+              {/* Submitted updates */}
+              {agentUpdates && agentUpdates.length > 0 ? (
+                <ul className="divide-y divide-border">
+                  {[...agentUpdates].reverse().map(update => {
+                    const cfg = updateStatusConfig[update.currentStatus];
+                    const Icon = cfg?.Icon ?? CheckCircle;
+                    return (
+                      <li key={update.id} className="px-5 py-4" data-testid={`agent-update-${update.id}`}>
+                        <div className="flex items-start gap-3">
+                          <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${cfg?.color ?? "text-muted-foreground"}`} />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className={`text-sm font-semibold ${cfg?.color ?? ""}`}>{cfg?.label ?? update.currentStatus}</p>
+                              <span className="text-xs text-muted-foreground">by {update.agentName}</span>
+                              <span className="text-xs text-muted-foreground">·</span>
+                              <span className="text-xs text-muted-foreground">
+                                {new Date(update.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                              </span>
+                            </div>
+                            <div className="mt-2 space-y-2">
+                              <div>
+                                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Progress Notes</p>
+                                <p className="text-sm text-foreground mt-0.5">{update.progressNotes}</p>
+                              </div>
+                              {update.nextSteps && (
+                                <div>
+                                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Next Steps</p>
+                                  <p className="text-sm text-foreground mt-0.5">{update.nextSteps}</p>
+                                </div>
+                              )}
+                              {update.blockers && (
+                                <div>
+                                  <p className="text-xs font-medium text-destructive uppercase tracking-wider">Blockers</p>
+                                  <p className="text-sm text-foreground mt-0.5">{update.blockers}</p>
+                                </div>
+                              )}
+                              {update.expectedCloseDate && (
+                                <p className="text-xs text-muted-foreground">Expected close: {update.expectedCloseDate}</p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="px-5 py-3 text-sm text-muted-foreground">No updates submitted yet.</p>
+              )}
+            </CardContent>
+          )}
         </Card>
       )}
 
@@ -206,7 +426,7 @@ export default function ReferralDetail() {
                     <div>
                       <p className="text-sm font-medium text-foreground">{fmt(fee.amount)}</p>
                       <p className="text-xs text-muted-foreground mt-0.5 capitalize">
-                        {fee.type.replace("_", " ")} · Payable to {fee.payableTo}
+                        {fee.type.replace("_", " ")} · {fee.payableTo}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -282,6 +502,32 @@ export default function ReferralDetail() {
                     <FormMessage /></FormItem>
                 )} />
               </div>
+              <FormField control={editForm.control} name="agentId" render={({ field }) => (
+                <FormItem><FormLabel>Assigned Agent</FormLabel>
+                  <Select
+                    onValueChange={v => field.onChange(v === "none" ? null : Number(v))}
+                    value={field.value ? String(field.value) : "none"}
+                  >
+                    <FormControl>
+                      <SelectTrigger data-testid="select-edit-agent">
+                        <SelectValue placeholder="No agent assigned" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="none">No agent</SelectItem>
+                      {agents.map(a => (
+                        <SelectItem key={a.id} value={String(a.id)}>{a.firstName} {a.lastName}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                  {agents.length === 0 && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Add contacts with type "Agent" to assign them here
+                    </p>
+                  )}
+                </FormItem>
+              )} />
               <FormField control={editForm.control} name="notes" render={({ field }) => (
                 <FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea rows={3} {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
               )} />
@@ -299,7 +545,7 @@ export default function ReferralDetail() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete referral?</AlertDialogTitle>
-            <AlertDialogDescription>This will permanently delete "{referral.title}". This action cannot be undone.</AlertDialogDescription>
+            <AlertDialogDescription>This will permanently delete "{referral.title}".</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -330,7 +576,7 @@ export default function ReferralDetail() {
               <div className="grid grid-cols-2 gap-3">
                 <FormField control={feeForm.control} name="amount" render={({ field }) => (
                   <FormItem><FormLabel>Amount ($)</FormLabel>
-                    <FormControl><Input data-testid="input-fee-amount" type="number" step="0.01" {...field} /></FormControl>
+                    <FormControl><Input type="number" step="0.01" {...field} /></FormControl>
                     <FormMessage /></FormItem>
                 )} />
                 <FormField control={feeForm.control} name="status" render={({ field }) => (
@@ -349,7 +595,7 @@ export default function ReferralDetail() {
               </div>
               <FormField control={feeForm.control} name="payableTo" render={({ field }) => (
                 <FormItem><FormLabel>Payable to</FormLabel>
-                  <FormControl><Input data-testid="input-payable-to" placeholder="Name or entity" {...field} /></FormControl>
+                  <FormControl><Input placeholder="Name or entity" {...field} /></FormControl>
                   <FormMessage /></FormItem>
               )} />
               <FormField control={feeForm.control} name="notes" render={({ field }) => (
@@ -357,8 +603,54 @@ export default function ReferralDetail() {
               )} />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setAddFeeOpen(false)}>Cancel</Button>
-                <Button data-testid="button-submit-fee" type="submit" disabled={createFee.isPending}>
-                  {createFee.isPending ? "Adding..." : "Add Fee"}
+                <Button type="submit" disabled={createFee.isPending}>{createFee.isPending ? "Adding..." : "Add Fee"}</Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Request Update dialog */}
+      <Dialog open={requestUpdateOpen} onOpenChange={setRequestUpdateOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Request Progress Update</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-1">
+            <div className="flex items-center gap-2 p-3 bg-primary/5 rounded-lg">
+              <UserCheck className="w-4 h-4 text-primary shrink-0" />
+              <p className="text-sm text-foreground">
+                Sending to <span className="font-semibold">{referral.agentName}</span>
+              </p>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              This will generate a unique link with a structured form. Share it with the agent to collect their progress report.
+            </p>
+          </div>
+          <Form {...requestUpdateForm}>
+            <form onSubmit={requestUpdateForm.handleSubmit(onRequestUpdate)} className="space-y-4">
+              <FormField control={requestUpdateForm.control} name="message" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Message to agent (optional)</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      {...field}
+                      rows={3}
+                      data-testid="input-update-request-message"
+                      placeholder="e.g. Please provide an update on the current status and any blockers you're facing..."
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setRequestUpdateOpen(false)}>Cancel</Button>
+                <Button
+                  data-testid="button-create-update-request"
+                  type="submit"
+                  disabled={createUpdateRequest.isPending}
+                >
+                  {createUpdateRequest.isPending ? "Creating..." : "Generate Update Link"}
                 </Button>
               </DialogFooter>
             </form>

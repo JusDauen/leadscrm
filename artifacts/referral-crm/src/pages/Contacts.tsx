@@ -25,6 +25,7 @@ const typeColors: Record<string, string> = {
   prospect: "bg-amber-100 text-amber-700 border-amber-200",
   client: "bg-green-100 text-green-700 border-green-200",
   partner: "bg-purple-100 text-purple-700 border-purple-200",
+  agent: "bg-teal-100 text-teal-700 border-teal-200",
 };
 
 const contactSchema = z.object({
@@ -33,7 +34,7 @@ const contactSchema = z.object({
   email: z.string().email("Invalid email"),
   phone: z.string().optional(),
   company: z.string().optional(),
-  type: z.enum(["referrer", "prospect", "client", "partner"]),
+  type: z.enum(["referrer", "prospect", "client", "partner", "agent"]),
   notes: z.string().optional(),
 });
 
@@ -122,6 +123,7 @@ function CreateContactDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                     <SelectItem value="prospect">Prospect</SelectItem>
                     <SelectItem value="client">Client</SelectItem>
                     <SelectItem value="partner">Partner</SelectItem>
+                    <SelectItem value="agent">Agent</SelectItem>
                   </SelectContent>
                 </Select>
                 <FormMessage />
@@ -147,7 +149,7 @@ export default function Contacts() {
 
   const params = {
     ...(search ? { search } : {}),
-    ...(typeFilter && typeFilter !== "all" ? { type: typeFilter as "referrer" | "prospect" | "client" | "partner" } : {}),
+    ...(typeFilter && typeFilter !== "all" ? { type: typeFilter as "referrer" | "prospect" | "client" | "partner" | "agent" } : {}),
   };
   const { data: contacts, isLoading } = useListContacts(params);
 
@@ -185,6 +187,7 @@ export default function Contacts() {
             <SelectItem value="prospect">Prospect</SelectItem>
             <SelectItem value="client">Client</SelectItem>
             <SelectItem value="partner">Partner</SelectItem>
+            <SelectItem value="agent">Agent</SelectItem>
           </SelectContent>
         </Select>
       </div>

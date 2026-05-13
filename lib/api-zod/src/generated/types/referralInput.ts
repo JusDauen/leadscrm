@@ -13,6 +13,7 @@ export interface ReferralInput {
   status?: ReferralInputStatus;
   referrerId: number;
   prospectId?: number;
+  agentId?: number;
   dealValue?: number;
   notes?: string;
 }

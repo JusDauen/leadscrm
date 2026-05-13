@@ -5,6 +5,7 @@ import referralsRouter from "./referrals";
 import communicationsRouter from "./communications";
 import feesRouter from "./fees";
 import dashboardRouter from "./dashboard";
+import updateRequestsRouter from "./updateRequests";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(referralsRouter);
 router.use(communicationsRouter);
 router.use(feesRouter);
 router.use(dashboardRouter);
+router.use(updateRequestsRouter);
 
 export default router;

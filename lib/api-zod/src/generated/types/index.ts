@@ -8,6 +8,10 @@
 
 export * from "./activityItem";
 export * from "./activityItemType";
+export * from "./agentUpdate";
+export * from "./agentUpdateCurrentStatus";
+export * from "./agentUpdateSubmission";
+export * from "./agentUpdateSubmissionCurrentStatus";
 export * from "./communication";
 export * from "./communicationDirection";
 export * from "./communicationInput";
@@ -50,4 +54,9 @@ export * from "./referralInput";
 export * from "./referralInputStatus";
 export * from "./referralStatus";
 export * from "./referralUpdate";
+export * from "./referralUpdateRequest";
+export * from "./referralUpdateRequestStatus";
 export * from "./referralUpdateStatus";
+export * from "./updateRequestInput";
+export * from "./updateRequestPublic";
+export * from "./updateRequestPublicStatus";

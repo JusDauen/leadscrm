@@ -17,6 +17,8 @@ export interface Referral {
   /** @nullable */
   prospectId?: number | null;
   /** @nullable */
+  agentId?: number | null;
+  /** @nullable */
   dealValue?: number | null;
   /** @nullable */
   closedAt?: Date | null;
@@ -28,4 +30,6 @@ export interface Referral {
   referrerName?: string | null;
   /** @nullable */
   prospectName?: string | null;
+  /** @nullable */
+  agentName?: string | null;
 }

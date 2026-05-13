@@ -18,6 +18,8 @@ import type {
 
 import type {
   ActivityItem,
+  AgentUpdate,
+  AgentUpdateSubmission,
   Communication,
   CommunicationInput,
   CommunicationUpdate,
@@ -38,6 +40,9 @@ import type {
   Referral,
   ReferralInput,
   ReferralUpdate,
+  ReferralUpdateRequest,
+  UpdateRequestInput,
+  UpdateRequestPublic,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -998,6 +1003,446 @@ export const useDeleteReferral = <
   TContext
 > => {
   return useMutation(getDeleteReferralMutationOptions(options));
+};
+
+/**
+ * @summary List update requests for a referral
+ */
+export const getListUpdateRequestsUrl = (id: number) => {
+  return `/api/referrals/${id}/update-requests`;
+};
+
+export const listUpdateRequests = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ReferralUpdateRequest[]> => {
+  return customFetch<ReferralUpdateRequest[]>(getListUpdateRequestsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListUpdateRequestsQueryKey = (id: number) => {
+  return [`/api/referrals/${id}/update-requests`] as const;
+};
+
+export const getListUpdateRequestsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listUpdateRequests>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listUpdateRequests>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListUpdateRequestsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listUpdateRequests>>
+  > = ({ signal }) => listUpdateRequests(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listUpdateRequests>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListUpdateRequestsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listUpdateRequests>>
+>;
+export type ListUpdateRequestsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List update requests for a referral
+ */
+
+export function useListUpdateRequests<
+  TData = Awaited<ReturnType<typeof listUpdateRequests>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listUpdateRequests>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListUpdateRequestsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Send an update request to the assigned agent
+ */
+export const getCreateUpdateRequestUrl = (id: number) => {
+  return `/api/referrals/${id}/update-requests`;
+};
+
+export const createUpdateRequest = async (
+  id: number,
+  updateRequestInput: UpdateRequestInput,
+  options?: RequestInit,
+): Promise<ReferralUpdateRequest> => {
+  return customFetch<ReferralUpdateRequest>(getCreateUpdateRequestUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateRequestInput),
+  });
+};
+
+export const getCreateUpdateRequestMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createUpdateRequest>>,
+    TError,
+    { id: number; data: BodyType<UpdateRequestInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createUpdateRequest>>,
+  TError,
+  { id: number; data: BodyType<UpdateRequestInput> },
+  TContext
+> => {
+  const mutationKey = ["createUpdateRequest"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createUpdateRequest>>,
+    { id: number; data: BodyType<UpdateRequestInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return createUpdateRequest(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateUpdateRequestMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createUpdateRequest>>
+>;
+export type CreateUpdateRequestMutationBody = BodyType<UpdateRequestInput>;
+export type CreateUpdateRequestMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Send an update request to the assigned agent
+ */
+export const useCreateUpdateRequest = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createUpdateRequest>>,
+    TError,
+    { id: number; data: BodyType<UpdateRequestInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createUpdateRequest>>,
+  TError,
+  { id: number; data: BodyType<UpdateRequestInput> },
+  TContext
+> => {
+  return useMutation(getCreateUpdateRequestMutationOptions(options));
+};
+
+/**
+ * @summary List submitted agent updates for a referral
+ */
+export const getListReferralUpdatesUrl = (id: number) => {
+  return `/api/referrals/${id}/updates`;
+};
+
+export const listReferralUpdates = async (
+  id: number,
+  options?: RequestInit,
+): Promise<AgentUpdate[]> => {
+  return customFetch<AgentUpdate[]>(getListReferralUpdatesUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListReferralUpdatesQueryKey = (id: number) => {
+  return [`/api/referrals/${id}/updates`] as const;
+};
+
+export const getListReferralUpdatesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listReferralUpdates>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listReferralUpdates>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListReferralUpdatesQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listReferralUpdates>>
+  > = ({ signal }) => listReferralUpdates(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listReferralUpdates>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListReferralUpdatesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listReferralUpdates>>
+>;
+export type ListReferralUpdatesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List submitted agent updates for a referral
+ */
+
+export function useListReferralUpdates<
+  TData = Awaited<ReturnType<typeof listReferralUpdates>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listReferralUpdates>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListReferralUpdatesQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get an update request by token (public, for agent form)
+ */
+export const getGetUpdateRequestByTokenUrl = (token: string) => {
+  return `/api/update-requests/${token}`;
+};
+
+export const getUpdateRequestByToken = async (
+  token: string,
+  options?: RequestInit,
+): Promise<UpdateRequestPublic> => {
+  return customFetch<UpdateRequestPublic>(
+    getGetUpdateRequestByTokenUrl(token),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetUpdateRequestByTokenQueryKey = (token: string) => {
+  return [`/api/update-requests/${token}`] as const;
+};
+
+export const getGetUpdateRequestByTokenQueryOptions = <
+  TData = Awaited<ReturnType<typeof getUpdateRequestByToken>>,
+  TError = ErrorType<void>,
+>(
+  token: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getUpdateRequestByToken>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetUpdateRequestByTokenQueryKey(token);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getUpdateRequestByToken>>
+  > = ({ signal }) =>
+    getUpdateRequestByToken(token, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!token,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getUpdateRequestByToken>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetUpdateRequestByTokenQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getUpdateRequestByToken>>
+>;
+export type GetUpdateRequestByTokenQueryError = ErrorType<void>;
+
+/**
+ * @summary Get an update request by token (public, for agent form)
+ */
+
+export function useGetUpdateRequestByToken<
+  TData = Awaited<ReturnType<typeof getUpdateRequestByToken>>,
+  TError = ErrorType<void>,
+>(
+  token: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getUpdateRequestByToken>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetUpdateRequestByTokenQueryOptions(token, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Submit an agent update (public, no auth required)
+ */
+export const getSubmitUpdateRequestUrl = (token: string) => {
+  return `/api/update-requests/${token}/submit`;
+};
+
+export const submitUpdateRequest = async (
+  token: string,
+  agentUpdateSubmission: AgentUpdateSubmission,
+  options?: RequestInit,
+): Promise<AgentUpdate> => {
+  return customFetch<AgentUpdate>(getSubmitUpdateRequestUrl(token), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(agentUpdateSubmission),
+  });
+};
+
+export const getSubmitUpdateRequestMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitUpdateRequest>>,
+    TError,
+    { token: string; data: BodyType<AgentUpdateSubmission> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof submitUpdateRequest>>,
+  TError,
+  { token: string; data: BodyType<AgentUpdateSubmission> },
+  TContext
+> => {
+  const mutationKey = ["submitUpdateRequest"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof submitUpdateRequest>>,
+    { token: string; data: BodyType<AgentUpdateSubmission> }
+  > = (props) => {
+    const { token, data } = props ?? {};
+
+    return submitUpdateRequest(token, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SubmitUpdateRequestMutationResult = NonNullable<
+  Awaited<ReturnType<typeof submitUpdateRequest>>
+>;
+export type SubmitUpdateRequestMutationBody = BodyType<AgentUpdateSubmission>;
+export type SubmitUpdateRequestMutationError = ErrorType<void>;
+
+/**
+ * @summary Submit an agent update (public, no auth required)
+ */
+export const useSubmitUpdateRequest = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitUpdateRequest>>,
+    TError,
+    { token: string; data: BodyType<AgentUpdateSubmission> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof submitUpdateRequest>>,
+  TError,
+  { token: string; data: BodyType<AgentUpdateSubmission> },
+  TContext
+> => {
+  return useMutation(getSubmitUpdateRequestMutationOptions(options));
 };
 
 /**

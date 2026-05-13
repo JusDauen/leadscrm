@@ -16,6 +16,8 @@ export interface ReferralUpdate {
   /** @nullable */
   prospectId?: number | null;
   /** @nullable */
+  agentId?: number | null;
+  /** @nullable */
   dealValue?: number | null;
   /** @nullable */
   closedAt?: string | null;

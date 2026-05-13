@@ -11,6 +11,7 @@ export const referralsTable = pgTable("referrals", {
   status: text("status").notNull().default("pending"),
   referrerId: integer("referrer_id").notNull(),
   prospectId: integer("prospect_id"),
+  agentId: integer("agent_id"),
   dealValue: numeric("deal_value", { precision: 12, scale: 2 }),
   closedAt: timestamp("closed_at"),
   notes: text("notes"),

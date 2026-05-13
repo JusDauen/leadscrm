@@ -34,6 +34,7 @@ const referralSchema = z.object({
   status: z.enum(["pending", "active", "closed", "lost"]).default("pending"),
   referrerId: z.coerce.number().min(1, "Required"),
   prospectId: z.coerce.number().optional(),
+  agentId: z.coerce.number().optional(),
   dealValue: z.coerce.number().optional(),
   notes: z.string().optional(),
 });
@@ -45,14 +46,20 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   const queryClient = useQueryClient();
   const createReferral = useCreateReferral();
   const { data: contacts } = useListContacts();
+  const agents = (contacts ?? []).filter(c => c.type === "agent");
 
   const form = useForm<ReferralFormData>({
     resolver: zodResolver(referralSchema),
-    defaultValues: { title: "", description: "", status: "pending", referrerId: 0, dealValue: undefined, notes: "" },
+    defaultValues: { title: "", description: "", status: "pending", referrerId: 0, agentId: undefined, dealValue: undefined, notes: "" },
   });
 
   function onSubmit(data: ReferralFormData) {
-    createReferral.mutate({ data: { ...data, referrerId: Number(data.referrerId) } }, {
+    const payload = {
+      ...data,
+      referrerId: Number(data.referrerId),
+      agentId: data.agentId ? Number(data.agentId) : undefined,
+    };
+    createReferral.mutate({ data: payload }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListReferralsQueryKey() });
         toast({ title: "Referral created" });
@@ -79,6 +86,19 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
                   <SelectContent>
                     {(contacts ?? []).map(c => (
                       <SelectItem key={c.id} value={String(c.id)}>{c.firstName} {c.lastName}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="agentId" render={({ field }) => (
+              <FormItem><FormLabel>Assign agent <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                <Select onValueChange={v => field.onChange(v === "none" ? undefined : Number(v))} value={field.value ? String(field.value) : "none"}>
+                  <FormControl><SelectTrigger><SelectValue placeholder="No agent" /></SelectTrigger></FormControl>
+                  <SelectContent>
+                    <SelectItem value="none">No agent</SelectItem>
+                    {agents.map(a => (
+                      <SelectItem key={a.id} value={String(a.id)}>{a.firstName} {a.lastName}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
