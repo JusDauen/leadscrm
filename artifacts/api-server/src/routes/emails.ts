@@ -36,9 +36,11 @@ router.post("/emails/send-update-request", async (req, res): Promise<void> => {
 
   const updateUrl = `${baseUrl ?? ""}/update/${token}`;
 
+  req.log.info({ referralId: referral.id, agentEmail: agent.email }, "Sending update request email");
+
   try {
     const { client, fromEmail } = await getUncachableResendClient();
-    await client.emails.send({
+    const result = await client.emails.send({
       from: fromEmail,
       to: [agent.email],
       subject: `Progress update requested: ${referral.title}`,
@@ -62,7 +64,13 @@ router.post("/emails/send-update-request", async (req, res): Promise<void> => {
         </div>
       `,
     });
-    res.json({ success: true, agentEmail: agent.email, token });
+    if (result.error) {
+      req.log.error({ resendError: result.error, agentEmail: agent.email }, "Resend rejected update request email");
+      res.status(500).json({ error: result.error.message ?? "Resend rejected the email", detail: result.error });
+      return;
+    }
+    req.log.info({ messageId: result.data?.id, agentEmail: agent.email }, "Update request email sent");
+    res.json({ success: true, agentEmail: agent.email, token, messageId: result.data?.id });
   } catch (err: any) {
     req.log.error({ err }, "Failed to send update request email");
     res.status(500).json({ error: err?.message ?? "Failed to send email" });
@@ -121,9 +129,11 @@ router.post("/emails/send-milestone-reminder", async (req, res): Promise<void> =
 
   const dashboardUrl = baseUrl ? `${baseUrl}/follow-up-plans` : null;
 
+  req.log.info({ planId: plan.id, toEmail }, "Sending milestone reminder email");
+
   try {
     const { client, fromEmail } = await getUncachableResendClient();
-    await client.emails.send({
+    const result = await client.emails.send({
       from: fromEmail,
       to: [toEmail],
       subject: `Milestone reminder: ${plan.title}`,
@@ -160,7 +170,13 @@ router.post("/emails/send-milestone-reminder", async (req, res): Promise<void> =
         </div>
       `,
     });
-    res.json({ success: true, toEmail, pendingCount: pendingSteps.length });
+    if (result.error) {
+      req.log.error({ resendError: result.error, toEmail }, "Resend rejected milestone reminder email");
+      res.status(500).json({ error: result.error.message ?? "Resend rejected the email", detail: result.error });
+      return;
+    }
+    req.log.info({ messageId: result.data?.id, toEmail }, "Milestone reminder email sent");
+    res.json({ success: true, toEmail, pendingCount: pendingSteps.length, messageId: result.data?.id });
   } catch (err: any) {
     req.log.error({ err }, "Failed to send milestone reminder email");
     res.status(500).json({ error: err?.message ?? "Failed to send email" });
