@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { Plus, Share2, DollarSign } from "lucide-react";
+import { Plus, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -32,7 +32,7 @@ const referralSchema = z.object({
   title: z.string().min(1, "Required"),
   description: z.string().optional(),
   status: z.enum(["pending", "active", "closed", "lost"]).default("pending"),
-  referrerId: z.coerce.number().min(1, "Required"),
+  referralSourceId: z.coerce.number().min(1, "Required"),
   prospectId: z.coerce.number().optional(),
   agentId: z.coerce.number().optional(),
   dealValue: z.coerce.number().optional(),
@@ -46,17 +46,18 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   const queryClient = useQueryClient();
   const createReferral = useCreateReferral();
   const { data: contacts } = useListContacts();
+  const referralSources = (contacts ?? []).filter(c => c.type === "referral_source");
   const agents = (contacts ?? []).filter(c => c.type === "agent");
 
   const form = useForm<ReferralFormData>({
     resolver: zodResolver(referralSchema),
-    defaultValues: { title: "", description: "", status: "pending", referrerId: 0, agentId: undefined, dealValue: undefined, notes: "" },
+    defaultValues: { title: "", description: "", status: "pending", referralSourceId: 0, agentId: undefined, dealValue: undefined, notes: "" },
   });
 
   function onSubmit(data: ReferralFormData) {
     const payload = {
       ...data,
-      referrerId: Number(data.referrerId),
+      referralSourceId: Number(data.referralSourceId),
       agentId: data.agentId ? Number(data.agentId) : undefined,
     };
     createReferral.mutate({ data: payload }, {
@@ -79,14 +80,20 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
             <FormField control={form.control} name="title" render={({ field }) => (
               <FormItem><FormLabel>Title</FormLabel><FormControl><Input data-testid="input-referral-title" {...field} /></FormControl><FormMessage /></FormItem>
             )} />
-            <FormField control={form.control} name="referrerId" render={({ field }) => (
-              <FormItem><FormLabel>Referred by</FormLabel>
+            <FormField control={form.control} name="referralSourceId" render={({ field }) => (
+              <FormItem><FormLabel>Referral Source</FormLabel>
                 <Select onValueChange={v => field.onChange(Number(v))} value={field.value ? String(field.value) : ""}>
-                  <FormControl><SelectTrigger data-testid="select-referrer"><SelectValue placeholder="Select contact" /></SelectTrigger></FormControl>
+                  <FormControl><SelectTrigger data-testid="select-referral-source"><SelectValue placeholder="Select referral source" /></SelectTrigger></FormControl>
                   <SelectContent>
-                    {(contacts ?? []).map(c => (
-                      <SelectItem key={c.id} value={String(c.id)}>{c.firstName} {c.lastName}</SelectItem>
-                    ))}
+                    {referralSources.length > 0 ? (
+                      referralSources.map(c => (
+                        <SelectItem key={c.id} value={String(c.id)}>{c.firstName} {c.lastName}</SelectItem>
+                      ))
+                    ) : (
+                      (contacts ?? []).map(c => (
+                        <SelectItem key={c.id} value={String(c.id)}>{c.firstName} {c.lastName}</SelectItem>
+                      ))
+                    )}
                   </SelectContent>
                 </Select>
                 <FormMessage /></FormItem>
@@ -208,7 +215,7 @@ export default function Referrals() {
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Referred by {ref.referrerName ?? "Unknown"}
+                    Referral Source: {ref.referralSourceName ?? "Unknown"}
                     {ref.prospectName ? ` · Prospect: ${ref.prospectName}` : ""}
                   </p>
                 </div>

@@ -254,7 +254,7 @@ export default function ReferralDetail() {
           {referral.dealValue && (
             <p className="text-lg font-semibold text-primary mt-1">{fmt(referral.dealValue)} deal value</p>
           )}
-          <p className="text-sm text-muted-foreground mt-0.5">Referred by {referral.referrerName ?? "Unknown"}</p>
+          <p className="text-sm text-muted-foreground mt-0.5">Referral Source: {referral.referralSourceName ?? "Unknown"}</p>
         </div>
         <div className="flex gap-2 flex-wrap">
           <Button

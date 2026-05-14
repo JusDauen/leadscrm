@@ -3,7 +3,6 @@ import { Link } from "wouter";
 import { Plus, Search, User, Building2, Phone, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -21,11 +20,19 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 
 const typeColors: Record<string, string> = {
-  referrer: "bg-blue-100 text-blue-700 border-blue-200",
+  referral_source: "bg-blue-100 text-blue-700 border-blue-200",
   prospect: "bg-amber-100 text-amber-700 border-amber-200",
   client: "bg-green-100 text-green-700 border-green-200",
   partner: "bg-purple-100 text-purple-700 border-purple-200",
   agent: "bg-teal-100 text-teal-700 border-teal-200",
+};
+
+const typeLabels: Record<string, string> = {
+  referral_source: "Referral Source",
+  prospect: "Prospect",
+  client: "Client",
+  partner: "Partner",
+  agent: "Agent",
 };
 
 const contactSchema = z.object({
@@ -34,8 +41,11 @@ const contactSchema = z.object({
   email: z.string().email("Invalid email"),
   phone: z.string().optional(),
   company: z.string().optional(),
-  type: z.enum(["referrer", "prospect", "client", "partner", "agent"]),
+  type: z.enum(["referral_source", "prospect", "client", "partner", "agent"]),
   notes: z.string().optional(),
+  paymentMethod: z.string().optional(),
+  paymentDetails: z.string().optional(),
+  defaultFeePercent: z.coerce.number().min(0).max(100).optional(),
 });
 
 type ContactFormData = z.infer<typeof contactSchema>;
@@ -47,11 +57,17 @@ function CreateContactDialog({ open, onOpenChange }: { open: boolean; onOpenChan
 
   const form = useForm<ContactFormData>({
     resolver: zodResolver(contactSchema),
-    defaultValues: { firstName: "", lastName: "", email: "", phone: "", company: "", type: "referrer", notes: "" },
+    defaultValues: { firstName: "", lastName: "", email: "", phone: "", company: "", type: "referral_source", notes: "" },
   });
 
+  const watchedType = form.watch("type");
+
   function onSubmit(data: ContactFormData) {
-    createContact.mutate({ data }, {
+    const payload = {
+      ...data,
+      defaultFeePercent: data.defaultFeePercent ?? undefined,
+    };
+    createContact.mutate({ data: payload }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListContactsQueryKey() });
         toast({ title: "Contact created" });
@@ -119,7 +135,7 @@ function CreateContactDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    <SelectItem value="referrer">Referrer</SelectItem>
+                    <SelectItem value="referral_source">Referral Source</SelectItem>
                     <SelectItem value="prospect">Prospect</SelectItem>
                     <SelectItem value="client">Client</SelectItem>
                     <SelectItem value="partner">Partner</SelectItem>
@@ -129,6 +145,56 @@ function CreateContactDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                 <FormMessage />
               </FormItem>
             )} />
+            {watchedType === "referral_source" && (
+              <div className="space-y-3 pt-1 border-t border-border">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Referral Fee Info</p>
+                <FormField control={form.control} name="defaultFeePercent" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Default fee %</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        placeholder="e.g. 25"
+                        min={0}
+                        max={100}
+                        step={0.01}
+                        {...field}
+                        value={field.value ?? ""}
+                        onChange={e => field.onChange(e.target.value === "" ? undefined : Number(e.target.value))}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="paymentMethod" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Payment method</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value ?? ""}>
+                      <FormControl><SelectTrigger><SelectValue placeholder="Select method" /></SelectTrigger></FormControl>
+                      <SelectContent>
+                        <SelectItem value="check">Check</SelectItem>
+                        <SelectItem value="ach">ACH / Bank Transfer</SelectItem>
+                        <SelectItem value="wire">Wire Transfer</SelectItem>
+                        <SelectItem value="paypal">PayPal</SelectItem>
+                        <SelectItem value="venmo">Venmo</SelectItem>
+                        <SelectItem value="zelle">Zelle</SelectItem>
+                        <SelectItem value="other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="paymentDetails" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Payment details</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Account number, address, email, etc." {...field} value={field.value ?? ""} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              </div>
+            )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
               <Button data-testid="button-submit-contact" type="submit" disabled={createContact.isPending}>
@@ -149,7 +215,7 @@ export default function Contacts() {
 
   const params = {
     ...(search ? { search } : {}),
-    ...(typeFilter && typeFilter !== "all" ? { type: typeFilter as "referrer" | "prospect" | "client" | "partner" | "agent" } : {}),
+    ...(typeFilter && typeFilter !== "all" ? { type: typeFilter as "referral_source" | "prospect" | "client" | "partner" | "agent" } : {}),
   };
   const { data: contacts, isLoading } = useListContacts(params);
 
@@ -178,12 +244,12 @@ export default function Contacts() {
           />
         </div>
         <Select value={typeFilter} onValueChange={setTypeFilter}>
-          <SelectTrigger data-testid="select-type-filter" className="w-36">
+          <SelectTrigger data-testid="select-type-filter" className="w-40">
             <SelectValue placeholder="All types" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All types</SelectItem>
-            <SelectItem value="referrer">Referrer</SelectItem>
+            <SelectItem value="referral_source">Referral Source</SelectItem>
             <SelectItem value="prospect">Prospect</SelectItem>
             <SelectItem value="client">Client</SelectItem>
             <SelectItem value="partner">Partner</SelectItem>
@@ -221,7 +287,7 @@ export default function Contacts() {
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-semibold text-foreground">{contact.firstName} {contact.lastName}</p>
                     <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${typeColors[contact.type] ?? ""}`}>
-                      {contact.type}
+                      {typeLabels[contact.type] ?? contact.type}
                     </span>
                   </div>
                   <div className="flex items-center gap-4 mt-0.5 text-xs text-muted-foreground">

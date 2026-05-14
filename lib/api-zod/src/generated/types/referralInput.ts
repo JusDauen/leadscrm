@@ -11,7 +11,7 @@ export interface ReferralInput {
   title: string;
   description?: string;
   status?: ReferralInputStatus;
-  referrerId: number;
+  referralSourceId: number;
   prospectId?: number;
   agentId?: number;
   dealValue?: number;

@@ -1,8 +1,8 @@
-import { pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, timestamp, numeric } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
-export const contactTypeEnum = ["referrer", "prospect", "client", "partner", "agent"] as const;
+export const contactTypeEnum = ["referral_source", "prospect", "client", "partner", "agent"] as const;
 
 export const contactsTable = pgTable("contacts", {
   id: serial("id").primaryKey(),
@@ -11,8 +11,11 @@ export const contactsTable = pgTable("contacts", {
   email: text("email").notNull(),
   phone: text("phone"),
   company: text("company"),
-  type: text("type").notNull().default("referrer"),
+  type: text("type").notNull().default("referral_source"),
   notes: text("notes"),
+  paymentMethod: text("payment_method"),
+  paymentDetails: text("payment_details"),
+  defaultFeePercent: numeric("default_fee_percent", { precision: 5, scale: 2 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

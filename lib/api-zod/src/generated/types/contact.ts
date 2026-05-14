@@ -19,6 +19,12 @@ export interface Contact {
   type: ContactType;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  paymentMethod?: string | null;
+  /** @nullable */
+  paymentDetails?: string | null;
+  /** @nullable */
+  defaultFeePercent?: number | null;
   createdAt: Date;
   updatedAt?: Date;
 }

@@ -57,7 +57,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [referrer, prospect, client, partner, agent]
+            enum: [referral_source, prospect, client, partner, agent]
       responses:
         "200":
           description: List of contacts
@@ -1055,9 +1055,15 @@ components:
           type: ["string", "null"]
         type:
           type: string
-          enum: [referrer, prospect, client, partner, agent]
+          enum: [referral_source, prospect, client, partner, agent]
         notes:
           type: ["string", "null"]
+        paymentMethod:
+          type: ["string", "null"]
+        paymentDetails:
+          type: ["string", "null"]
+        defaultFeePercent:
+          type: ["number", "null"]
         createdAt:
           type: string
           format: date-time
@@ -1081,9 +1087,15 @@ components:
           type: string
         type:
           type: string
-          enum: [referrer, prospect, client, partner, agent]
+          enum: [referral_source, prospect, client, partner, agent]
         notes:
           type: string
+        paymentMethod:
+          type: string
+        paymentDetails:
+          type: string
+        defaultFeePercent:
+          type: number
 
     ContactUpdate:
       type: object
@@ -1100,14 +1112,20 @@ components:
           type: ["string", "null"]
         type:
           type: string
-          enum: [referrer, prospect, client, partner, agent]
+          enum: [referral_source, prospect, client, partner, agent]
         notes:
           type: ["string", "null"]
+        paymentMethod:
+          type: ["string", "null"]
+        paymentDetails:
+          type: ["string", "null"]
+        defaultFeePercent:
+          type: ["number", "null"]
 
     # --- Referral ---
     Referral:
       type: object
-      required: [id, title, status, referrerId, createdAt]
+      required: [id, title, status, referralSourceId, createdAt]
       properties:
         id:
           type: integer
@@ -1118,7 +1136,7 @@ components:
         status:
           type: string
           enum: [pending, active, closed, lost]
-        referrerId:
+        referralSourceId:
           type: integer
         prospectId:
           type: ["integer", "null"]
@@ -1137,7 +1155,7 @@ components:
         updatedAt:
           type: string
           format: date-time
-        referrerName:
+        referralSourceName:
           type: ["string", "null"]
         prospectName:
           type: ["string", "null"]
@@ -1146,7 +1164,7 @@ components:
 
     ReferralInput:
       type: object
-      required: [title, referrerId]
+      required: [title, referralSourceId]
       properties:
         title:
           type: string
@@ -1155,7 +1173,7 @@ components:
         status:
           type: string
           enum: [pending, active, closed, lost]
-        referrerId:
+        referralSourceId:
           type: integer
         prospectId:
           type: integer
@@ -1176,7 +1194,7 @@ components:
         status:
           type: string
           enum: [pending, active, closed, lost]
-        referrerId:
+        referralSourceId:
           type: integer
         prospectId:
           type: ["integer", "null"]

@@ -10,7 +10,7 @@ export type ContactUpdateType =
   (typeof ContactUpdateType)[keyof typeof ContactUpdateType];
 
 export const ContactUpdateType = {
-  referrer: "referrer",
+  referral_source: "referral_source",
   prospect: "prospect",
   client: "client",
   partner: "partner",

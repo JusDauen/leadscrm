@@ -18,4 +18,10 @@ export interface ContactUpdate {
   type?: ContactUpdateType;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  paymentMethod?: string | null;
+  /** @nullable */
+  paymentDetails?: string | null;
+  /** @nullable */
+  defaultFeePercent?: number | null;
 }

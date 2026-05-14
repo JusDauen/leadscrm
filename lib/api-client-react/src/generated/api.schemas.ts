@@ -36,7 +36,7 @@ export interface HealthStatus {
 export type ContactType = (typeof ContactType)[keyof typeof ContactType];
 
 export const ContactType = {
-  referrer: "referrer",
+  referral_source: "referral_source",
   prospect: "prospect",
   client: "client",
   partner: "partner",
@@ -55,6 +55,12 @@ export interface Contact {
   type: ContactType;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  paymentMethod?: string | null;
+  /** @nullable */
+  paymentDetails?: string | null;
+  /** @nullable */
+  defaultFeePercent?: number | null;
   createdAt: string;
   updatedAt?: string;
 }
@@ -63,7 +69,7 @@ export type ContactInputType =
   (typeof ContactInputType)[keyof typeof ContactInputType];
 
 export const ContactInputType = {
-  referrer: "referrer",
+  referral_source: "referral_source",
   prospect: "prospect",
   client: "client",
   partner: "partner",
@@ -78,13 +84,16 @@ export interface ContactInput {
   company?: string;
   type: ContactInputType;
   notes?: string;
+  paymentMethod?: string;
+  paymentDetails?: string;
+  defaultFeePercent?: number;
 }
 
 export type ContactUpdateType =
   (typeof ContactUpdateType)[keyof typeof ContactUpdateType];
 
 export const ContactUpdateType = {
-  referrer: "referrer",
+  referral_source: "referral_source",
   prospect: "prospect",
   client: "client",
   partner: "partner",
@@ -102,6 +111,12 @@ export interface ContactUpdate {
   type?: ContactUpdateType;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  paymentMethod?: string | null;
+  /** @nullable */
+  paymentDetails?: string | null;
+  /** @nullable */
+  defaultFeePercent?: number | null;
 }
 
 export type ReferralStatus =
@@ -120,7 +135,7 @@ export interface Referral {
   /** @nullable */
   description?: string | null;
   status: ReferralStatus;
-  referrerId: number;
+  referralSourceId: number;
   /** @nullable */
   prospectId?: number | null;
   /** @nullable */
@@ -134,7 +149,7 @@ export interface Referral {
   createdAt: string;
   updatedAt?: string;
   /** @nullable */
-  referrerName?: string | null;
+  referralSourceName?: string | null;
   /** @nullable */
   prospectName?: string | null;
   /** @nullable */
@@ -155,7 +170,7 @@ export interface ReferralInput {
   title: string;
   description?: string;
   status?: ReferralInputStatus;
-  referrerId: number;
+  referralSourceId: number;
   prospectId?: number;
   agentId?: number;
   dealValue?: number;
@@ -177,7 +192,7 @@ export interface ReferralUpdate {
   /** @nullable */
   description?: string | null;
   status?: ReferralUpdateStatus;
-  referrerId?: number;
+  referralSourceId?: number;
   /** @nullable */
   prospectId?: number | null;
   /** @nullable */
@@ -733,7 +748,7 @@ export type ListContactsType =
   (typeof ListContactsType)[keyof typeof ListContactsType];
 
 export const ListContactsType = {
-  referrer: "referrer",
+  referral_source: "referral_source",
   prospect: "prospect",
   client: "client",
   partner: "partner",

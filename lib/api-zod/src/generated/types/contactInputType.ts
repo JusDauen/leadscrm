@@ -10,7 +10,7 @@ export type ContactInputType =
   (typeof ContactInputType)[keyof typeof ContactInputType];
 
 export const ContactInputType = {
-  referrer: "referrer",
+  referral_source: "referral_source",
   prospect: "prospect",
   client: "client",
   partner: "partner",

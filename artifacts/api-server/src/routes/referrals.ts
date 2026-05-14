@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
-import { db, referralsTable, contactsTable } from "@workspace/db";
+import { db, referralsTable, contactsTable, feesTable } from "@workspace/db";
 import {
   CreateReferralBody,
   UpdateReferralBody,
@@ -15,6 +15,27 @@ import {
 
 const router: IRouter = Router();
 
+async function enrichReferral(r: typeof referralsTable.$inferSelect) {
+  const [source] = await db.select().from(contactsTable).where(eq(contactsTable.id, r.referralSourceId));
+  let prospectName = null;
+  if (r.prospectId) {
+    const [prospect] = await db.select().from(contactsTable).where(eq(contactsTable.id, r.prospectId));
+    if (prospect) prospectName = `${prospect.firstName} ${prospect.lastName}`;
+  }
+  let agentName = null;
+  if (r.agentId) {
+    const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, r.agentId));
+    if (agent) agentName = `${agent.firstName} ${agent.lastName}`;
+  }
+  return {
+    ...r,
+    referralSourceName: source ? `${source.firstName} ${source.lastName}` : null,
+    prospectName,
+    agentName,
+    dealValue: r.dealValue ? parseFloat(r.dealValue) : null,
+  };
+}
+
 router.get("/referrals", async (req, res): Promise<void> => {
   const query = ListReferralsQueryParams.safeParse(req.query);
   if (!query.success) {
@@ -22,14 +43,12 @@ router.get("/referrals", async (req, res): Promise<void> => {
     return;
   }
 
-  const conditions: Parameters<typeof db.select>[] = [];
   const whereConditions = [];
-
   if (query.data.status) {
     whereConditions.push(eq(referralsTable.status, query.data.status));
   }
   if (query.data.contactId) {
-    whereConditions.push(eq(referralsTable.referrerId, query.data.contactId));
+    whereConditions.push(eq(referralsTable.referralSourceId, query.data.contactId));
   }
 
   const rawReferrals = await db
@@ -38,30 +57,8 @@ router.get("/referrals", async (req, res): Promise<void> => {
     .where(whereConditions.length > 0 ? and(...whereConditions) : undefined)
     .orderBy(referralsTable.createdAt);
 
-  const referralsWithNames = await Promise.all(
-    rawReferrals.map(async (r) => {
-      const [referrer] = await db.select().from(contactsTable).where(eq(contactsTable.id, r.referrerId));
-      let prospectName = null;
-      if (r.prospectId) {
-        const [prospect] = await db.select().from(contactsTable).where(eq(contactsTable.id, r.prospectId));
-        if (prospect) prospectName = `${prospect.firstName} ${prospect.lastName}`;
-      }
-      let agentName = null;
-      if (r.agentId) {
-        const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, r.agentId));
-        if (agent) agentName = `${agent.firstName} ${agent.lastName}`;
-      }
-      return {
-        ...r,
-        referrerName: referrer ? `${referrer.firstName} ${referrer.lastName}` : null,
-        prospectName,
-        agentName,
-        dealValue: r.dealValue ? parseFloat(r.dealValue) : null,
-      };
-    }),
-  );
-
-  res.json(ListReferralsResponse.parse(referralsWithNames));
+  const enriched = await Promise.all(rawReferrals.map(enrichReferral));
+  res.json(ListReferralsResponse.parse(enriched));
 });
 
 router.post("/referrals", async (req, res): Promise<void> => {
@@ -76,25 +73,27 @@ router.post("/referrals", async (req, res): Promise<void> => {
     dealValue: parsed.data.dealValue != null ? String(parsed.data.dealValue) : undefined,
   }).returning();
 
-  const [referrer] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.referrerId));
-  let prospectName = null;
-  if (referral.prospectId) {
-    const [prospect] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.prospectId));
-    if (prospect) prospectName = `${prospect.firstName} ${prospect.lastName}`;
-  }
-  let agentName = null;
-  if (referral.agentId) {
-    const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
-    if (agent) agentName = `${agent.firstName} ${agent.lastName}`;
+  // Auto-create referral fee if the source contact has a defaultFeePercent and deal value is set
+  if (referral.dealValue && referral.referralSourceId) {
+    const [source] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.referralSourceId));
+    if (source?.defaultFeePercent) {
+      const dealVal = parseFloat(referral.dealValue);
+      const feePercent = parseFloat(source.defaultFeePercent);
+      const feeAmount = (dealVal * feePercent) / 100;
+      await db.insert(feesTable).values({
+        referralId: referral.id,
+        type: "referral_fee",
+        amount: String(feeAmount.toFixed(2)),
+        currency: "USD",
+        status: "pending",
+        payableTo: `${source.firstName} ${source.lastName}`,
+        payableToContactId: source.id,
+        notes: `Auto-created: ${feePercent}% of $${dealVal.toLocaleString()} deal value`,
+      });
+    }
   }
 
-  res.status(201).json(GetReferralResponse.parse({
-    ...referral,
-    referrerName: referrer ? `${referrer.firstName} ${referrer.lastName}` : null,
-    prospectName,
-    agentName,
-    dealValue: referral.dealValue ? parseFloat(referral.dealValue) : null,
-  }));
+  res.status(201).json(GetReferralResponse.parse(await enrichReferral(referral)));
 });
 
 router.get("/referrals/:id", async (req, res): Promise<void> => {
@@ -105,31 +104,12 @@ router.get("/referrals/:id", async (req, res): Promise<void> => {
   }
 
   const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, params.data.id));
-
   if (!referral) {
     res.status(404).json({ error: "Referral not found" });
     return;
   }
 
-  const [referrer] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.referrerId));
-  let prospectName = null;
-  if (referral.prospectId) {
-    const [prospect] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.prospectId));
-    if (prospect) prospectName = `${prospect.firstName} ${prospect.lastName}`;
-  }
-  let agentName = null;
-  if (referral.agentId) {
-    const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
-    if (agent) agentName = `${agent.firstName} ${agent.lastName}`;
-  }
-
-  res.json(GetReferralResponse.parse({
-    ...referral,
-    referrerName: referrer ? `${referrer.firstName} ${referrer.lastName}` : null,
-    prospectName,
-    agentName,
-    dealValue: referral.dealValue ? parseFloat(referral.dealValue) : null,
-  }));
+  res.json(GetReferralResponse.parse(await enrichReferral(referral)));
 });
 
 router.patch("/referrals/:id", async (req, res): Promise<void> => {
@@ -161,25 +141,7 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [referrer] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.referrerId));
-  let prospectName = null;
-  if (referral.prospectId) {
-    const [prospect] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.prospectId));
-    if (prospect) prospectName = `${prospect.firstName} ${prospect.lastName}`;
-  }
-  let agentName = null;
-  if (referral.agentId) {
-    const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
-    if (agent) agentName = `${agent.firstName} ${agent.lastName}`;
-  }
-
-  res.json(UpdateReferralResponse.parse({
-    ...referral,
-    referrerName: referrer ? `${referrer.firstName} ${referrer.lastName}` : null,
-    prospectName,
-    agentName,
-    dealValue: referral.dealValue ? parseFloat(referral.dealValue) : null,
-  }));
+  res.json(UpdateReferralResponse.parse(await enrichReferral(referral)));
 });
 
 router.delete("/referrals/:id", async (req, res): Promise<void> => {
@@ -190,7 +152,6 @@ router.delete("/referrals/:id", async (req, res): Promise<void> => {
   }
 
   const [referral] = await db.delete(referralsTable).where(eq(referralsTable.id, params.data.id)).returning();
-
   if (!referral) {
     res.status(404).json({ error: "Referral not found" });
     return;

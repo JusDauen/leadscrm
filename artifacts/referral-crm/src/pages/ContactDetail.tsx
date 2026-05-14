@@ -1,8 +1,7 @@
 import { useParams, useLocation } from "wouter";
 import { useState } from "react";
-import { ArrowLeft, Mail, Phone, Building2, Edit, Trash2, Share2, MessageSquare, Bell } from "lucide-react";
+import { ArrowLeft, Mail, Phone, Building2, Edit, Trash2, Share2, MessageSquare, Bell, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -26,10 +25,29 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 
 const typeColors: Record<string, string> = {
-  referrer: "bg-blue-100 text-blue-700",
+  referral_source: "bg-blue-100 text-blue-700",
   prospect: "bg-amber-100 text-amber-700",
   client: "bg-green-100 text-green-700",
   partner: "bg-purple-100 text-purple-700",
+  agent: "bg-teal-100 text-teal-700",
+};
+
+const typeLabels: Record<string, string> = {
+  referral_source: "Referral Source",
+  prospect: "Prospect",
+  client: "Client",
+  partner: "Partner",
+  agent: "Agent",
+};
+
+const paymentMethodLabels: Record<string, string> = {
+  check: "Check",
+  ach: "ACH / Bank Transfer",
+  wire: "Wire Transfer",
+  paypal: "PayPal",
+  venmo: "Venmo",
+  zelle: "Zelle",
+  other: "Other",
 };
 
 const commTypeIcons: Record<string, React.ElementType> = {
@@ -44,8 +62,11 @@ const editSchema = z.object({
   email: z.string().email("Invalid email"),
   phone: z.string().optional().nullable(),
   company: z.string().optional().nullable(),
-  type: z.enum(["referrer", "prospect", "client", "partner"]),
+  type: z.enum(["referral_source", "prospect", "client", "partner", "agent"]),
   notes: z.string().optional().nullable(),
+  paymentMethod: z.string().optional().nullable(),
+  paymentDetails: z.string().optional().nullable(),
+  defaultFeePercent: z.coerce.number().min(0).max(100).optional().nullable(),
 });
 
 type EditFormData = z.infer<typeof editSchema>;
@@ -81,12 +102,18 @@ export default function ContactDetail() {
       email: contact.email,
       phone: contact.phone ?? "",
       company: contact.company ?? "",
-      type: contact.type as "referrer" | "prospect" | "client" | "partner",
+      type: contact.type as "referral_source" | "prospect" | "client" | "partner" | "agent",
       notes: contact.notes ?? "",
+      paymentMethod: contact.paymentMethod ?? "",
+      paymentDetails: contact.paymentDetails ?? "",
+      defaultFeePercent: contact.defaultFeePercent ?? null,
     } : {
-      firstName: "", lastName: "", email: "", phone: "", company: "", type: "referrer", notes: "",
+      firstName: "", lastName: "", email: "", phone: "", company: "", type: "referral_source", notes: "",
+      paymentMethod: "", paymentDetails: "", defaultFeePercent: null,
     },
   });
+
+  const watchedType = form.watch("type");
 
   function onEdit(data: EditFormData) {
     updateContact.mutate({ id, data }, {
@@ -128,6 +155,8 @@ export default function ContactDetail() {
     );
   }
 
+  const isReferralSource = contact.type === "referral_source";
+
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center gap-3">
@@ -145,7 +174,7 @@ export default function ContactDetail() {
             <h1 className="text-xl font-bold text-foreground">{contact.firstName} {contact.lastName}</h1>
             <div className="flex items-center gap-2 mt-1">
               <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${typeColors[contact.type] ?? ""}`}>
-                {contact.type}
+                {typeLabels[contact.type] ?? contact.type}
               </span>
               {contact.company && <span className="text-sm text-muted-foreground">{contact.company}</span>}
             </div>
@@ -194,6 +223,39 @@ export default function ContactDetail() {
               )}
             </CardContent>
           </Card>
+
+          {isReferralSource && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                  <CreditCard className="w-4 h-4" /> Payment Info
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                {contact.defaultFeePercent != null ? (
+                  <div>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wider mb-0.5">Default Fee</p>
+                    <p className="font-semibold text-foreground">{contact.defaultFeePercent}%</p>
+                  </div>
+                ) : null}
+                {contact.paymentMethod ? (
+                  <div>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wider mb-0.5">Payment Method</p>
+                    <p className="text-foreground">{paymentMethodLabels[contact.paymentMethod] ?? contact.paymentMethod}</p>
+                  </div>
+                ) : null}
+                {contact.paymentDetails ? (
+                  <div>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wider mb-0.5">Payment Details</p>
+                    <p className="text-foreground">{contact.paymentDetails}</p>
+                  </div>
+                ) : null}
+                {!contact.defaultFeePercent && !contact.paymentMethod && !contact.paymentDetails && (
+                  <p className="text-xs text-muted-foreground">No payment info set. Edit this contact to add fee and payment details.</p>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         <div className="lg:col-span-2 space-y-4">
@@ -305,7 +367,7 @@ export default function ContactDetail() {
 
       {/* Edit dialog */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Edit Contact</DialogTitle></DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onEdit)} className="space-y-4">
@@ -333,7 +395,7 @@ export default function ContactDetail() {
                   <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                     <SelectContent>
-                      <SelectItem value="referrer">Referrer</SelectItem>
+                      <SelectItem value="referral_source">Referral Source</SelectItem>
                       <SelectItem value="prospect">Prospect</SelectItem>
                       <SelectItem value="client">Client</SelectItem>
                       <SelectItem value="partner">Partner</SelectItem>
@@ -345,6 +407,52 @@ export default function ContactDetail() {
               <FormField control={form.control} name="notes" render={({ field }) => (
                 <FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea {...field} value={field.value ?? ""} rows={3} /></FormControl><FormMessage /></FormItem>
               )} />
+
+              {watchedType === "referral_source" && (
+                <div className="space-y-3 pt-1 border-t border-border">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Referral Fee Info</p>
+                  <FormField control={form.control} name="defaultFeePercent" render={({ field }) => (
+                    <FormItem><FormLabel>Default fee %</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          placeholder="e.g. 25"
+                          min={0}
+                          max={100}
+                          step={0.01}
+                          {...field}
+                          value={field.value ?? ""}
+                          onChange={e => field.onChange(e.target.value === "" ? null : Number(e.target.value))}
+                        />
+                      </FormControl>
+                      <FormMessage /></FormItem>
+                  )} />
+                  <FormField control={form.control} name="paymentMethod" render={({ field }) => (
+                    <FormItem><FormLabel>Payment method</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value ?? ""}>
+                        <FormControl><SelectTrigger><SelectValue placeholder="Select method" /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          <SelectItem value="check">Check</SelectItem>
+                          <SelectItem value="ach">ACH / Bank Transfer</SelectItem>
+                          <SelectItem value="wire">Wire Transfer</SelectItem>
+                          <SelectItem value="paypal">PayPal</SelectItem>
+                          <SelectItem value="venmo">Venmo</SelectItem>
+                          <SelectItem value="zelle">Zelle</SelectItem>
+                          <SelectItem value="other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage /></FormItem>
+                  )} />
+                  <FormField control={form.control} name="paymentDetails" render={({ field }) => (
+                    <FormItem><FormLabel>Payment details</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Account number, address, email, etc." {...field} value={field.value ?? ""} />
+                      </FormControl>
+                      <FormMessage /></FormItem>
+                  )} />
+                </div>
+              )}
+
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setEditOpen(false)}>Cancel</Button>
                 <Button type="submit" disabled={updateContact.isPending}>{updateContact.isPending ? "Saving..." : "Save"}</Button>

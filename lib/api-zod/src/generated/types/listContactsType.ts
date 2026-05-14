@@ -10,7 +10,7 @@ export type ListContactsType =
   (typeof ListContactsType)[keyof typeof ListContactsType];
 
 export const ListContactsType = {
-  referrer: "referrer",
+  referral_source: "referral_source",
   prospect: "prospect",
   client: "client",
   partner: "partner",

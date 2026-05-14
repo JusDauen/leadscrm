@@ -15,4 +15,7 @@ export interface ContactInput {
   company?: string;
   type: ContactInputType;
   notes?: string;
+  paymentMethod?: string;
+  paymentDetails?: string;
+  defaultFeePercent?: number;
 }

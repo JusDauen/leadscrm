@@ -12,7 +12,7 @@ export interface ReferralUpdate {
   /** @nullable */
   description?: string | null;
   status?: ReferralUpdateStatus;
-  referrerId?: number;
+  referralSourceId?: number;
   /** @nullable */
   prospectId?: number | null;
   /** @nullable */

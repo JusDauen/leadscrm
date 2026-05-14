@@ -15,6 +15,13 @@ import {
 
 const router: IRouter = Router();
 
+function serializeContact(c: typeof contactsTable.$inferSelect) {
+  return {
+    ...c,
+    defaultFeePercent: c.defaultFeePercent != null ? parseFloat(c.defaultFeePercent) : null,
+  };
+}
+
 router.get("/contacts", async (req, res): Promise<void> => {
   const query = ListContactsQueryParams.safeParse(req.query);
   if (!query.success) {
@@ -46,7 +53,7 @@ router.get("/contacts", async (req, res): Promise<void> => {
     .where(conditions.length > 0 ? conditions[0] : undefined)
     .orderBy(contactsTable.createdAt);
 
-  res.json(ListContactsResponse.parse(contacts));
+  res.json(ListContactsResponse.parse(contacts.map(serializeContact)));
 });
 
 router.post("/contacts", async (req, res): Promise<void> => {
@@ -56,8 +63,13 @@ router.post("/contacts", async (req, res): Promise<void> => {
     return;
   }
 
-  const [contact] = await db.insert(contactsTable).values(parsed.data).returning();
-  res.status(201).json(GetContactResponse.parse(contact));
+  const insertData = {
+    ...parsed.data,
+    defaultFeePercent: parsed.data.defaultFeePercent != null ? String(parsed.data.defaultFeePercent) : undefined,
+  };
+
+  const [contact] = await db.insert(contactsTable).values(insertData).returning();
+  res.status(201).json(GetContactResponse.parse(serializeContact(contact)));
 });
 
 router.get("/contacts/:id", async (req, res): Promise<void> => {
@@ -77,7 +89,7 @@ router.get("/contacts/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(GetContactResponse.parse(contact));
+  res.json(GetContactResponse.parse(serializeContact(contact)));
 });
 
 router.patch("/contacts/:id", async (req, res): Promise<void> => {
@@ -93,9 +105,14 @@ router.patch("/contacts/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  const updateData: Record<string, unknown> = { ...parsed.data, updatedAt: new Date() };
+  if (parsed.data.defaultFeePercent != null) {
+    updateData.defaultFeePercent = String(parsed.data.defaultFeePercent);
+  }
+
   const [contact] = await db
     .update(contactsTable)
-    .set({ ...parsed.data, updatedAt: new Date() })
+    .set(updateData)
     .where(eq(contactsTable.id, params.data.id))
     .returning();
 
@@ -104,7 +121,7 @@ router.patch("/contacts/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(UpdateContactResponse.parse(contact));
+  res.json(UpdateContactResponse.parse(serializeContact(contact)));
 });
 
 router.delete("/contacts/:id", async (req, res): Promise<void> => {

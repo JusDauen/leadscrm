@@ -9,7 +9,7 @@ export const referralsTable = pgTable("referrals", {
   title: text("title").notNull(),
   description: text("description"),
   status: text("status").notNull().default("pending"),
-  referrerId: integer("referrer_id").notNull(),
+  referralSourceId: integer("referrer_id").notNull(),
   prospectId: integer("prospect_id"),
   agentId: integer("agent_id"),
   dealValue: numeric("deal_value", { precision: 12, scale: 2 }),
