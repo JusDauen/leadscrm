@@ -16,4 +16,18 @@ export interface ReferralInput {
   agentId?: number;
   dealValue?: number;
   notes?: string;
+  transactionAddress?: string;
+  fileNumber?: string;
+  referralType?: string;
+  w9OnFile?: boolean;
+  contractDate?: string;
+  estClosingDate?: string;
+  listPrice?: number;
+  preferredMortgageCo?: string;
+  actualMortgageCo?: string;
+  preferredTitleCo?: string;
+  actualTitleCo?: string;
+  preferredEscrowCo?: string;
+  actualEscrowCo?: string;
+  specialInstructions?: string;
 }

@@ -15,6 +15,33 @@ import {
 
 const router: IRouter = Router();
 
+function serializeFee(f: typeof feesTable.$inferSelect, referralTitle: string | null) {
+  return {
+    ...f,
+    amount: parseFloat(f.amount),
+    salePrice: f.salePrice != null ? parseFloat(f.salePrice) : null,
+    grossCommissionPercent: f.grossCommissionPercent != null ? parseFloat(f.grossCommissionPercent) : null,
+    transactionCommissionPercent: f.transactionCommissionPercent != null ? parseFloat(f.transactionCommissionPercent) : null,
+    referralFeePercent: f.referralFeePercent != null ? parseFloat(f.referralFeePercent) : null,
+    companyAmount: f.companyAmount != null ? parseFloat(f.companyAmount) : null,
+    referralTitle,
+  };
+}
+
+function toDbValues(data: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...data };
+  if (out.amount != null) out.amount = String(out.amount);
+  if (out.salePrice != null) out.salePrice = String(out.salePrice);
+  if (out.grossCommissionPercent != null) out.grossCommissionPercent = String(out.grossCommissionPercent);
+  if (out.transactionCommissionPercent != null) out.transactionCommissionPercent = String(out.transactionCommissionPercent);
+  if (out.referralFeePercent != null) out.referralFeePercent = String(out.referralFeePercent);
+  if (out.companyAmount != null) out.companyAmount = String(out.companyAmount);
+  if ("dueDate" in out) out.dueDate = out.dueDate ? new Date(out.dueDate as string) : null;
+  if ("paidAt" in out) out.paidAt = out.paidAt ? new Date(out.paidAt as string) : null;
+  if ("checkDate" in out) out.checkDate = out.checkDate ? new Date(out.checkDate as string) : null;
+  return out;
+}
+
 router.get("/fees", async (req, res): Promise<void> => {
   const query = ListFeesQueryParams.safeParse(req.query);
   if (!query.success) {
@@ -35,11 +62,7 @@ router.get("/fees", async (req, res): Promise<void> => {
   const feesWithReferral = await Promise.all(
     rawFees.map(async (f) => {
       const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, f.referralId));
-      return {
-        ...f,
-        amount: parseFloat(f.amount),
-        referralTitle: referral?.title ?? null,
-      };
+      return serializeFee(f, referral?.title ?? null);
     }),
   );
 
@@ -53,19 +76,11 @@ router.post("/fees", async (req, res): Promise<void> => {
     return;
   }
 
-  const [fee] = await db.insert(feesTable).values({
-    ...parsed.data,
-    amount: String(parsed.data.amount),
-    dueDate: parsed.data.dueDate ? new Date(parsed.data.dueDate) : undefined,
-  }).returning();
-
+  const dbVals = toDbValues({ ...parsed.data });
+  const [fee] = await db.insert(feesTable).values(dbVals as never).returning();
   const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, fee.referralId));
 
-  res.status(201).json(GetFeeResponse.parse({
-    ...fee,
-    amount: parseFloat(fee.amount),
-    referralTitle: referral?.title ?? null,
-  }));
+  res.status(201).json(GetFeeResponse.parse(serializeFee(fee, referral?.title ?? null)));
 });
 
 router.get("/fees/:id", async (req, res): Promise<void> => {
@@ -76,19 +91,13 @@ router.get("/fees/:id", async (req, res): Promise<void> => {
   }
 
   const [fee] = await db.select().from(feesTable).where(eq(feesTable.id, params.data.id));
-
   if (!fee) {
     res.status(404).json({ error: "Fee not found" });
     return;
   }
 
   const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, fee.referralId));
-
-  res.json(GetFeeResponse.parse({
-    ...fee,
-    amount: parseFloat(fee.amount),
-    referralTitle: referral?.title ?? null,
-  }));
+  res.json(GetFeeResponse.parse(serializeFee(fee, referral?.title ?? null)));
 });
 
 router.patch("/fees/:id", async (req, res): Promise<void> => {
@@ -104,18 +113,10 @@ router.patch("/fees/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const updateData: Record<string, unknown> = { ...parsed.data };
-  if (parsed.data.amount != null) updateData.amount = String(parsed.data.amount);
-  if (parsed.data.dueDate !== undefined) {
-    updateData.dueDate = parsed.data.dueDate ? new Date(parsed.data.dueDate) : null;
-  }
-  if (parsed.data.paidAt !== undefined) {
-    updateData.paidAt = parsed.data.paidAt ? new Date(parsed.data.paidAt) : null;
-  }
-
+  const dbVals = toDbValues({ ...parsed.data });
   const [fee] = await db
     .update(feesTable)
-    .set(updateData)
+    .set(dbVals)
     .where(eq(feesTable.id, params.data.id))
     .returning();
 
@@ -125,12 +126,7 @@ router.patch("/fees/:id", async (req, res): Promise<void> => {
   }
 
   const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, fee.referralId));
-
-  res.json(UpdateFeeResponse.parse({
-    ...fee,
-    amount: parseFloat(fee.amount),
-    referralTitle: referral?.title ?? null,
-  }));
+  res.json(UpdateFeeResponse.parse(serializeFee(fee, referral?.title ?? null)));
 });
 
 router.delete("/fees/:id", async (req, res): Promise<void> => {
@@ -141,7 +137,6 @@ router.delete("/fees/:id", async (req, res): Promise<void> => {
   }
 
   const [fee] = await db.delete(feesTable).where(eq(feesTable.id, params.data.id)).returning();
-
   if (!fee) {
     res.status(404).json({ error: "Fee not found" });
     return;

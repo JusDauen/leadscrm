@@ -1,6 +1,6 @@
 import { useParams, useLocation } from "wouter";
 import { useState } from "react";
-import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell, Mail } from "lucide-react";
+import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell, Mail, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -79,6 +79,24 @@ const requestUpdateSchema = z.object({
   message: z.string().optional(),
 });
 
+const transactionSchema = z.object({
+  transactionAddress: z.string().optional().nullable(),
+  fileNumber: z.string().optional().nullable(),
+  referralType: z.string().optional().nullable(),
+  w9OnFile: z.boolean().optional().nullable(),
+  contractDate: z.string().optional().nullable(),
+  estClosingDate: z.string().optional().nullable(),
+  listPrice: z.coerce.number().optional().nullable(),
+  preferredMortgageCo: z.string().optional().nullable(),
+  actualMortgageCo: z.string().optional().nullable(),
+  preferredTitleCo: z.string().optional().nullable(),
+  actualTitleCo: z.string().optional().nullable(),
+  preferredEscrowCo: z.string().optional().nullable(),
+  actualEscrowCo: z.string().optional().nullable(),
+  specialInstructions: z.string().optional().nullable(),
+});
+type TransactionData = z.infer<typeof transactionSchema>;
+
 type FeeFormData = z.infer<typeof feeSchema>;
 type EditFormData = z.infer<typeof editSchema>;
 type RequestUpdateData = z.infer<typeof requestUpdateSchema>;
@@ -104,6 +122,7 @@ export default function ReferralDetail() {
   const [reminderTitle, setReminderTitle] = useState("");
   const [reminderDueDate, setReminderDueDate] = useState("");
   const [reminderType, setReminderType] = useState("follow_up");
+  const [transactionEditOpen, setTransactionEditOpen] = useState(false);
 
   const { data: referral, isLoading } = useGetReferral(id, {
     query: { enabled: !!id, queryKey: getGetReferralQueryKey(id) },
@@ -147,6 +166,11 @@ export default function ReferralDetail() {
   const requestUpdateForm = useForm<RequestUpdateData>({
     resolver: zodResolver(requestUpdateSchema),
     defaultValues: { message: "" },
+  });
+
+  const transactionForm = useForm<TransactionData>({
+    resolver: zodResolver(transactionSchema),
+    defaultValues: {},
   });
 
   function onEdit(data: EditFormData) {
@@ -214,6 +238,58 @@ export default function ReferralDetail() {
     navigator.clipboard.writeText(getUpdateFormUrl(token));
     setCopiedToken(token);
     setTimeout(() => setCopiedToken(null), 2000);
+  }
+
+  function toDateInput(s: string | null | undefined) {
+    if (!s) return "";
+    try { return new Date(s).toISOString().split("T")[0]; } catch { return ""; }
+  }
+
+  function openTransactionEdit() {
+    if (!referral) return;
+    transactionForm.reset({
+      transactionAddress: referral.transactionAddress ?? "",
+      fileNumber: referral.fileNumber ?? "",
+      referralType: referral.referralType ?? "",
+      w9OnFile: referral.w9OnFile ?? null,
+      contractDate: toDateInput(referral.contractDate),
+      estClosingDate: toDateInput(referral.estClosingDate),
+      listPrice: referral.listPrice ?? undefined,
+      preferredMortgageCo: referral.preferredMortgageCo ?? "",
+      actualMortgageCo: referral.actualMortgageCo ?? "",
+      preferredTitleCo: referral.preferredTitleCo ?? "",
+      actualTitleCo: referral.actualTitleCo ?? "",
+      preferredEscrowCo: referral.preferredEscrowCo ?? "",
+      actualEscrowCo: referral.actualEscrowCo ?? "",
+      specialInstructions: referral.specialInstructions ?? "",
+    });
+    setTransactionEditOpen(true);
+  }
+
+  function onSaveTransaction(data: TransactionData) {
+    updateReferral.mutate({ id, data: {
+      transactionAddress: data.transactionAddress || null,
+      fileNumber: data.fileNumber || null,
+      referralType: data.referralType || null,
+      w9OnFile: data.w9OnFile ?? null,
+      contractDate: data.contractDate ? new Date(data.contractDate).toISOString() : null,
+      estClosingDate: data.estClosingDate ? new Date(data.estClosingDate).toISOString() : null,
+      listPrice: data.listPrice ?? null,
+      preferredMortgageCo: data.preferredMortgageCo || null,
+      actualMortgageCo: data.actualMortgageCo || null,
+      preferredTitleCo: data.preferredTitleCo || null,
+      actualTitleCo: data.actualTitleCo || null,
+      preferredEscrowCo: data.preferredEscrowCo || null,
+      actualEscrowCo: data.actualEscrowCo || null,
+      specialInstructions: data.specialInstructions || null,
+    } }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getGetReferralQueryKey(id) });
+        toast({ title: "Transaction details saved" });
+        setTransactionEditOpen(false);
+      },
+      onError: () => toast({ title: "Failed to save", variant: "destructive" }),
+    });
   }
 
   function onEmailUpdateLink() {
@@ -439,6 +515,76 @@ export default function ReferralDetail() {
           )}
         </Card>
       )}
+
+      {/* Transaction Details */}
+      <Card>
+        <CardHeader className="pb-2 flex flex-row items-center justify-between">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <Building2 className="w-4 h-4" /> Transaction Details
+          </CardTitle>
+          <Button size="sm" variant="outline" onClick={openTransactionEdit}>
+            <Edit className="w-3.5 h-3.5 mr-1" /> Edit
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {referral.transactionAddress && (
+            <div>
+              <p className="text-xs text-muted-foreground">Transaction Address</p>
+              <p className="text-sm font-medium">{referral.transactionAddress}</p>
+            </div>
+          )}
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <p className="text-xs text-muted-foreground">File #</p>
+              <p className="text-sm">{referral.fileNumber ?? "—"}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Referral Type</p>
+              <p className="text-sm">{referral.referralType ?? "—"}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">W-9 on File</p>
+              <p className="text-sm">{referral.w9OnFile === true ? "Yes" : referral.w9OnFile === false ? "No" : "—"}</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <p className="text-xs text-muted-foreground">Contract Date</p>
+              <p className="text-sm">{referral.contractDate ? new Date(referral.contractDate).toLocaleDateString() : "—"}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Est. Closing</p>
+              <p className="text-sm">{referral.estClosingDate ? new Date(referral.estClosingDate).toLocaleDateString() : "—"}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">List Price</p>
+              <p className="text-sm font-medium">{referral.listPrice ? fmt(referral.listPrice) : "—"}</p>
+            </div>
+          </div>
+          {(referral.preferredMortgageCo || referral.actualMortgageCo || referral.preferredTitleCo || referral.actualTitleCo || referral.preferredEscrowCo || referral.actualEscrowCo) && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Service Companies</p>
+              <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
+                <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Pref. Mortgage:</span><span>{referral.preferredMortgageCo ?? "—"}</span></div>
+                <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Actual Mortgage:</span><span>{referral.actualMortgageCo ?? "—"}</span></div>
+                <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Pref. Title:</span><span>{referral.preferredTitleCo ?? "—"}</span></div>
+                <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Actual Title:</span><span>{referral.actualTitleCo ?? "—"}</span></div>
+                <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Pref. Escrow:</span><span>{referral.preferredEscrowCo ?? "—"}</span></div>
+                <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Actual Escrow:</span><span>{referral.actualEscrowCo ?? "—"}</span></div>
+              </div>
+            </div>
+          )}
+          {referral.specialInstructions && (
+            <div>
+              <p className="text-xs text-muted-foreground">Special Instructions</p>
+              <p className="text-sm">{referral.specialInstructions}</p>
+            </div>
+          )}
+          {!referral.transactionAddress && !referral.fileNumber && !referral.referralType && !referral.contractDate && !referral.estClosingDate && !referral.listPrice && (
+            <p className="text-sm text-muted-foreground">No transaction details recorded — click Edit to add them.</p>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Fees */}
@@ -683,6 +829,109 @@ export default function ReferralDetail() {
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setAddFeeOpen(false)}>Cancel</Button>
                 <Button type="submit" disabled={createFee.isPending}>{createFee.isPending ? "Adding..." : "Add Fee"}</Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Transaction Details edit dialog */}
+      <Dialog open={transactionEditOpen} onOpenChange={setTransactionEditOpen}>
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Edit Transaction Details</DialogTitle></DialogHeader>
+          <Form {...transactionForm}>
+            <form onSubmit={transactionForm.handleSubmit(onSaveTransaction)} className="space-y-4">
+              <FormField control={transactionForm.control} name="transactionAddress" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Transaction Address</FormLabel>
+                  <FormControl><Input placeholder="e.g. 935 NW Bryant St, Pullman, WA 99163" {...field} value={field.value ?? ""} /></FormControl>
+                </FormItem>
+              )} />
+              <div className="grid grid-cols-2 gap-3">
+                <FormField control={transactionForm.control} name="fileNumber" render={({ field }) => (
+                  <FormItem><FormLabel>File #</FormLabel><FormControl><Input placeholder="e.g. 6969" {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                )} />
+                <FormField control={transactionForm.control} name="referralType" render={({ field }) => (
+                  <FormItem><FormLabel>Referral Type</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value ?? ""}>
+                      <FormControl><SelectTrigger><SelectValue placeholder="Select type" /></SelectTrigger></FormControl>
+                      <SelectContent>
+                        <SelectItem value="Out-List">Out-List</SelectItem>
+                        <SelectItem value="Out-Buyer">Out-Buyer</SelectItem>
+                        <SelectItem value="In-List">In-List</SelectItem>
+                        <SelectItem value="In-Buyer">In-Buyer</SelectItem>
+                        <SelectItem value="Broker to Broker">Broker to Broker</SelectItem>
+                        <SelectItem value="Other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )} />
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <FormField control={transactionForm.control} name="contractDate" render={({ field }) => (
+                  <FormItem><FormLabel>Contract Date</FormLabel><FormControl><Input type="date" {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                )} />
+                <FormField control={transactionForm.control} name="estClosingDate" render={({ field }) => (
+                  <FormItem><FormLabel>Est. Closing</FormLabel><FormControl><Input type="date" {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                )} />
+                <FormField control={transactionForm.control} name="w9OnFile" render={({ field }) => (
+                  <FormItem><FormLabel>W-9 on File</FormLabel>
+                    <Select
+                      onValueChange={v => field.onChange(v === "yes" ? true : v === "no" ? false : null)}
+                      value={field.value === true ? "yes" : field.value === false ? "no" : "unknown"}
+                    >
+                      <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                      <SelectContent>
+                        <SelectItem value="unknown">Unknown</SelectItem>
+                        <SelectItem value="yes">Yes</SelectItem>
+                        <SelectItem value="no">No</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )} />
+              </div>
+              <FormField control={transactionForm.control} name="listPrice" render={({ field }) => (
+                <FormItem><FormLabel>List Price ($)</FormLabel>
+                  <FormControl>
+                    <Input type="number" step="0.01" min="0" placeholder="0.00"
+                      {...field} value={field.value ?? ""}
+                      onChange={e => field.onChange(e.target.value === "" ? null : Number(e.target.value))} />
+                  </FormControl>
+                </FormItem>
+              )} />
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Service Companies</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField control={transactionForm.control} name="preferredMortgageCo" render={({ field }) => (
+                    <FormItem><FormLabel>Preferred Mortgage Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={transactionForm.control} name="actualMortgageCo" render={({ field }) => (
+                    <FormItem><FormLabel>Actual Mortgage Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={transactionForm.control} name="preferredTitleCo" render={({ field }) => (
+                    <FormItem><FormLabel>Preferred Title Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={transactionForm.control} name="actualTitleCo" render={({ field }) => (
+                    <FormItem><FormLabel>Actual Title Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={transactionForm.control} name="preferredEscrowCo" render={({ field }) => (
+                    <FormItem><FormLabel>Preferred Escrow Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={transactionForm.control} name="actualEscrowCo" render={({ field }) => (
+                    <FormItem><FormLabel>Actual Escrow Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                  )} />
+                </div>
+              </div>
+              <FormField control={transactionForm.control} name="specialInstructions" render={({ field }) => (
+                <FormItem><FormLabel>Special Instructions</FormLabel>
+                  <FormControl><Textarea rows={2} {...field} value={field.value ?? ""} /></FormControl>
+                </FormItem>
+              )} />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setTransactionEditOpen(false)}>Cancel</Button>
+                <Button type="submit" disabled={updateReferral.isPending}>
+                  {updateReferral.isPending ? "Saving..." : "Save"}
+                </Button>
               </DialogFooter>
             </form>
           </Form>

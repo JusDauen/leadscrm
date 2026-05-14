@@ -26,6 +26,22 @@ export interface Fee {
   /** @nullable */
   notes?: string | null;
   /** @nullable */
+  salePrice?: number | null;
+  /** @nullable */
+  grossCommissionPercent?: number | null;
+  /** @nullable */
+  transactionCommissionPercent?: number | null;
+  /** @nullable */
+  referralFeePercent?: number | null;
+  /** @nullable */
+  companyAmount?: number | null;
+  /** @nullable */
+  checkNumber?: string | null;
+  /** @nullable */
+  checkDate?: Date | null;
+  /** @nullable */
+  purpose?: string | null;
+  /** @nullable */
   referralTitle?: string | null;
   createdAt: Date;
 }

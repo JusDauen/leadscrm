@@ -20,7 +20,7 @@ async function getCredentials(): Promise<{ apiKey: string; fromEmail: string }> 
     }
   ).then((r) => r.json()) as { items?: Record<string, any>[] };
 
-  connectionSettings = data.items?.[0];
+  connectionSettings = data.items?.[0] ?? null;
   if (!connectionSettings?.settings?.api_key) throw new Error("Resend not connected");
 
   return {

@@ -23,4 +23,32 @@ export interface ReferralUpdate {
   closedAt?: string | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  transactionAddress?: string | null;
+  /** @nullable */
+  fileNumber?: string | null;
+  /** @nullable */
+  referralType?: string | null;
+  /** @nullable */
+  w9OnFile?: boolean | null;
+  /** @nullable */
+  contractDate?: string | null;
+  /** @nullable */
+  estClosingDate?: string | null;
+  /** @nullable */
+  listPrice?: number | null;
+  /** @nullable */
+  preferredMortgageCo?: string | null;
+  /** @nullable */
+  actualMortgageCo?: string | null;
+  /** @nullable */
+  preferredTitleCo?: string | null;
+  /** @nullable */
+  actualTitleCo?: string | null;
+  /** @nullable */
+  preferredEscrowCo?: string | null;
+  /** @nullable */
+  actualEscrowCo?: string | null;
+  /** @nullable */
+  specialInstructions?: string | null;
 }

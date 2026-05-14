@@ -33,6 +33,7 @@ async function enrichReferral(r: typeof referralsTable.$inferSelect) {
     prospectName,
     agentName,
     dealValue: r.dealValue ? parseFloat(r.dealValue) : null,
+    listPrice: r.listPrice ? parseFloat(r.listPrice) : null,
   };
 }
 
@@ -71,9 +72,12 @@ router.post("/referrals", async (req, res): Promise<void> => {
   const [referral] = await db.insert(referralsTable).values({
     ...parsed.data,
     dealValue: parsed.data.dealValue != null ? String(parsed.data.dealValue) : undefined,
+    listPrice: parsed.data.listPrice != null ? String(parsed.data.listPrice) : undefined,
+    contractDate: parsed.data.contractDate ? new Date(parsed.data.contractDate) : undefined,
+    estClosingDate: parsed.data.estClosingDate ? new Date(parsed.data.estClosingDate) : undefined,
   }).returning();
 
-  // Auto-create referral fee if the source contact has a defaultFeePercent and deal value is set
+  // Auto-create referral fee if source contact has defaultFeePercent and deal value is set
   if (referral.dealValue && referral.referralSourceId) {
     const [source] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.referralSourceId));
     if (source?.defaultFeePercent) {
@@ -88,6 +92,7 @@ router.post("/referrals", async (req, res): Promise<void> => {
         status: "pending",
         payableTo: `${source.firstName} ${source.lastName}`,
         payableToContactId: source.id,
+        referralFeePercent: String(feePercent),
         notes: `Auto-created: ${feePercent}% of $${dealVal.toLocaleString()} deal value`,
       });
     }
@@ -126,9 +131,11 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
   }
 
   const updateData: Record<string, unknown> = { ...parsed.data, updatedAt: new Date() };
-  if (parsed.data.dealValue != null) {
-    updateData.dealValue = String(parsed.data.dealValue);
-  }
+  if (parsed.data.dealValue != null) updateData.dealValue = String(parsed.data.dealValue);
+  if (parsed.data.listPrice != null) updateData.listPrice = String(parsed.data.listPrice);
+  if ("closedAt" in parsed.data) updateData.closedAt = parsed.data.closedAt ? new Date(parsed.data.closedAt) : null;
+  if ("contractDate" in parsed.data) updateData.contractDate = parsed.data.contractDate ? new Date(parsed.data.contractDate) : null;
+  if ("estClosingDate" in parsed.data) updateData.estClosingDate = parsed.data.estClosingDate ? new Date(parsed.data.estClosingDate) : null;
 
   const [referral] = await db
     .update(referralsTable)

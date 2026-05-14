@@ -1149,6 +1149,36 @@ components:
           format: date-time
         notes:
           type: ["string", "null"]
+        transactionAddress:
+          type: ["string", "null"]
+        fileNumber:
+          type: ["string", "null"]
+        referralType:
+          type: ["string", "null"]
+        w9OnFile:
+          type: ["boolean", "null"]
+        contractDate:
+          type: ["string", "null"]
+          format: date-time
+        estClosingDate:
+          type: ["string", "null"]
+          format: date-time
+        listPrice:
+          type: ["number", "null"]
+        preferredMortgageCo:
+          type: ["string", "null"]
+        actualMortgageCo:
+          type: ["string", "null"]
+        preferredTitleCo:
+          type: ["string", "null"]
+        actualTitleCo:
+          type: ["string", "null"]
+        preferredEscrowCo:
+          type: ["string", "null"]
+        actualEscrowCo:
+          type: ["string", "null"]
+        specialInstructions:
+          type: ["string", "null"]
         createdAt:
           type: string
           format: date-time
@@ -1183,6 +1213,34 @@ components:
           type: number
         notes:
           type: string
+        transactionAddress:
+          type: string
+        fileNumber:
+          type: string
+        referralType:
+          type: string
+        w9OnFile:
+          type: boolean
+        contractDate:
+          type: string
+        estClosingDate:
+          type: string
+        listPrice:
+          type: number
+        preferredMortgageCo:
+          type: string
+        actualMortgageCo:
+          type: string
+        preferredTitleCo:
+          type: string
+        actualTitleCo:
+          type: string
+        preferredEscrowCo:
+          type: string
+        actualEscrowCo:
+          type: string
+        specialInstructions:
+          type: string
 
     ReferralUpdate:
       type: object
@@ -1205,6 +1263,34 @@ components:
         closedAt:
           type: ["string", "null"]
         notes:
+          type: ["string", "null"]
+        transactionAddress:
+          type: ["string", "null"]
+        fileNumber:
+          type: ["string", "null"]
+        referralType:
+          type: ["string", "null"]
+        w9OnFile:
+          type: ["boolean", "null"]
+        contractDate:
+          type: ["string", "null"]
+        estClosingDate:
+          type: ["string", "null"]
+        listPrice:
+          type: ["number", "null"]
+        preferredMortgageCo:
+          type: ["string", "null"]
+        actualMortgageCo:
+          type: ["string", "null"]
+        preferredTitleCo:
+          type: ["string", "null"]
+        actualTitleCo:
+          type: ["string", "null"]
+        preferredEscrowCo:
+          type: ["string", "null"]
+        actualEscrowCo:
+          type: ["string", "null"]
+        specialInstructions:
           type: ["string", "null"]
 
     # --- Communication ---
@@ -1309,6 +1395,23 @@ components:
           format: date-time
         notes:
           type: ["string", "null"]
+        salePrice:
+          type: ["number", "null"]
+        grossCommissionPercent:
+          type: ["number", "null"]
+        transactionCommissionPercent:
+          type: ["number", "null"]
+        referralFeePercent:
+          type: ["number", "null"]
+        companyAmount:
+          type: ["number", "null"]
+        checkNumber:
+          type: ["string", "null"]
+        checkDate:
+          type: ["string", "null"]
+          format: date-time
+        purpose:
+          type: ["string", "null"]
         referralTitle:
           type: ["string", "null"]
         createdAt:
@@ -1339,6 +1442,22 @@ components:
           type: string
         notes:
           type: string
+        salePrice:
+          type: number
+        grossCommissionPercent:
+          type: number
+        transactionCommissionPercent:
+          type: number
+        referralFeePercent:
+          type: number
+        companyAmount:
+          type: number
+        checkNumber:
+          type: string
+        checkDate:
+          type: string
+        purpose:
+          type: string
 
     FeeUpdate:
       type: object
@@ -1360,6 +1479,22 @@ components:
         paidAt:
           type: ["string", "null"]
         notes:
+          type: ["string", "null"]
+        salePrice:
+          type: ["number", "null"]
+        grossCommissionPercent:
+          type: ["number", "null"]
+        transactionCommissionPercent:
+          type: ["number", "null"]
+        referralFeePercent:
+          type: ["number", "null"]
+        companyAmount:
+          type: ["number", "null"]
+        checkNumber:
+          type: ["string", "null"]
+        checkDate:
+          type: ["string", "null"]
+        purpose:
           type: ["string", "null"]
 
     # --- Dashboard ---

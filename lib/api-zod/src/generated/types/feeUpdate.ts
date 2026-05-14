@@ -21,4 +21,20 @@ export interface FeeUpdate {
   paidAt?: string | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  salePrice?: number | null;
+  /** @nullable */
+  grossCommissionPercent?: number | null;
+  /** @nullable */
+  transactionCommissionPercent?: number | null;
+  /** @nullable */
+  referralFeePercent?: number | null;
+  /** @nullable */
+  companyAmount?: number | null;
+  /** @nullable */
+  checkNumber?: string | null;
+  /** @nullable */
+  checkDate?: string | null;
+  /** @nullable */
+  purpose?: string | null;
 }

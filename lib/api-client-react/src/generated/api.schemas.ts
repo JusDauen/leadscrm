@@ -146,6 +146,34 @@ export interface Referral {
   closedAt?: string | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  transactionAddress?: string | null;
+  /** @nullable */
+  fileNumber?: string | null;
+  /** @nullable */
+  referralType?: string | null;
+  /** @nullable */
+  w9OnFile?: boolean | null;
+  /** @nullable */
+  contractDate?: string | null;
+  /** @nullable */
+  estClosingDate?: string | null;
+  /** @nullable */
+  listPrice?: number | null;
+  /** @nullable */
+  preferredMortgageCo?: string | null;
+  /** @nullable */
+  actualMortgageCo?: string | null;
+  /** @nullable */
+  preferredTitleCo?: string | null;
+  /** @nullable */
+  actualTitleCo?: string | null;
+  /** @nullable */
+  preferredEscrowCo?: string | null;
+  /** @nullable */
+  actualEscrowCo?: string | null;
+  /** @nullable */
+  specialInstructions?: string | null;
   createdAt: string;
   updatedAt?: string;
   /** @nullable */
@@ -175,6 +203,20 @@ export interface ReferralInput {
   agentId?: number;
   dealValue?: number;
   notes?: string;
+  transactionAddress?: string;
+  fileNumber?: string;
+  referralType?: string;
+  w9OnFile?: boolean;
+  contractDate?: string;
+  estClosingDate?: string;
+  listPrice?: number;
+  preferredMortgageCo?: string;
+  actualMortgageCo?: string;
+  preferredTitleCo?: string;
+  actualTitleCo?: string;
+  preferredEscrowCo?: string;
+  actualEscrowCo?: string;
+  specialInstructions?: string;
 }
 
 export type ReferralUpdateStatus =
@@ -203,6 +245,34 @@ export interface ReferralUpdate {
   closedAt?: string | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  transactionAddress?: string | null;
+  /** @nullable */
+  fileNumber?: string | null;
+  /** @nullable */
+  referralType?: string | null;
+  /** @nullable */
+  w9OnFile?: boolean | null;
+  /** @nullable */
+  contractDate?: string | null;
+  /** @nullable */
+  estClosingDate?: string | null;
+  /** @nullable */
+  listPrice?: number | null;
+  /** @nullable */
+  preferredMortgageCo?: string | null;
+  /** @nullable */
+  actualMortgageCo?: string | null;
+  /** @nullable */
+  preferredTitleCo?: string | null;
+  /** @nullable */
+  actualTitleCo?: string | null;
+  /** @nullable */
+  preferredEscrowCo?: string | null;
+  /** @nullable */
+  actualEscrowCo?: string | null;
+  /** @nullable */
+  specialInstructions?: string | null;
 }
 
 export type CommunicationType =
@@ -344,6 +414,22 @@ export interface Fee {
   /** @nullable */
   notes?: string | null;
   /** @nullable */
+  salePrice?: number | null;
+  /** @nullable */
+  grossCommissionPercent?: number | null;
+  /** @nullable */
+  transactionCommissionPercent?: number | null;
+  /** @nullable */
+  referralFeePercent?: number | null;
+  /** @nullable */
+  companyAmount?: number | null;
+  /** @nullable */
+  checkNumber?: string | null;
+  /** @nullable */
+  checkDate?: string | null;
+  /** @nullable */
+  purpose?: string | null;
+  /** @nullable */
   referralTitle?: string | null;
   createdAt: string;
 }
@@ -377,6 +463,14 @@ export interface FeeInput {
   payableToContactId?: number;
   dueDate?: string;
   notes?: string;
+  salePrice?: number;
+  grossCommissionPercent?: number;
+  transactionCommissionPercent?: number;
+  referralFeePercent?: number;
+  companyAmount?: number;
+  checkNumber?: string;
+  checkDate?: string;
+  purpose?: string;
 }
 
 export type FeeUpdateType = (typeof FeeUpdateType)[keyof typeof FeeUpdateType];
@@ -411,6 +505,22 @@ export interface FeeUpdate {
   paidAt?: string | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  salePrice?: number | null;
+  /** @nullable */
+  grossCommissionPercent?: number | null;
+  /** @nullable */
+  transactionCommissionPercent?: number | null;
+  /** @nullable */
+  referralFeePercent?: number | null;
+  /** @nullable */
+  companyAmount?: number | null;
+  /** @nullable */
+  checkNumber?: string | null;
+  /** @nullable */
+  checkDate?: string | null;
+  /** @nullable */
+  purpose?: string | null;
 }
 
 export interface DashboardSummary {

@@ -18,4 +18,12 @@ export interface FeeInput {
   payableToContactId?: number;
   dueDate?: string;
   notes?: string;
+  salePrice?: number;
+  grossCommissionPercent?: number;
+  transactionCommissionPercent?: number;
+  referralFeePercent?: number;
+  companyAmount?: number;
+  checkNumber?: string;
+  checkDate?: string;
+  purpose?: string;
 }

@@ -17,6 +17,14 @@ export const feesTable = pgTable("fees", {
   dueDate: timestamp("due_date"),
   paidAt: timestamp("paid_at"),
   notes: text("notes"),
+  salePrice: numeric("sale_price", { precision: 12, scale: 2 }),
+  grossCommissionPercent: numeric("gross_commission_percent", { precision: 6, scale: 3 }),
+  transactionCommissionPercent: numeric("transaction_commission_percent", { precision: 6, scale: 3 }),
+  referralFeePercent: numeric("referral_fee_percent", { precision: 6, scale: 3 }),
+  companyAmount: numeric("company_amount", { precision: 12, scale: 2 }),
+  checkNumber: text("check_number"),
+  checkDate: timestamp("check_date"),
+  purpose: text("purpose"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
