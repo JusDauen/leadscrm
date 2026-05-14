@@ -710,6 +710,7 @@ export const ListFollowUpPlansResponseItem = zod.object({
       status: zod.enum(["pending", "completed", "skipped"]),
       dueDate: zod.coerce.date().nullish(),
       completedAt: zod.coerce.date().nullish(),
+      completionNote: zod.string().nullish(),
       createdAt: zod.coerce.date(),
       updatedAt: zod.coerce.date(),
     }),
@@ -768,6 +769,7 @@ export const GetFollowUpPlanResponse = zod.object({
       status: zod.enum(["pending", "completed", "skipped"]),
       dueDate: zod.coerce.date().nullish(),
       completedAt: zod.coerce.date().nullish(),
+      completionNote: zod.string().nullish(),
       createdAt: zod.coerce.date(),
       updatedAt: zod.coerce.date(),
     }),
@@ -820,6 +822,7 @@ export const UpdateFollowUpPlanResponse = zod.object({
       status: zod.enum(["pending", "completed", "skipped"]),
       dueDate: zod.coerce.date().nullish(),
       completedAt: zod.coerce.date().nullish(),
+      completionNote: zod.string().nullish(),
       createdAt: zod.coerce.date(),
       updatedAt: zod.coerce.date(),
     }),
@@ -844,6 +847,10 @@ export const CompleteFollowUpStepParams = zod.object({
   id: zod.coerce.number(),
 });
 
+export const CompleteFollowUpStepBody = zod.object({
+  note: zod.string().optional(),
+});
+
 export const CompleteFollowUpStepResponse = zod.object({
   id: zod.number(),
   planId: zod.number(),
@@ -853,6 +860,7 @@ export const CompleteFollowUpStepResponse = zod.object({
   status: zod.enum(["pending", "completed", "skipped"]),
   dueDate: zod.coerce.date().nullish(),
   completedAt: zod.coerce.date().nullish(),
+  completionNote: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -873,6 +881,7 @@ export const UncompleteFollowUpStepResponse = zod.object({
   status: zod.enum(["pending", "completed", "skipped"]),
   dueDate: zod.coerce.date().nullish(),
   completedAt: zod.coerce.date().nullish(),
+  completionNote: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });

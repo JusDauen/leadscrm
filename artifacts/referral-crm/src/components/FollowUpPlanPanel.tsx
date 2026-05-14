@@ -114,10 +114,15 @@ export function FollowUpPlanPanel({ referralId, contactId }: Props) {
   }
 
   function handleToggleStep(stepId: number, currentStatus: string) {
-    const action = currentStatus === "completed" ? uncompleteStep : completeStep;
-    action.mutate({ id: stepId }, {
-      onSuccess: () => queryClient.invalidateQueries({ queryKey: qKey }),
-    });
+    if (currentStatus === "completed") {
+      uncompleteStep.mutate({ id: stepId }, {
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: qKey }),
+      });
+    } else {
+      completeStep.mutate({ id: stepId, data: {} }, {
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: qKey }),
+      });
+    }
   }
 
   return (

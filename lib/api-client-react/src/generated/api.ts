@@ -23,6 +23,7 @@ import type {
   Communication,
   CommunicationInput,
   CommunicationUpdate,
+  CompleteStepRequest,
   Contact,
   ContactInput,
   ContactUpdate,
@@ -3504,11 +3505,14 @@ export const getCompleteFollowUpStepUrl = (id: number) => {
 
 export const completeFollowUpStep = async (
   id: number,
+  completeStepRequest?: CompleteStepRequest,
   options?: RequestInit,
 ): Promise<FollowUpStep> => {
   return customFetch<FollowUpStep>(getCompleteFollowUpStepUrl(id), {
     ...options,
     method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(completeStepRequest),
   });
 };
 
@@ -3519,14 +3523,14 @@ export const getCompleteFollowUpStepMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof completeFollowUpStep>>,
     TError,
-    { id: number },
+    { id: number; data: BodyType<CompleteStepRequest> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof completeFollowUpStep>>,
   TError,
-  { id: number },
+  { id: number; data: BodyType<CompleteStepRequest> },
   TContext
 > => {
   const mutationKey = ["completeFollowUpStep"];
@@ -3540,11 +3544,11 @@ export const getCompleteFollowUpStepMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof completeFollowUpStep>>,
-    { id: number }
+    { id: number; data: BodyType<CompleteStepRequest> }
   > = (props) => {
-    const { id } = props ?? {};
+    const { id, data } = props ?? {};
 
-    return completeFollowUpStep(id, requestOptions);
+    return completeFollowUpStep(id, data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -3553,7 +3557,7 @@ export const getCompleteFollowUpStepMutationOptions = <
 export type CompleteFollowUpStepMutationResult = NonNullable<
   Awaited<ReturnType<typeof completeFollowUpStep>>
 >;
-
+export type CompleteFollowUpStepMutationBody = BodyType<CompleteStepRequest>;
 export type CompleteFollowUpStepMutationError = ErrorType<unknown>;
 
 /**
@@ -3566,14 +3570,14 @@ export const useCompleteFollowUpStep = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof completeFollowUpStep>>,
     TError,
-    { id: number },
+    { id: number; data: BodyType<CompleteStepRequest> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof completeFollowUpStep>>,
   TError,
-  { id: number },
+  { id: number; data: BodyType<CompleteStepRequest> },
   TContext
 > => {
   return useMutation(getCompleteFollowUpStepMutationOptions(options));

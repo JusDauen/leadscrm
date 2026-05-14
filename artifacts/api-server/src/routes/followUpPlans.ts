@@ -113,9 +113,10 @@ router.delete("/follow-up-plans/:id", async (req, res): Promise<void> => {
 router.patch("/follow-up-steps/:id/complete", async (req, res): Promise<void> => {
   const id = parseInt(req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const { note } = req.body ?? {};
   const [step] = await db
     .update(followUpStepsTable)
-    .set({ status: "completed", completedAt: new Date(), updatedAt: new Date() })
+    .set({ status: "completed", completedAt: new Date(), updatedAt: new Date(), completionNote: note ?? null })
     .where(eq(followUpStepsTable.id, id))
     .returning();
   if (!step) { res.status(404).json({ error: "Step not found" }); return; }

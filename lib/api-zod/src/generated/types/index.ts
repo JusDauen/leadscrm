@@ -22,6 +22,7 @@ export * from "./communicationStatus";
 export * from "./communicationType";
 export * from "./communicationUpdate";
 export * from "./communicationUpdateStatus";
+export * from "./completeStepRequest";
 export * from "./contact";
 export * from "./contactInput";
 export * from "./contactInputType";

@@ -492,6 +492,10 @@ export interface AgentUpdateSubmission {
   blockers?: string;
 }
 
+export interface CompleteStepRequest {
+  note?: string;
+}
+
 export type FollowUpStepStatus =
   (typeof FollowUpStepStatus)[keyof typeof FollowUpStepStatus];
 
@@ -513,6 +517,8 @@ export interface FollowUpStep {
   dueDate?: string | null;
   /** @nullable */
   completedAt?: string | null;
+  /** @nullable */
+  completionNote?: string | null;
   createdAt: string;
   updatedAt: string;
 }

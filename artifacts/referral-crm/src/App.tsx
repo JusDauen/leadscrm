@@ -14,6 +14,7 @@ import Finances from "@/pages/Finances";
 import Settings from "@/pages/Settings";
 import AgentUpdateForm from "@/pages/AgentUpdateForm";
 import Reminders from "@/pages/Reminders";
+import FollowUpPlans from "@/pages/FollowUpPlans";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -38,6 +39,7 @@ function Router() {
             <Route path="/referrals/:id" component={ReferralDetail} />
             <Route path="/communications" component={Communications} />
             <Route path="/reminders" component={Reminders} />
+            <Route path="/follow-up-plans" component={FollowUpPlans} />
             <Route path="/finances" component={Finances} />
             <Route path="/settings" component={Settings} />
             <Route component={NotFound} />

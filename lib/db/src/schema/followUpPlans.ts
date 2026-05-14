@@ -23,6 +23,7 @@ export const followUpStepsTable = pgTable("follow_up_steps", {
   status: text("status").notNull().default("pending"),
   dueDate: timestamp("due_date"),
   completedAt: timestamp("completed_at"),
+  completionNote: text("completion_note"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

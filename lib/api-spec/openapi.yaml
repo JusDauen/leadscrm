@@ -825,6 +825,12 @@ paths:
           in: path
           required: true
           schema: { type: integer }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteStepRequest"
       responses:
         "200":
           description: Updated step
@@ -1309,6 +1315,12 @@ components:
         blockers:
           type: string
 
+    CompleteStepRequest:
+      type: object
+      properties:
+        note:
+          type: string
+
     FollowUpStep:
       type: object
       required: [id, planId, title, sortOrder, status, createdAt, updatedAt]
@@ -1332,6 +1344,8 @@ components:
         completedAt:
           type: ["string", "null"]
           format: date-time
+        completionNote:
+          type: ["string", "null"]
         createdAt:
           type: string
           format: date-time

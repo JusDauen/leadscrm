@@ -19,6 +19,8 @@ export interface FollowUpStep {
   dueDate?: Date | null;
   /** @nullable */
   completedAt?: Date | null;
+  /** @nullable */
+  completionNote?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
