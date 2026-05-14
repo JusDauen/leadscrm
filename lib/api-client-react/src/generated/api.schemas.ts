@@ -5,6 +5,30 @@
  * Referral CRM API
  * OpenAPI spec version: 0.1.0
  */
+export interface SendUpdateRequestInput {
+  referralId: number;
+  baseUrl?: string;
+}
+
+export interface SendUpdateRequestEmailResult {
+  success?: boolean;
+  agentEmail?: string;
+  token?: string;
+}
+
+export interface SendMilestoneReminderInput {
+  planId: number;
+  agentEmail?: string;
+  agentName?: string;
+  baseUrl?: string;
+}
+
+export interface SendMilestoneReminderEmailResult {
+  success?: boolean;
+  toEmail?: string;
+  pendingCount?: number;
+}
+
 export interface HealthStatus {
   status: string;
 }

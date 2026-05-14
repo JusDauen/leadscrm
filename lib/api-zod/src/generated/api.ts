@@ -683,6 +683,36 @@ export const CompleteReminderResponse = zod.object({
 });
 
 /**
+ * @summary Send update request link to agent via email
+ */
+export const SendUpdateRequestEmailBody = zod.object({
+  referralId: zod.number(),
+  baseUrl: zod.string().optional(),
+});
+
+export const SendUpdateRequestEmailResponse = zod.object({
+  success: zod.boolean().optional(),
+  agentEmail: zod.string().optional(),
+  token: zod.string().optional(),
+});
+
+/**
+ * @summary Send milestone reminder email for a follow-up plan
+ */
+export const SendMilestoneReminderEmailBody = zod.object({
+  planId: zod.number(),
+  agentEmail: zod.string().optional(),
+  agentName: zod.string().optional(),
+  baseUrl: zod.string().optional(),
+});
+
+export const SendMilestoneReminderEmailResponse = zod.object({
+  success: zod.boolean().optional(),
+  toEmail: zod.string().optional(),
+  pendingCount: zod.number().optional(),
+});
+
+/**
  * @summary List follow-up plans
  */
 export const ListFollowUpPlansQueryParams = zod.object({

@@ -8,6 +8,7 @@ import dashboardRouter from "./dashboard";
 import updateRequestsRouter from "./updateRequests";
 import remindersRouter from "./reminders";
 import followUpPlansRouter from "./followUpPlans";
+import emailsRouter from "./emails";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(dashboardRouter);
 router.use(updateRequestsRouter);
 router.use(remindersRouter);
 router.use(followUpPlansRouter);
+router.use(emailsRouter);
 
 export default router;

@@ -1,6 +1,6 @@
 import { useParams, useLocation } from "wouter";
 import { useState } from "react";
-import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell } from "lucide-react";
+import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,6 +25,7 @@ import {
   useCreateUpdateRequest,
   useListReferralUpdates, getListReferralUpdatesQueryKey,
   useCreateReminder, getListRemindersQueryKey,
+  useSendUpdateRequestEmail,
 } from "@workspace/api-client-react";
 import { FollowUpPlanPanel } from "@/components/FollowUpPlanPanel";
 import { useQueryClient } from "@tanstack/react-query";
@@ -123,6 +124,7 @@ export default function ReferralDetail() {
   const updateFee = useUpdateFee();
   const createUpdateRequest = useCreateUpdateRequest();
   const createReminder = useCreateReminder();
+  const sendUpdateEmail = useSendUpdateRequestEmail();
 
   const agents = contacts?.filter(c => c.type === "agent") ?? [];
 
@@ -214,6 +216,19 @@ export default function ReferralDetail() {
     setTimeout(() => setCopiedToken(null), 2000);
   }
 
+  function onEmailUpdateLink() {
+    const baseUrl = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
+    sendUpdateEmail.mutate({ data: { referralId: id, baseUrl } }, {
+      onSuccess: (result) => {
+        toast({ title: `Update link emailed to ${result.agentEmail}` });
+      },
+      onError: (err: Error) => {
+        const msg = err.message?.includes("No agent") ? "Assign an agent first" : "Failed to send email";
+        toast({ title: msg, variant: "destructive" });
+      },
+    });
+  }
+
   const fmt = (n: number) =>
     new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
 
@@ -252,6 +267,16 @@ export default function ReferralDetail() {
           >
             <Send className="w-4 h-4 mr-1.5" />
             Request Update
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onEmailUpdateLink}
+            disabled={!referral.agentId || sendUpdateEmail.isPending}
+            title={!referral.agentId ? "Assign an agent first" : "Email the update link directly to the agent"}
+          >
+            <Mail className="w-4 h-4 mr-1.5" />
+            {sendUpdateEmail.isPending ? "Sending…" : "Email Agent"}
           </Button>
           <Button variant="outline" size="sm" onClick={() => setEditOpen(true)} data-testid="button-edit-referral">
             <Edit className="w-4 h-4 mr-1.5" /> Edit

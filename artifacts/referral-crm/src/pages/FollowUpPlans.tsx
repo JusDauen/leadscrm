@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import {
   ListChecks, Plus, ChevronDown, ChevronUp, CheckCircle2, Circle,
-  Trash2, ExternalLink, X, Filter,
+  Trash2, ExternalLink, X, Filter, Mail,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,6 +23,7 @@ import {
   useUncompleteFollowUpStep,
   useListReferrals,
   useListContacts,
+  useSendMilestoneReminderEmail,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -68,6 +69,7 @@ export default function FollowUpPlans() {
   const deletePlan = useDeleteFollowUpPlan();
   const completeStep = useCompleteFollowUpStep();
   const uncompleteStep = useUncompleteFollowUpStep();
+  const sendReminder = useSendMilestoneReminderEmail();
 
   const form = useForm<PlanFormData>({
     resolver: zodResolver(planSchema),
@@ -149,6 +151,21 @@ export default function FollowUpPlans() {
         queryClient.invalidateQueries({ queryKey: qKey });
         queryClient.invalidateQueries({ queryKey: getListFollowUpPlansQueryKey({ status: "active" }) });
         queryClient.invalidateQueries({ queryKey: getListFollowUpPlansQueryKey({ status: "completed" }) });
+      },
+    });
+  }
+
+  function handleSendReminder(planId: number) {
+    const baseUrl = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
+    sendReminder.mutate({ data: { planId, baseUrl } }, {
+      onSuccess: (result) => {
+        toast({ title: `Reminder sent to ${result.toEmail}` });
+      },
+      onError: (err: Error) => {
+        const msg = err.message?.includes("No agent email")
+          ? "No agent email found — assign an agent to the linked referral first"
+          : "Failed to send reminder";
+        toast({ title: msg, variant: "destructive" });
       },
     });
   }
@@ -283,6 +300,15 @@ export default function FollowUpPlans() {
                       )}
                     </div>
 
+                    <Button
+                      size="sm" variant="ghost"
+                      className="h-7 w-7 p-0 text-muted-foreground hover:text-primary shrink-0"
+                      onClick={() => handleSendReminder(plan.id)}
+                      disabled={sendReminder.isPending}
+                      title="Email milestone reminder to agent"
+                    >
+                      <Mail className="w-3.5 h-3.5" />
+                    </Button>
                     <Button
                       size="sm" variant="ghost"
                       className="h-7 w-7 p-0 text-muted-foreground hover:text-red-600 shrink-0"
