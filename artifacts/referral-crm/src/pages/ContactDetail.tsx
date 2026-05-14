@@ -1,6 +1,6 @@
 import { useParams, useLocation } from "wouter";
 import { useState } from "react";
-import { ArrowLeft, Mail, Phone, Building2, Edit, Trash2, Share2, MessageSquare } from "lucide-react";
+import { ArrowLeft, Mail, Phone, Building2, Edit, Trash2, Share2, MessageSquare, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,7 +19,9 @@ import {
   useUpdateContact, useDeleteContact,
   useListReferrals, getListContactsQueryKey,
   useListCommunications,
+  useCreateReminder, getListRemindersQueryKey,
 } from "@workspace/api-client-react";
+import { FollowUpPlanPanel } from "@/components/FollowUpPlanPanel";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 
@@ -56,6 +58,10 @@ export default function ContactDetail() {
   const queryClient = useQueryClient();
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [addReminderOpen, setAddReminderOpen] = useState(false);
+  const [reminderTitle, setReminderTitle] = useState("");
+  const [reminderDueDate, setReminderDueDate] = useState("");
+  const [reminderType, setReminderType] = useState("follow_up");
 
   const { data: contact, isLoading } = useGetContact(id, {
     query: { enabled: !!id, queryKey: getGetContactQueryKey(id) },
@@ -65,6 +71,7 @@ export default function ContactDetail() {
 
   const updateContact = useUpdateContact();
   const deleteContact = useDeleteContact();
+  const createReminder = useCreateReminder();
 
   const form = useForm<EditFormData>({
     resolver: zodResolver(editSchema),
@@ -145,6 +152,9 @@ export default function ContactDetail() {
           </div>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => setAddReminderOpen(true)} title="Add reminder">
+            <Bell className="w-4 h-4" />
+          </Button>
           <Button variant="outline" size="sm" data-testid="button-edit-contact" onClick={() => setEditOpen(true)}>
             <Edit className="w-4 h-4 mr-1.5" /> Edit
           </Button>
@@ -246,8 +256,52 @@ export default function ContactDetail() {
               )}
             </CardContent>
           </Card>
+
+          <FollowUpPlanPanel contactId={id} />
         </div>
       </div>
+
+      {/* Add Reminder dialog */}
+      <Dialog open={addReminderOpen} onOpenChange={open => { setAddReminderOpen(open); if (!open) { setReminderTitle(""); setReminderDueDate(""); setReminderType("follow_up"); }}}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader><DialogTitle>Add Reminder</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium">Title</label>
+              <Input className="mt-1" value={reminderTitle} onChange={e => setReminderTitle(e.target.value)} placeholder="e.g. Check in with contact" />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Due date</label>
+              <Input className="mt-1" type="datetime-local" value={reminderDueDate} onChange={e => setReminderDueDate(e.target.value)} />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Type</label>
+              <select className="mt-1 w-full h-9 rounded-md border border-input bg-background px-3 text-sm" value={reminderType} onChange={e => setReminderType(e.target.value)}>
+                <option value="follow_up">Follow-up</option>
+                <option value="call">Call</option>
+                <option value="meeting">Meeting</option>
+                <option value="task">Task</option>
+              </select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddReminderOpen(false)}>Cancel</Button>
+            <Button disabled={!reminderTitle || !reminderDueDate || createReminder.isPending} onClick={() => {
+              createReminder.mutate({ data: { title: reminderTitle, dueDate: new Date(reminderDueDate).toISOString(), type: reminderType as "follow_up" | "call" | "meeting" | "task", contactId: id } }, {
+                onSuccess: () => {
+                  queryClient.invalidateQueries({ queryKey: getListRemindersQueryKey() });
+                  toast({ title: "Reminder added" });
+                  setAddReminderOpen(false);
+                  setReminderTitle(""); setReminderDueDate(""); setReminderType("follow_up");
+                },
+                onError: () => toast({ title: "Failed to add reminder", variant: "destructive" }),
+              });
+            }}>
+              {createReminder.isPending ? "Adding..." : "Add Reminder"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Edit dialog */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>

@@ -492,6 +492,75 @@ export interface AgentUpdateSubmission {
   blockers?: string;
 }
 
+export type FollowUpStepStatus =
+  (typeof FollowUpStepStatus)[keyof typeof FollowUpStepStatus];
+
+export const FollowUpStepStatus = {
+  pending: "pending",
+  completed: "completed",
+  skipped: "skipped",
+} as const;
+
+export interface FollowUpStep {
+  id: number;
+  planId: number;
+  title: string;
+  /** @nullable */
+  notes?: string | null;
+  sortOrder: number;
+  status: FollowUpStepStatus;
+  /** @nullable */
+  dueDate?: string | null;
+  /** @nullable */
+  completedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type FollowUpPlanStatus =
+  (typeof FollowUpPlanStatus)[keyof typeof FollowUpPlanStatus];
+
+export const FollowUpPlanStatus = {
+  active: "active",
+  completed: "completed",
+  cancelled: "cancelled",
+} as const;
+
+export interface FollowUpPlan {
+  id: number;
+  title: string;
+  /** @nullable */
+  description?: string | null;
+  status: FollowUpPlanStatus;
+  /** @nullable */
+  referralId?: number | null;
+  /** @nullable */
+  referralTitle?: string | null;
+  /** @nullable */
+  contactId?: number | null;
+  /** @nullable */
+  contactName?: string | null;
+  steps: FollowUpStep[];
+  totalSteps: number;
+  completedSteps: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type FollowUpPlanInputStepsItem = {
+  title: string;
+  notes?: string;
+  dueDate?: string;
+};
+
+export interface FollowUpPlanInput {
+  title: string;
+  description?: string;
+  referralId?: number;
+  contactId?: number;
+  steps?: FollowUpPlanInputStepsItem[];
+}
+
 export type ReminderType = (typeof ReminderType)[keyof typeof ReminderType];
 
 export const ReminderType = {
@@ -666,4 +735,19 @@ export const ListRemindersType = {
   call: "call",
   meeting: "meeting",
   task: "task",
+} as const;
+
+export type ListFollowUpPlansParams = {
+  referralId?: number;
+  contactId?: number;
+  status?: ListFollowUpPlansStatus;
+};
+
+export type ListFollowUpPlansStatus =
+  (typeof ListFollowUpPlansStatus)[keyof typeof ListFollowUpPlansStatus];
+
+export const ListFollowUpPlansStatus = {
+  active: "active",
+  completed: "completed",
+  cancelled: "cancelled",
 } as const;

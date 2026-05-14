@@ -31,10 +31,14 @@ import type {
   FeeInput,
   FeeSummary,
   FeeUpdate,
+  FollowUpPlan,
+  FollowUpPlanInput,
+  FollowUpStep,
   HealthStatus,
   ListCommunicationsParams,
   ListContactsParams,
   ListFeesParams,
+  ListFollowUpPlansParams,
   ListReferralsParams,
   ListRemindersParams,
   PipelineStage,
@@ -3048,4 +3052,613 @@ export const useCompleteReminder = <
   TContext
 > => {
   return useMutation(getCompleteReminderMutationOptions(options));
+};
+
+/**
+ * @summary List follow-up plans
+ */
+export const getListFollowUpPlansUrl = (params?: ListFollowUpPlansParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/follow-up-plans?${stringifiedParams}`
+    : `/api/follow-up-plans`;
+};
+
+export const listFollowUpPlans = async (
+  params?: ListFollowUpPlansParams,
+  options?: RequestInit,
+): Promise<FollowUpPlan[]> => {
+  return customFetch<FollowUpPlan[]>(getListFollowUpPlansUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListFollowUpPlansQueryKey = (
+  params?: ListFollowUpPlansParams,
+) => {
+  return [`/api/follow-up-plans`, ...(params ? [params] : [])] as const;
+};
+
+export const getListFollowUpPlansQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFollowUpPlans>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListFollowUpPlansParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listFollowUpPlans>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListFollowUpPlansQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listFollowUpPlans>>
+  > = ({ signal }) => listFollowUpPlans(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listFollowUpPlans>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListFollowUpPlansQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFollowUpPlans>>
+>;
+export type ListFollowUpPlansQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List follow-up plans
+ */
+
+export function useListFollowUpPlans<
+  TData = Awaited<ReturnType<typeof listFollowUpPlans>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListFollowUpPlansParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listFollowUpPlans>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListFollowUpPlansQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a follow-up plan
+ */
+export const getCreateFollowUpPlanUrl = () => {
+  return `/api/follow-up-plans`;
+};
+
+export const createFollowUpPlan = async (
+  followUpPlanInput: FollowUpPlanInput,
+  options?: RequestInit,
+): Promise<FollowUpPlan> => {
+  return customFetch<FollowUpPlan>(getCreateFollowUpPlanUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(followUpPlanInput),
+  });
+};
+
+export const getCreateFollowUpPlanMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createFollowUpPlan>>,
+    TError,
+    { data: BodyType<FollowUpPlanInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createFollowUpPlan>>,
+  TError,
+  { data: BodyType<FollowUpPlanInput> },
+  TContext
+> => {
+  const mutationKey = ["createFollowUpPlan"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createFollowUpPlan>>,
+    { data: BodyType<FollowUpPlanInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createFollowUpPlan(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateFollowUpPlanMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createFollowUpPlan>>
+>;
+export type CreateFollowUpPlanMutationBody = BodyType<FollowUpPlanInput>;
+export type CreateFollowUpPlanMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a follow-up plan
+ */
+export const useCreateFollowUpPlan = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createFollowUpPlan>>,
+    TError,
+    { data: BodyType<FollowUpPlanInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createFollowUpPlan>>,
+  TError,
+  { data: BodyType<FollowUpPlanInput> },
+  TContext
+> => {
+  return useMutation(getCreateFollowUpPlanMutationOptions(options));
+};
+
+/**
+ * @summary Get a follow-up plan
+ */
+export const getGetFollowUpPlanUrl = (id: number) => {
+  return `/api/follow-up-plans/${id}`;
+};
+
+export const getFollowUpPlan = async (
+  id: number,
+  options?: RequestInit,
+): Promise<FollowUpPlan> => {
+  return customFetch<FollowUpPlan>(getGetFollowUpPlanUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetFollowUpPlanQueryKey = (id: number) => {
+  return [`/api/follow-up-plans/${id}`] as const;
+};
+
+export const getGetFollowUpPlanQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFollowUpPlan>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFollowUpPlan>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetFollowUpPlanQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getFollowUpPlan>>> = ({
+    signal,
+  }) => getFollowUpPlan(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getFollowUpPlan>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetFollowUpPlanQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFollowUpPlan>>
+>;
+export type GetFollowUpPlanQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get a follow-up plan
+ */
+
+export function useGetFollowUpPlan<
+  TData = Awaited<ReturnType<typeof getFollowUpPlan>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFollowUpPlan>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetFollowUpPlanQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update a follow-up plan
+ */
+export const getUpdateFollowUpPlanUrl = (id: number) => {
+  return `/api/follow-up-plans/${id}`;
+};
+
+export const updateFollowUpPlan = async (
+  id: number,
+  followUpPlanInput: FollowUpPlanInput,
+  options?: RequestInit,
+): Promise<FollowUpPlan> => {
+  return customFetch<FollowUpPlan>(getUpdateFollowUpPlanUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(followUpPlanInput),
+  });
+};
+
+export const getUpdateFollowUpPlanMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateFollowUpPlan>>,
+    TError,
+    { id: number; data: BodyType<FollowUpPlanInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateFollowUpPlan>>,
+  TError,
+  { id: number; data: BodyType<FollowUpPlanInput> },
+  TContext
+> => {
+  const mutationKey = ["updateFollowUpPlan"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateFollowUpPlan>>,
+    { id: number; data: BodyType<FollowUpPlanInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateFollowUpPlan(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateFollowUpPlanMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateFollowUpPlan>>
+>;
+export type UpdateFollowUpPlanMutationBody = BodyType<FollowUpPlanInput>;
+export type UpdateFollowUpPlanMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a follow-up plan
+ */
+export const useUpdateFollowUpPlan = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateFollowUpPlan>>,
+    TError,
+    { id: number; data: BodyType<FollowUpPlanInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateFollowUpPlan>>,
+  TError,
+  { id: number; data: BodyType<FollowUpPlanInput> },
+  TContext
+> => {
+  return useMutation(getUpdateFollowUpPlanMutationOptions(options));
+};
+
+/**
+ * @summary Delete a follow-up plan
+ */
+export const getDeleteFollowUpPlanUrl = (id: number) => {
+  return `/api/follow-up-plans/${id}`;
+};
+
+export const deleteFollowUpPlan = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteFollowUpPlanUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteFollowUpPlanMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteFollowUpPlan>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteFollowUpPlan>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteFollowUpPlan"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteFollowUpPlan>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteFollowUpPlan(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteFollowUpPlanMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteFollowUpPlan>>
+>;
+
+export type DeleteFollowUpPlanMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a follow-up plan
+ */
+export const useDeleteFollowUpPlan = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteFollowUpPlan>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteFollowUpPlan>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteFollowUpPlanMutationOptions(options));
+};
+
+/**
+ * @summary Mark a step as complete
+ */
+export const getCompleteFollowUpStepUrl = (id: number) => {
+  return `/api/follow-up-steps/${id}/complete`;
+};
+
+export const completeFollowUpStep = async (
+  id: number,
+  options?: RequestInit,
+): Promise<FollowUpStep> => {
+  return customFetch<FollowUpStep>(getCompleteFollowUpStepUrl(id), {
+    ...options,
+    method: "PATCH",
+  });
+};
+
+export const getCompleteFollowUpStepMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof completeFollowUpStep>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof completeFollowUpStep>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["completeFollowUpStep"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof completeFollowUpStep>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return completeFollowUpStep(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CompleteFollowUpStepMutationResult = NonNullable<
+  Awaited<ReturnType<typeof completeFollowUpStep>>
+>;
+
+export type CompleteFollowUpStepMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Mark a step as complete
+ */
+export const useCompleteFollowUpStep = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof completeFollowUpStep>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof completeFollowUpStep>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getCompleteFollowUpStepMutationOptions(options));
+};
+
+/**
+ * @summary Mark a step as pending
+ */
+export const getUncompleteFollowUpStepUrl = (id: number) => {
+  return `/api/follow-up-steps/${id}/uncomplete`;
+};
+
+export const uncompleteFollowUpStep = async (
+  id: number,
+  options?: RequestInit,
+): Promise<FollowUpStep> => {
+  return customFetch<FollowUpStep>(getUncompleteFollowUpStepUrl(id), {
+    ...options,
+    method: "PATCH",
+  });
+};
+
+export const getUncompleteFollowUpStepMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uncompleteFollowUpStep>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof uncompleteFollowUpStep>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["uncompleteFollowUpStep"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof uncompleteFollowUpStep>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return uncompleteFollowUpStep(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UncompleteFollowUpStepMutationResult = NonNullable<
+  Awaited<ReturnType<typeof uncompleteFollowUpStep>>
+>;
+
+export type UncompleteFollowUpStepMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Mark a step as pending
+ */
+export const useUncompleteFollowUpStep = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uncompleteFollowUpStep>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof uncompleteFollowUpStep>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getUncompleteFollowUpStepMutationOptions(options));
 };

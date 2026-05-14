@@ -681,3 +681,198 @@ export const CompleteReminderResponse = zod.object({
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
+
+/**
+ * @summary List follow-up plans
+ */
+export const ListFollowUpPlansQueryParams = zod.object({
+  referralId: zod.coerce.number().optional(),
+  contactId: zod.coerce.number().optional(),
+  status: zod.enum(["active", "completed", "cancelled"]).optional(),
+});
+
+export const ListFollowUpPlansResponseItem = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  status: zod.enum(["active", "completed", "cancelled"]),
+  referralId: zod.number().nullish(),
+  referralTitle: zod.string().nullish(),
+  contactId: zod.number().nullish(),
+  contactName: zod.string().nullish(),
+  steps: zod.array(
+    zod.object({
+      id: zod.number(),
+      planId: zod.number(),
+      title: zod.string(),
+      notes: zod.string().nullish(),
+      sortOrder: zod.number(),
+      status: zod.enum(["pending", "completed", "skipped"]),
+      dueDate: zod.coerce.date().nullish(),
+      completedAt: zod.coerce.date().nullish(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+  totalSteps: zod.number(),
+  completedSteps: zod.number(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+export const ListFollowUpPlansResponse = zod.array(
+  ListFollowUpPlansResponseItem,
+);
+
+/**
+ * @summary Create a follow-up plan
+ */
+export const CreateFollowUpPlanBody = zod.object({
+  title: zod.string(),
+  description: zod.string().optional(),
+  referralId: zod.number().optional(),
+  contactId: zod.number().optional(),
+  steps: zod
+    .array(
+      zod.object({
+        title: zod.string(),
+        notes: zod.string().optional(),
+        dueDate: zod.coerce.date().optional(),
+      }),
+    )
+    .optional(),
+});
+
+/**
+ * @summary Get a follow-up plan
+ */
+export const GetFollowUpPlanParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetFollowUpPlanResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  status: zod.enum(["active", "completed", "cancelled"]),
+  referralId: zod.number().nullish(),
+  referralTitle: zod.string().nullish(),
+  contactId: zod.number().nullish(),
+  contactName: zod.string().nullish(),
+  steps: zod.array(
+    zod.object({
+      id: zod.number(),
+      planId: zod.number(),
+      title: zod.string(),
+      notes: zod.string().nullish(),
+      sortOrder: zod.number(),
+      status: zod.enum(["pending", "completed", "skipped"]),
+      dueDate: zod.coerce.date().nullish(),
+      completedAt: zod.coerce.date().nullish(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+  totalSteps: zod.number(),
+  completedSteps: zod.number(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Update a follow-up plan
+ */
+export const UpdateFollowUpPlanParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateFollowUpPlanBody = zod.object({
+  title: zod.string(),
+  description: zod.string().optional(),
+  referralId: zod.number().optional(),
+  contactId: zod.number().optional(),
+  steps: zod
+    .array(
+      zod.object({
+        title: zod.string(),
+        notes: zod.string().optional(),
+        dueDate: zod.coerce.date().optional(),
+      }),
+    )
+    .optional(),
+});
+
+export const UpdateFollowUpPlanResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  status: zod.enum(["active", "completed", "cancelled"]),
+  referralId: zod.number().nullish(),
+  referralTitle: zod.string().nullish(),
+  contactId: zod.number().nullish(),
+  contactName: zod.string().nullish(),
+  steps: zod.array(
+    zod.object({
+      id: zod.number(),
+      planId: zod.number(),
+      title: zod.string(),
+      notes: zod.string().nullish(),
+      sortOrder: zod.number(),
+      status: zod.enum(["pending", "completed", "skipped"]),
+      dueDate: zod.coerce.date().nullish(),
+      completedAt: zod.coerce.date().nullish(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+  totalSteps: zod.number(),
+  completedSteps: zod.number(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete a follow-up plan
+ */
+export const DeleteFollowUpPlanParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Mark a step as complete
+ */
+export const CompleteFollowUpStepParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CompleteFollowUpStepResponse = zod.object({
+  id: zod.number(),
+  planId: zod.number(),
+  title: zod.string(),
+  notes: zod.string().nullish(),
+  sortOrder: zod.number(),
+  status: zod.enum(["pending", "completed", "skipped"]),
+  dueDate: zod.coerce.date().nullish(),
+  completedAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Mark a step as pending
+ */
+export const UncompleteFollowUpStepParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UncompleteFollowUpStepResponse = zod.object({
+  id: zod.number(),
+  planId: zod.number(),
+  title: zod.string(),
+  notes: zod.string().nullish(),
+  sortOrder: zod.number(),
+  status: zod.enum(["pending", "completed", "skipped"]),
+  dueDate: zod.coerce.date().nullish(),
+  completedAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});

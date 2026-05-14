@@ -1,0 +1,31 @@
+import { pgTable, serial, text, timestamp, integer } from "drizzle-orm/pg-core";
+
+export const followUpPlanStatusEnum = ["active", "completed", "cancelled"] as const;
+export const followUpStepStatusEnum = ["pending", "completed", "skipped"] as const;
+
+export const followUpPlansTable = pgTable("follow_up_plans", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description"),
+  referralId: integer("referral_id"),
+  contactId: integer("contact_id"),
+  status: text("status").notNull().default("active"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const followUpStepsTable = pgTable("follow_up_steps", {
+  id: serial("id").primaryKey(),
+  planId: integer("plan_id").notNull(),
+  title: text("title").notNull(),
+  notes: text("notes"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  status: text("status").notNull().default("pending"),
+  dueDate: timestamp("due_date"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export type FollowUpPlan = typeof followUpPlansTable.$inferSelect;
+export type FollowUpStep = typeof followUpStepsTable.$inferSelect;

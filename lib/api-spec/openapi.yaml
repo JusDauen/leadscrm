@@ -23,6 +23,8 @@ tags:
     description: Agent update requests and submissions
   - name: reminders
     description: Reminders and follow-up tasks
+  - name: follow-up-plans
+    description: Multi-step follow-up plans
 
 paths:
   /healthz:
@@ -721,6 +723,133 @@ paths:
               schema:
                 $ref: "#/components/schemas/Reminder"
 
+  /follow-up-plans:
+    get:
+      operationId: listFollowUpPlans
+      tags: [follow-up-plans]
+      summary: List follow-up plans
+      parameters:
+        - name: referralId
+          in: query
+          schema: { type: integer }
+        - name: contactId
+          in: query
+          schema: { type: integer }
+        - name: status
+          in: query
+          schema: { type: string, enum: [active, completed, cancelled] }
+      responses:
+        "200":
+          description: List of plans
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FollowUpPlan"
+    post:
+      operationId: createFollowUpPlan
+      tags: [follow-up-plans]
+      summary: Create a follow-up plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FollowUpPlanInput"
+      responses:
+        "201":
+          description: Created plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowUpPlan"
+  /follow-up-plans/{id}:
+    get:
+      operationId: getFollowUpPlan
+      tags: [follow-up-plans]
+      summary: Get a follow-up plan
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Plan with steps
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowUpPlan"
+    patch:
+      operationId: updateFollowUpPlan
+      tags: [follow-up-plans]
+      summary: Update a follow-up plan
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FollowUpPlanInput"
+      responses:
+        "200":
+          description: Updated plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowUpPlan"
+    delete:
+      operationId: deleteFollowUpPlan
+      tags: [follow-up-plans]
+      summary: Delete a follow-up plan
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+  /follow-up-steps/{id}/complete:
+    patch:
+      operationId: completeFollowUpStep
+      tags: [follow-up-plans]
+      summary: Mark a step as complete
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Updated step
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowUpStep"
+  /follow-up-steps/{id}/uncomplete:
+    patch:
+      operationId: uncompleteFollowUpStep
+      tags: [follow-up-plans]
+      summary: Mark a step as pending
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Updated step
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowUpStep"
+
 components:
   schemas:
     HealthStatus:
@@ -1179,6 +1308,98 @@ components:
           type: string
         blockers:
           type: string
+
+    FollowUpStep:
+      type: object
+      required: [id, planId, title, sortOrder, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        planId:
+          type: integer
+        title:
+          type: string
+        notes:
+          type: ["string", "null"]
+        sortOrder:
+          type: integer
+        status:
+          type: string
+          enum: [pending, completed, skipped]
+        dueDate:
+          type: ["string", "null"]
+          format: date-time
+        completedAt:
+          type: ["string", "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    FollowUpPlan:
+      type: object
+      required: [id, title, status, steps, totalSteps, completedSteps, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [active, completed, cancelled]
+        referralId:
+          type: ["integer", "null"]
+        referralTitle:
+          type: ["string", "null"]
+        contactId:
+          type: ["integer", "null"]
+        contactName:
+          type: ["string", "null"]
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/FollowUpStep"
+        totalSteps:
+          type: integer
+        completedSteps:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    FollowUpPlanInput:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        referralId:
+          type: integer
+        contactId:
+          type: integer
+        steps:
+          type: array
+          items:
+            type: object
+            required: [title]
+            properties:
+              title:
+                type: string
+              notes:
+                type: string
+              dueDate:
+                type: string
+                format: date-time
 
     Reminder:
       type: object
