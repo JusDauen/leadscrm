@@ -52,7 +52,7 @@ export default function FollowUpPlans() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [createOpen, setCreateOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  const [steps, setSteps] = useState<{ title: string }[]>([{ title: "" }]);
+  const [steps, setSteps] = useState<{ title: string; scheduledSendDate: string }[]>([{ title: "", scheduledSendDate: "" }]);
 
   // Milestone completion dialog
   const [completeDialog, setCompleteDialog] = useState<{ stepId: number; stepTitle: string } | null>(null);
@@ -84,10 +84,10 @@ export default function FollowUpPlans() {
     });
   }
 
-  function addStep() { setSteps(s => [...s, { title: "" }]); }
+  function addStep() { setSteps(s => [...s, { title: "", scheduledSendDate: "" }]); }
   function removeStep(i: number) { setSteps(s => s.filter((_, idx) => idx !== i)); }
-  function updateStep(i: number, value: string) {
-    setSteps(s => s.map((st, idx) => idx === i ? { title: value } : st));
+  function updateStep(i: number, field: "title" | "scheduledSendDate", value: string) {
+    setSteps(s => s.map((st, idx) => idx === i ? { ...st, [field]: value } : st));
   }
 
   function onSubmit(data: PlanFormData) {
@@ -98,14 +98,17 @@ export default function FollowUpPlans() {
         description: data.description || undefined,
         referralId: data.referralId && data.referralId !== "none" ? parseInt(data.referralId, 10) : undefined,
         contactId: data.contactId && data.contactId !== "none" ? parseInt(data.contactId, 10) : undefined,
-        steps: validSteps.map(s => ({ title: s.title.trim() })),
+        steps: validSteps.map(s => ({
+          title: s.title.trim(),
+          scheduledSendDate: s.scheduledSendDate || undefined,
+        })),
       }
     }, {
       onSuccess: (plan) => {
         queryClient.invalidateQueries({ queryKey: qKey });
         toast({ title: "Follow-up plan created" });
         form.reset();
-        setSteps([{ title: "" }]);
+        setSteps([{ title: "", scheduledSendDate: "" }]);
         setCreateOpen(false);
         setExpanded(prev => new Set([...prev, plan.id]));
       },
@@ -370,6 +373,27 @@ export default function FollowUpPlans() {
                                   Completed {new Date(step.completedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
                                 </p>
                               )}
+                              {/* Scheduled email status */}
+                              {step.scheduledSendDate && step.status !== "completed" && (
+                                <div className="mt-1.5 flex items-center gap-1.5">
+                                  {step.emailSentAt ? (
+                                    <>
+                                      <CheckCircle2 className="w-3 h-3 text-green-500 shrink-0" />
+                                      <span className="text-xs text-green-600">
+                                        Email sent {new Date(step.emailSentAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                                      </span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Mail className="w-3 h-3 text-muted-foreground/60 shrink-0" />
+                                      <span className={`text-xs ${new Date(step.scheduledSendDate) <= new Date() ? "text-amber-600 font-medium" : "text-muted-foreground/60"}`}>
+                                        Email scheduled {new Date(step.scheduledSendDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                                        {new Date(step.scheduledSendDate) <= new Date() ? " (due)" : ""}
+                                      </span>
+                                    </>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -416,7 +440,7 @@ export default function FollowUpPlans() {
       </Dialog>
 
       {/* Create plan dialog */}
-      <Dialog open={createOpen} onOpenChange={open => { setCreateOpen(open); if (!open) { form.reset(); setSteps([{ title: "" }]); }}}>
+      <Dialog open={createOpen} onOpenChange={open => { setCreateOpen(open); if (!open) { form.reset(); setSteps([{ title: "", scheduledSendDate: "" }]); }}}>
         <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>New Follow-up Plan</DialogTitle></DialogHeader>
           <Form {...form}>
@@ -478,21 +502,34 @@ export default function FollowUpPlans() {
                     <Plus className="w-3 h-3 mr-1" /> Add milestone
                   </Button>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-3">
                   {steps.map((step, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground w-5 shrink-0 text-right">{i + 1}.</span>
-                      <Input
-                        value={step.title}
-                        onChange={e => updateStep(i, e.target.value)}
-                        placeholder={`Milestone ${i + 1}`}
-                        className="h-8 text-sm"
-                      />
-                      {steps.length > 1 && (
-                        <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0 shrink-0" onClick={() => removeStep(i)}>
-                          <X className="w-3.5 h-3.5" />
-                        </Button>
-                      )}
+                    <div key={i} className="border border-border rounded-md p-2.5 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-muted-foreground w-5 shrink-0 text-right">{i + 1}.</span>
+                        <Input
+                          value={step.title}
+                          onChange={e => updateStep(i, "title", e.target.value)}
+                          placeholder={`Milestone ${i + 1}`}
+                          className="h-8 text-sm flex-1"
+                        />
+                        {steps.length > 1 && (
+                          <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0 shrink-0" onClick={() => removeStep(i)}>
+                            <X className="w-3.5 h-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 pl-7">
+                        <Mail className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        <Input
+                          type="date"
+                          value={step.scheduledSendDate}
+                          onChange={e => updateStep(i, "scheduledSendDate", e.target.value)}
+                          className="h-7 text-xs flex-1"
+                          title="Date to auto-email this milestone reminder to the agent"
+                        />
+                        <span className="text-xs text-muted-foreground whitespace-nowrap">Send email on</span>
+                      </div>
                     </div>
                   ))}
                 </div>

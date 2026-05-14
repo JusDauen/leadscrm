@@ -61,6 +61,7 @@ export * from "./listRemindersParams";
 export * from "./listRemindersStatus";
 export * from "./listRemindersType";
 export * from "./pipelineStage";
+export * from "./processScheduledEmails200";
 export * from "./referral";
 export * from "./referralInput";
 export * from "./referralInputStatus";

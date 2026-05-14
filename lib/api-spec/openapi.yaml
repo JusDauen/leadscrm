@@ -743,6 +743,21 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SendUpdateRequestEmailResult"
+  /emails/process-scheduled:
+    post:
+      operationId: processScheduledEmails
+      tags: [emails]
+      summary: Manually trigger scheduled email processing
+      responses:
+        "200":
+          description: Processing complete
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+
   /emails/send-milestone-reminder:
     post:
       operationId: sendMilestoneReminderEmail
@@ -1411,6 +1426,12 @@ components:
         dueDate:
           type: ["string", "null"]
           format: date-time
+        scheduledSendDate:
+          type: ["string", "null"]
+          format: date-time
+        emailSentAt:
+          type: ["string", "null"]
+          format: date-time
         completedAt:
           type: ["string", "null"]
           format: date-time
@@ -1482,6 +1503,9 @@ components:
               notes:
                 type: string
               dueDate:
+                type: string
+                format: date-time
+              scheduledSendDate:
                 type: string
                 format: date-time
 

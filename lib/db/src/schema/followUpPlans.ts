@@ -1,4 +1,4 @@
-import { pgTable, serial, text, timestamp, integer } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, timestamp, integer, boolean } from "drizzle-orm/pg-core";
 
 export const followUpPlanStatusEnum = ["active", "completed", "cancelled"] as const;
 export const followUpStepStatusEnum = ["pending", "completed", "skipped"] as const;
@@ -22,6 +22,8 @@ export const followUpStepsTable = pgTable("follow_up_steps", {
   sortOrder: integer("sort_order").notNull().default(0),
   status: text("status").notNull().default("pending"),
   dueDate: timestamp("due_date"),
+  scheduledSendDate: timestamp("scheduled_send_date"),
+  emailSentAt: timestamp("email_sent_at"),
   completedAt: timestamp("completed_at"),
   completionNote: text("completion_note"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

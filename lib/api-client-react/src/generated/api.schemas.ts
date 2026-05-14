@@ -540,6 +540,10 @@ export interface FollowUpStep {
   /** @nullable */
   dueDate?: string | null;
   /** @nullable */
+  scheduledSendDate?: string | null;
+  /** @nullable */
+  emailSentAt?: string | null;
+  /** @nullable */
   completedAt?: string | null;
   /** @nullable */
   completionNote?: string | null;
@@ -581,6 +585,7 @@ export type FollowUpPlanInputStepsItem = {
   title: string;
   notes?: string;
   dueDate?: string;
+  scheduledSendDate?: string;
 };
 
 export interface FollowUpPlanInput {
@@ -766,6 +771,10 @@ export const ListRemindersType = {
   meeting: "meeting",
   task: "task",
 } as const;
+
+export type ProcessScheduledEmails200 = {
+  success?: boolean;
+};
 
 export type ListFollowUpPlansParams = {
   referralId?: number;

@@ -71,12 +71,13 @@ router.post("/follow-up-plans", async (req, res): Promise<void> => {
 
   if (Array.isArray(steps) && steps.length > 0) {
     await db.insert(followUpStepsTable).values(
-      steps.map((s: { title: string; notes?: string; dueDate?: string }, i: number) => ({
+      steps.map((s: { title: string; notes?: string; dueDate?: string; scheduledSendDate?: string }, i: number) => ({
         planId: plan.id,
         title: s.title,
         notes: s.notes ?? null,
         sortOrder: i,
         dueDate: s.dueDate ? new Date(s.dueDate) : null,
+        scheduledSendDate: s.scheduledSendDate ? new Date(s.scheduledSendDate) : null,
         status: "pending",
       }))
     );

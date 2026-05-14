@@ -697,6 +697,13 @@ export const SendUpdateRequestEmailResponse = zod.object({
 });
 
 /**
+ * @summary Manually trigger scheduled email processing
+ */
+export const ProcessScheduledEmailsResponse = zod.object({
+  success: zod.boolean().optional(),
+});
+
+/**
  * @summary Send milestone reminder email for a follow-up plan
  */
 export const SendMilestoneReminderEmailBody = zod.object({
@@ -739,6 +746,8 @@ export const ListFollowUpPlansResponseItem = zod.object({
       sortOrder: zod.number(),
       status: zod.enum(["pending", "completed", "skipped"]),
       dueDate: zod.coerce.date().nullish(),
+      scheduledSendDate: zod.coerce.date().nullish(),
+      emailSentAt: zod.coerce.date().nullish(),
       completedAt: zod.coerce.date().nullish(),
       completionNote: zod.string().nullish(),
       createdAt: zod.coerce.date(),
@@ -768,6 +777,7 @@ export const CreateFollowUpPlanBody = zod.object({
         title: zod.string(),
         notes: zod.string().optional(),
         dueDate: zod.coerce.date().optional(),
+        scheduledSendDate: zod.coerce.date().optional(),
       }),
     )
     .optional(),
@@ -798,6 +808,8 @@ export const GetFollowUpPlanResponse = zod.object({
       sortOrder: zod.number(),
       status: zod.enum(["pending", "completed", "skipped"]),
       dueDate: zod.coerce.date().nullish(),
+      scheduledSendDate: zod.coerce.date().nullish(),
+      emailSentAt: zod.coerce.date().nullish(),
       completedAt: zod.coerce.date().nullish(),
       completionNote: zod.string().nullish(),
       createdAt: zod.coerce.date(),
@@ -828,6 +840,7 @@ export const UpdateFollowUpPlanBody = zod.object({
         title: zod.string(),
         notes: zod.string().optional(),
         dueDate: zod.coerce.date().optional(),
+        scheduledSendDate: zod.coerce.date().optional(),
       }),
     )
     .optional(),
@@ -851,6 +864,8 @@ export const UpdateFollowUpPlanResponse = zod.object({
       sortOrder: zod.number(),
       status: zod.enum(["pending", "completed", "skipped"]),
       dueDate: zod.coerce.date().nullish(),
+      scheduledSendDate: zod.coerce.date().nullish(),
+      emailSentAt: zod.coerce.date().nullish(),
       completedAt: zod.coerce.date().nullish(),
       completionNote: zod.string().nullish(),
       createdAt: zod.coerce.date(),
@@ -889,6 +904,8 @@ export const CompleteFollowUpStepResponse = zod.object({
   sortOrder: zod.number(),
   status: zod.enum(["pending", "completed", "skipped"]),
   dueDate: zod.coerce.date().nullish(),
+  scheduledSendDate: zod.coerce.date().nullish(),
+  emailSentAt: zod.coerce.date().nullish(),
   completedAt: zod.coerce.date().nullish(),
   completionNote: zod.string().nullish(),
   createdAt: zod.coerce.date(),
@@ -910,6 +927,8 @@ export const UncompleteFollowUpStepResponse = zod.object({
   sortOrder: zod.number(),
   status: zod.enum(["pending", "completed", "skipped"]),
   dueDate: zod.coerce.date().nullish(),
+  scheduledSendDate: zod.coerce.date().nullish(),
+  emailSentAt: zod.coerce.date().nullish(),
   completedAt: zod.coerce.date().nullish(),
   completionNote: zod.string().nullish(),
   createdAt: zod.coerce.date(),

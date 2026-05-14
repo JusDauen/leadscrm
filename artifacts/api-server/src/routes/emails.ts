@@ -10,6 +10,7 @@ import {
   followUpStepsTable,
 } from "@workspace/db";
 import { getUncachableResendClient } from "../email";
+import { processScheduledEmails } from "../emailScheduler";
 
 const router: IRouter = Router();
 
@@ -180,6 +181,17 @@ router.post("/emails/send-milestone-reminder", async (req, res): Promise<void> =
   } catch (err: any) {
     req.log.error({ err }, "Failed to send milestone reminder email");
     res.status(500).json({ error: err?.message ?? "Failed to send email" });
+  }
+});
+
+// Manually trigger scheduled email processing (useful for testing)
+router.post("/emails/process-scheduled", async (req, res): Promise<void> => {
+  try {
+    await processScheduledEmails();
+    res.json({ success: true });
+  } catch (err: any) {
+    req.log.error({ err }, "Failed to process scheduled emails");
+    res.status(500).json({ error: err?.message ?? "Failed to process" });
   }
 });
 

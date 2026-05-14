@@ -18,6 +18,10 @@ export interface FollowUpStep {
   /** @nullable */
   dueDate?: Date | null;
   /** @nullable */
+  scheduledSendDate?: Date | null;
+  /** @nullable */
+  emailSentAt?: Date | null;
+  /** @nullable */
   completedAt?: Date | null;
   /** @nullable */
   completionNote?: string | null;

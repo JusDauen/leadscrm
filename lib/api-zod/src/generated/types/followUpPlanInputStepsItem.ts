@@ -10,4 +10,5 @@ export type FollowUpPlanInputStepsItem = {
   title: string;
   notes?: string;
   dueDate?: Date;
+  scheduledSendDate?: Date;
 };

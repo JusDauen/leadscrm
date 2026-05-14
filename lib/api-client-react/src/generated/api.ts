@@ -43,6 +43,7 @@ import type {
   ListReferralsParams,
   ListRemindersParams,
   PipelineStage,
+  ProcessScheduledEmails200,
   Referral,
   ReferralInput,
   ReferralUpdate,
@@ -3147,6 +3148,90 @@ export const useSendUpdateRequestEmail = <
   TContext
 > => {
   return useMutation(getSendUpdateRequestEmailMutationOptions(options));
+};
+
+/**
+ * @summary Manually trigger scheduled email processing
+ */
+export const getProcessScheduledEmailsUrl = () => {
+  return `/api/emails/process-scheduled`;
+};
+
+export const processScheduledEmails = async (
+  options?: RequestInit,
+): Promise<ProcessScheduledEmails200> => {
+  return customFetch<ProcessScheduledEmails200>(
+    getProcessScheduledEmailsUrl(),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getProcessScheduledEmailsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof processScheduledEmails>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof processScheduledEmails>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["processScheduledEmails"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof processScheduledEmails>>,
+    void
+  > = () => {
+    return processScheduledEmails(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ProcessScheduledEmailsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof processScheduledEmails>>
+>;
+
+export type ProcessScheduledEmailsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Manually trigger scheduled email processing
+ */
+export const useProcessScheduledEmails = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof processScheduledEmails>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof processScheduledEmails>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getProcessScheduledEmailsMutationOptions(options));
 };
 
 /**
