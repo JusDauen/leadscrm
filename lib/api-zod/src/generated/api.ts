@@ -934,3 +934,98 @@ export const UncompleteFollowUpStepResponse = zod.object({
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
+
+/**
+ * @summary List all plan templates
+ */
+export const ListPlanTemplatesResponseItem = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+  steps: zod.array(
+    zod.object({
+      id: zod.number(),
+      templateId: zod.number(),
+      title: zod.string(),
+      notes: zod.string().nullish(),
+      dayOffset: zod
+        .number()
+        .describe("Days after assignment date to auto-send the email reminder"),
+      sortOrder: zod.number(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+export const ListPlanTemplatesResponse = zod.array(
+  ListPlanTemplatesResponseItem,
+);
+
+/**
+ * @summary Create a plan template
+ */
+export const CreatePlanTemplateBody = zod.object({
+  title: zod.string(),
+  description: zod.string().optional(),
+  steps: zod
+    .array(
+      zod.object({
+        title: zod.string(),
+        notes: zod.string().optional(),
+        dayOffset: zod.number().optional(),
+      }),
+    )
+    .optional(),
+});
+
+/**
+ * @summary Get a plan template
+ */
+export const GetPlanTemplateParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetPlanTemplateResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+  steps: zod.array(
+    zod.object({
+      id: zod.number(),
+      templateId: zod.number(),
+      title: zod.string(),
+      notes: zod.string().nullish(),
+      dayOffset: zod
+        .number()
+        .describe("Days after assignment date to auto-send the email reminder"),
+      sortOrder: zod.number(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Delete a plan template
+ */
+export const DeletePlanTemplateParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Assign a template to a contact or referral
+ */
+export const AssignPlanTemplateParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AssignPlanTemplateBody = zod.object({
+  contactId: zod.number().optional(),
+  referralId: zod.number().optional(),
+  startDate: zod.coerce
+    .date()
+    .optional()
+    .describe("Date from which day offsets are calculated (defaults to today)"),
+});

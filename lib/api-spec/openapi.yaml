@@ -910,6 +910,92 @@ paths:
               schema:
                 $ref: "#/components/schemas/FollowUpStep"
 
+  /plan-templates:
+    get:
+      operationId: listPlanTemplates
+      tags: [plan-templates]
+      summary: List all plan templates
+      responses:
+        "200":
+          description: List of templates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlanTemplate"
+    post:
+      operationId: createPlanTemplate
+      tags: [plan-templates]
+      summary: Create a plan template
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanTemplateInput"
+      responses:
+        "201":
+          description: Created template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanTemplate"
+
+  /plan-templates/{id}:
+    get:
+      operationId: getPlanTemplate
+      tags: [plan-templates]
+      summary: Get a plan template
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Template with steps
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanTemplate"
+    delete:
+      operationId: deletePlanTemplate
+      tags: [plan-templates]
+      summary: Delete a plan template
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
+  /plan-templates/{id}/assign:
+    post:
+      operationId: assignPlanTemplate
+      tags: [plan-templates]
+      summary: Assign a template to a contact or referral
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignPlanTemplateInput"
+      responses:
+        "201":
+          description: Created follow-up plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowUpPlan"
+
 components:
   schemas:
     # --- Email ---
@@ -1590,3 +1676,78 @@ components:
         createdAt:
           type: string
           format: date-time
+
+    PlanTemplateStep:
+      type: object
+      required: [id, templateId, title, dayOffset, sortOrder, createdAt]
+      properties:
+        id:
+          type: integer
+        templateId:
+          type: integer
+        title:
+          type: string
+        notes:
+          type: ["string", "null"]
+        dayOffset:
+          type: integer
+          description: Days after assignment date to auto-send the email reminder
+        sortOrder:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    PlanTemplate:
+      type: object
+      required: [id, title, createdAt, updatedAt, steps]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanTemplateStep"
+
+    PlanTemplateInput:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        steps:
+          type: array
+          items:
+            type: object
+            required: [title]
+            properties:
+              title:
+                type: string
+              notes:
+                type: string
+              dayOffset:
+                type: integer
+
+    AssignPlanTemplateInput:
+      type: object
+      properties:
+        contactId:
+          type: integer
+        referralId:
+          type: integer
+        startDate:
+          type: string
+          format: date-time
+          description: Date from which day offsets are calculated (defaults to today)

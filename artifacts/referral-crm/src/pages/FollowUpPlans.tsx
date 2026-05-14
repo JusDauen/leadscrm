@@ -2,12 +2,13 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import {
   ListChecks, Plus, ChevronDown, ChevronUp, CheckCircle2, Circle,
-  Trash2, ExternalLink, X, Filter, Mail,
+  Trash2, ExternalLink, X, Mail, LayoutTemplate, ClipboardList, CalendarClock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -24,10 +25,16 @@ import {
   useListReferrals,
   useListContacts,
   useSendMilestoneReminderEmail,
+  useListPlanTemplates,
+  getListPlanTemplatesQueryKey,
+  useCreatePlanTemplate,
+  useDeletePlanTemplate,
+  useAssignPlanTemplate,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 
+type MainTab = "plans" | "templates";
 type StatusFilter = "all" | "active" | "completed" | "cancelled";
 
 const planSchema = z.object({
@@ -37,6 +44,12 @@ const planSchema = z.object({
   contactId: z.string().optional(),
 });
 type PlanFormData = z.infer<typeof planSchema>;
+
+const templateSchema = z.object({
+  title: z.string().min(1, "Required"),
+  description: z.string().optional(),
+});
+type TemplateFormData = z.infer<typeof templateSchema>;
 
 const statusConfig: Record<string, { label: string; cls: string }> = {
   active: { label: "Active", cls: "bg-blue-100 text-blue-700" },
@@ -49,6 +62,7 @@ export default function FollowUpPlans() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  const [mainTab, setMainTab] = useState<MainTab>("plans");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [createOpen, setCreateOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
@@ -58,10 +72,20 @@ export default function FollowUpPlans() {
   const [completeDialog, setCompleteDialog] = useState<{ stepId: number; stepTitle: string } | null>(null);
   const [completionNote, setCompletionNote] = useState("");
 
+  // Template state
+  const [createTemplateOpen, setCreateTemplateOpen] = useState(false);
+  const [templateSteps, setTemplateSteps] = useState<{ title: string; dayOffset: string }[]>([{ title: "", dayOffset: "0" }]);
+  const [assignDialog, setAssignDialog] = useState<{ templateId: number; templateTitle: string } | null>(null);
+  const [assignContactId, setAssignContactId] = useState("none");
+  const [assignReferralId, setAssignReferralId] = useState("none");
+  const [assignStartDate, setAssignStartDate] = useState(() => new Date().toISOString().split("T")[0]);
+
   const queryParams = statusFilter !== "all" ? { status: statusFilter } : {};
   const qKey = getListFollowUpPlansQueryKey(queryParams);
+  const tKey = getListPlanTemplatesQueryKey();
 
-  const { data: plans, isLoading } = useListFollowUpPlans(queryParams);
+  const { data: plans, isLoading: plansLoading } = useListFollowUpPlans(queryParams);
+  const { data: templates, isLoading: templatesLoading } = useListPlanTemplates();
   const { data: referrals } = useListReferrals();
   const { data: contacts } = useListContacts();
 
@@ -70,12 +94,21 @@ export default function FollowUpPlans() {
   const completeStep = useCompleteFollowUpStep();
   const uncompleteStep = useUncompleteFollowUpStep();
   const sendReminder = useSendMilestoneReminderEmail();
+  const createTemplate = useCreatePlanTemplate();
+  const deleteTemplate = useDeletePlanTemplate();
+  const assignTemplate = useAssignPlanTemplate();
 
   const form = useForm<PlanFormData>({
     resolver: zodResolver(planSchema),
     defaultValues: { title: "", description: "", referralId: "", contactId: "" },
   });
 
+  const templateForm = useForm<TemplateFormData>({
+    resolver: zodResolver(templateSchema),
+    defaultValues: { title: "", description: "" },
+  });
+
+  // ── Plans ──
   function toggleExpand(id: number) {
     setExpanded(prev => {
       const next = new Set(prev);
@@ -90,7 +123,7 @@ export default function FollowUpPlans() {
     setSteps(s => s.map((st, idx) => idx === i ? { ...st, [field]: value } : st));
   }
 
-  function onSubmit(data: PlanFormData) {
+  function onSubmitPlan(data: PlanFormData) {
     const validSteps = steps.filter(s => s.title.trim().length > 0);
     createPlan.mutate({
       data: {
@@ -137,7 +170,6 @@ export default function FollowUpPlans() {
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: qKey });
-          // Also invalidate all plan queries since status might change
           queryClient.invalidateQueries({ queryKey: getListFollowUpPlansQueryKey({ status: "active" }) });
           queryClient.invalidateQueries({ queryKey: getListFollowUpPlansQueryKey({ status: "completed" }) });
           setCompleteDialog(null);
@@ -173,7 +205,71 @@ export default function FollowUpPlans() {
     });
   }
 
-  const tabs: { label: string; value: StatusFilter }[] = [
+  // ── Templates ──
+  function addTemplateStep() { setTemplateSteps(s => [...s, { title: "", dayOffset: "0" }]); }
+  function removeTemplateStep(i: number) { setTemplateSteps(s => s.filter((_, idx) => idx !== i)); }
+  function updateTemplateStep(i: number, field: "title" | "dayOffset", value: string) {
+    setTemplateSteps(s => s.map((st, idx) => idx === i ? { ...st, [field]: value } : st));
+  }
+
+  function onSubmitTemplate(data: TemplateFormData) {
+    const validSteps = templateSteps.filter(s => s.title.trim().length > 0);
+    createTemplate.mutate({
+      data: {
+        title: data.title,
+        description: data.description || undefined,
+        steps: validSteps.map(s => ({
+          title: s.title.trim(),
+          dayOffset: parseInt(s.dayOffset, 10) || 0,
+        })),
+      }
+    }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: tKey });
+        toast({ title: "Template created" });
+        templateForm.reset();
+        setTemplateSteps([{ title: "", dayOffset: "0" }]);
+        setCreateTemplateOpen(false);
+      },
+      onError: () => toast({ title: "Failed to create template", variant: "destructive" }),
+    });
+  }
+
+  function handleDeleteTemplate(id: number) {
+    deleteTemplate.mutate({ id }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: tKey });
+        toast({ title: "Template deleted" });
+      },
+    });
+  }
+
+  function handleAssign() {
+    if (!assignDialog) return;
+    assignTemplate.mutate({
+      id: assignDialog.templateId,
+      data: {
+        contactId: assignContactId && assignContactId !== "none" ? parseInt(assignContactId, 10) : undefined,
+        referralId: assignReferralId && assignReferralId !== "none" ? parseInt(assignReferralId, 10) : undefined,
+        startDate: assignStartDate ? new Date(assignStartDate).toISOString() : undefined,
+      }
+    }, {
+      onSuccess: (plan) => {
+        queryClient.invalidateQueries({ queryKey: qKey });
+        queryClient.invalidateQueries({ queryKey: getListFollowUpPlansQueryKey({ status: "active" }) });
+        toast({ title: `Plan "${plan.title}" created and assigned` });
+        setAssignDialog(null);
+        setAssignContactId("none");
+        setAssignReferralId("none");
+        setAssignStartDate(new Date().toISOString().split("T")[0]);
+        setMainTab("plans");
+        setStatusFilter("all");
+      },
+      onError: () => toast({ title: "Failed to assign template", variant: "destructive" }),
+    });
+  }
+
+  const statusTabs: { label: string; value: StatusFilter }[] = [
     { label: "All", value: "all" },
     { label: "Active", value: "active" },
     { label: "Completed", value: "completed" },
@@ -191,228 +287,334 @@ export default function FollowUpPlans() {
             <ListChecks className="w-5 h-5 text-primary" /> Follow-up Plans
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Structured milestone plans for your referrals and contacts
-            {activePlans > 0 && <span className="ml-2 text-primary font-medium">· {activePlans} active</span>}
+            {mainTab === "plans"
+              ? <>Structured milestone plans for your referrals and contacts{activePlans > 0 && <span className="ml-2 text-primary font-medium">· {activePlans} active</span>}</>
+              : "Pre-built reusable templates you can assign in one click"
+            }
           </p>
         </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="w-4 h-4 mr-1.5" /> New Plan
-        </Button>
-      </div>
-
-      {/* Status tabs */}
-      <div className="flex gap-1 border-b border-border">
-        {tabs.map(t => (
-          <button
-            key={t.value}
-            onClick={() => setStatusFilter(t.value)}
-            className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-              statusFilter === t.value
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Plans list */}
-      {isLoading ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map(i => (
-            <div key={i} className="h-24 bg-muted animate-pulse rounded-lg" />
-          ))}
-        </div>
-      ) : !plans?.length ? (
-        <div className="text-center py-16">
-          <ListChecks className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
-          <p className="text-sm font-medium text-muted-foreground">No follow-up plans yet</p>
-          <p className="text-xs text-muted-foreground/70 mt-1">Create a plan to structure your agent's workflow</p>
-          <Button size="sm" className="mt-4" onClick={() => setCreateOpen(true)}>
-            <Plus className="w-3.5 h-3.5 mr-1" /> Create First Plan
+        {mainTab === "plans" ? (
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="w-4 h-4 mr-1.5" /> New Plan
           </Button>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {plans.map(plan => {
-            const isExpanded = expanded.has(plan.id);
-            const pct = plan.totalSteps > 0 ? Math.round((plan.completedSteps / plan.totalSteps) * 100) : 0;
-            const cfg = statusConfig[plan.status] ?? statusConfig.active;
+        ) : (
+          <Button onClick={() => setCreateTemplateOpen(true)}>
+            <Plus className="w-4 h-4 mr-1.5" /> New Template
+          </Button>
+        )}
+      </div>
 
-            return (
-              <Card key={plan.id} className="overflow-hidden">
-                <div className="px-5 py-4">
-                  {/* Plan top row */}
-                  <div className="flex items-start gap-3">
-                    <button
-                      onClick={() => toggleExpand(plan.id)}
-                      className="mt-0.5 text-muted-foreground hover:text-foreground shrink-0"
-                    >
-                      {isExpanded
-                        ? <ChevronUp className="w-4 h-4" />
-                        : <ChevronDown className="w-4 h-4" />
-                      }
-                    </button>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className={`text-sm font-semibold ${plan.status === "completed" ? "line-through text-muted-foreground" : "text-foreground"}`}>
-                          {plan.title}
-                        </h3>
-                        <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${cfg.cls}`}>
-                          {cfg.label}
-                        </span>
-                      </div>
+      {/* Main tabs: Plans / Templates */}
+      <div className="flex gap-1 border-b border-border">
+        <button
+          onClick={() => setMainTab("plans")}
+          className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${mainTab === "plans" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+        >
+          <ClipboardList className="w-3.5 h-3.5" /> Plans
+        </button>
+        <button
+          onClick={() => setMainTab("templates")}
+          className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${mainTab === "templates" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+        >
+          <LayoutTemplate className="w-3.5 h-3.5" /> Templates
+          {templates && templates.length > 0 && (
+            <span className="ml-1 text-xs bg-muted text-muted-foreground rounded-full px-1.5 py-0.5 leading-none">{templates.length}</span>
+          )}
+        </button>
+      </div>
 
-                      {/* Links to referral / contact */}
-                      <div className="flex items-center gap-3 mt-1 flex-wrap">
-                        {plan.referralTitle && (
-                          <button
-                            onClick={() => setLocation(`/referrals/${plan.referralId}`)}
-                            className="text-xs text-primary hover:underline flex items-center gap-1"
-                          >
-                            <ExternalLink className="w-3 h-3" /> {plan.referralTitle}
-                          </button>
-                        )}
-                        {plan.contactName && (
-                          <button
-                            onClick={() => setLocation(`/contacts/${plan.contactId}`)}
-                            className="text-xs text-muted-foreground hover:underline flex items-center gap-1"
-                          >
-                            <ExternalLink className="w-3 h-3" /> {plan.contactName}
-                          </button>
-                        )}
-                        {!plan.referralTitle && !plan.contactName && (
-                          <span className="text-xs text-muted-foreground/60">No referral or contact linked</span>
-                        )}
-                      </div>
-
-                      {/* Progress */}
-                      {plan.totalSteps > 0 && (
-                        <div className="mt-3 flex items-center gap-3">
-                          <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
-                            <div
-                              className={`h-full rounded-full transition-all ${plan.status === "completed" ? "bg-green-500" : "bg-primary"}`}
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                          <span className="text-xs text-muted-foreground shrink-0 font-medium">
-                            {plan.completedSteps}/{plan.totalSteps} milestones
-                          </span>
-                        </div>
+      {/* ── TEMPLATES TAB ── */}
+      {mainTab === "templates" && (
+        <>
+          {templatesLoading ? (
+            <div className="space-y-3">
+              {[1, 2].map(i => <div key={i} className="h-32 bg-muted animate-pulse rounded-lg" />)}
+            </div>
+          ) : !templates?.length ? (
+            <div className="text-center py-16">
+              <LayoutTemplate className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
+              <p className="text-sm font-medium text-muted-foreground">No templates yet</p>
+              <p className="text-xs text-muted-foreground/70 mt-1">Build a reusable template once, then assign it to any contact or referral</p>
+              <Button size="sm" className="mt-4" onClick={() => setCreateTemplateOpen(true)}>
+                <Plus className="w-3.5 h-3.5 mr-1" /> Create First Template
+              </Button>
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {templates.map(t => (
+                <Card key={t.id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm text-foreground truncate">{t.title}</p>
+                      {t.description && (
+                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{t.description}</p>
                       )}
                     </div>
-
-                    <Button
-                      size="sm" variant="ghost"
-                      className="h-7 w-7 p-0 text-muted-foreground hover:text-primary shrink-0"
-                      onClick={() => handleSendReminder(plan.id)}
-                      disabled={sendReminder.isPending}
-                      title="Email milestone reminder to agent"
-                    >
-                      <Mail className="w-3.5 h-3.5" />
-                    </Button>
                     <Button
                       size="sm" variant="ghost"
                       className="h-7 w-7 p-0 text-muted-foreground hover:text-red-600 shrink-0"
-                      onClick={() => handleDeletePlan(plan.id)}
+                      onClick={() => handleDeleteTemplate(t.id)}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
                   </div>
 
-                  {/* Expanded milestone list */}
-                  {isExpanded && (
-                    <div className="mt-4 pl-7 space-y-1">
-                      {plan.description && (
-                        <p className="text-xs text-muted-foreground mb-3">{plan.description}</p>
-                      )}
-                      {plan.steps.length === 0 && (
-                        <p className="text-xs text-muted-foreground">No milestones defined</p>
-                      )}
-                      {plan.steps.map((step, i) => (
-                        <div key={step.id} className={`rounded-md px-3 py-2.5 ${step.status === "completed" ? "bg-green-50 border border-green-100" : "bg-muted/40 border border-border"}`}>
-                          <div className="flex items-start gap-2.5">
-                            <button
-                              className={`mt-0.5 shrink-0 transition-colors ${step.status === "completed" ? "text-green-600 hover:text-muted-foreground" : "text-muted-foreground hover:text-primary"}`}
-                              onClick={() => {
-                                if (step.status === "completed") {
-                                  handleUncomplete(step.id);
-                                } else {
-                                  openCompleteDialog(step.id, step.title);
-                                }
-                              }}
-                              title={step.status === "completed" ? "Mark as pending" : "Mark as complete"}
-                            >
-                              {step.status === "completed"
-                                ? <CheckCircle2 className="w-4 h-4" />
-                                : <Circle className="w-4 h-4" />
-                              }
-                            </button>
-                            <div className="flex-1 min-w-0">
-                              <p className={`text-sm font-medium ${step.status === "completed" ? "line-through text-muted-foreground" : "text-foreground"}`}>
-                                <span className="text-muted-foreground/60 text-xs font-normal mr-1">{i + 1}.</span>
-                                {step.title}
-                              </p>
-                              {step.notes && (
-                                <p className="text-xs text-muted-foreground mt-0.5">{step.notes}</p>
-                              )}
-                              {step.completionNote && (
-                                <div className="mt-1.5 bg-green-100/70 border border-green-200 rounded px-2 py-1.5">
-                                  <p className="text-xs font-medium text-green-800 mb-0.5">Update note</p>
-                                  <p className="text-xs text-green-700">{step.completionNote}</p>
-                                  {step.completedAt && (
-                                    <p className="text-xs text-green-600/70 mt-1">
-                                      {new Date(step.completedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
-                                    </p>
-                                  )}
-                                </div>
-                              )}
-                              {step.status === "completed" && !step.completionNote && step.completedAt && (
-                                <p className="text-xs text-muted-foreground/60 mt-0.5">
-                                  Completed {new Date(step.completedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-                                </p>
-                              )}
-                              {/* Scheduled email status */}
-                              {step.scheduledSendDate && step.status !== "completed" && (
-                                <div className="mt-1.5 flex items-center gap-1.5">
-                                  {step.emailSentAt ? (
-                                    <>
-                                      <CheckCircle2 className="w-3 h-3 text-green-500 shrink-0" />
-                                      <span className="text-xs text-green-600">
-                                        Email sent {new Date(step.emailSentAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-                                      </span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Mail className="w-3 h-3 text-muted-foreground/60 shrink-0" />
-                                      <span className={`text-xs ${new Date(step.scheduledSendDate) <= new Date() ? "text-amber-600 font-medium" : "text-muted-foreground/60"}`}>
-                                        Email scheduled {new Date(step.scheduledSendDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
-                                        {new Date(step.scheduledSendDate) <= new Date() ? " (due)" : ""}
-                                      </span>
-                                    </>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          </div>
+                  {/* Steps preview */}
+                  {t.steps.length > 0 && (
+                    <div className="space-y-1">
+                      {t.steps.slice(0, 4).map((s, i) => (
+                        <div key={s.id} className="flex items-center gap-2">
+                          <span className="text-xs text-muted-foreground/60 w-4 text-right shrink-0">{i + 1}.</span>
+                          <span className="text-xs text-muted-foreground truncate flex-1">{s.title}</span>
+                          {s.dayOffset > 0 && (
+                            <span className="text-xs text-muted-foreground/50 shrink-0 flex items-center gap-0.5">
+                              <CalendarClock className="w-3 h-3" /> Day {s.dayOffset}
+                            </span>
+                          )}
                         </div>
                       ))}
+                      {t.steps.length > 4 && (
+                        <p className="text-xs text-muted-foreground/50 pl-6">+{t.steps.length - 4} more steps</p>
+                      )}
                     </div>
                   )}
-                </div>
-              </Card>
-            );
-          })}
-        </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <Badge variant="secondary" className="text-xs">
+                      {t.steps.length} {t.steps.length === 1 ? "step" : "steps"}
+                    </Badge>
+                    <Button
+                      size="sm"
+                      onClick={() => setAssignDialog({ templateId: t.id, templateTitle: t.title })}
+                    >
+                      Assign
+                    </Button>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
-      {/* Milestone completion dialog */}
+      {/* ── PLANS TAB ── */}
+      {mainTab === "plans" && (
+        <>
+          {/* Status filter sub-tabs */}
+          <div className="flex gap-1 border-b border-border/60">
+            {statusTabs.map(t => (
+              <button
+                key={t.value}
+                onClick={() => setStatusFilter(t.value)}
+                className={`px-3 py-1.5 text-xs font-medium border-b-2 transition-colors ${
+                  statusFilter === t.value
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {plansLoading ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map(i => (
+                <div key={i} className="h-24 bg-muted animate-pulse rounded-lg" />
+              ))}
+            </div>
+          ) : !plans?.length ? (
+            <div className="text-center py-16">
+              <ListChecks className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
+              <p className="text-sm font-medium text-muted-foreground">No follow-up plans yet</p>
+              <p className="text-xs text-muted-foreground/70 mt-1">
+                {templates && templates.length > 0
+                  ? "Assign a template or create a custom plan"
+                  : "Create a plan or start from a template"}
+              </p>
+              <div className="flex items-center justify-center gap-2 mt-4">
+                <Button size="sm" onClick={() => setCreateOpen(true)}>
+                  <Plus className="w-3.5 h-3.5 mr-1" /> New Plan
+                </Button>
+                {templates && templates.length > 0 && (
+                  <Button size="sm" variant="outline" onClick={() => setMainTab("templates")}>
+                    <LayoutTemplate className="w-3.5 h-3.5 mr-1" /> Use Template
+                  </Button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {plans.map(plan => {
+                const isExpanded = expanded.has(plan.id);
+                const pct = plan.totalSteps > 0 ? Math.round((plan.completedSteps / plan.totalSteps) * 100) : 0;
+                const cfg = statusConfig[plan.status] ?? statusConfig.active;
+
+                return (
+                  <Card key={plan.id} className="overflow-hidden">
+                    <div className="px-5 py-4">
+                      <div className="flex items-start gap-3">
+                        <button
+                          onClick={() => toggleExpand(plan.id)}
+                          className="mt-0.5 text-muted-foreground hover:text-foreground shrink-0"
+                        >
+                          {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                        </button>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className={`text-sm font-semibold ${plan.status === "completed" ? "line-through text-muted-foreground" : "text-foreground"}`}>
+                              {plan.title}
+                            </h3>
+                            <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${cfg.cls}`}>
+                              {cfg.label}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-3 mt-1 flex-wrap">
+                            {plan.referralTitle && (
+                              <button
+                                onClick={() => setLocation(`/referrals/${plan.referralId}`)}
+                                className="text-xs text-primary hover:underline flex items-center gap-1"
+                              >
+                                <ExternalLink className="w-3 h-3" /> {plan.referralTitle}
+                              </button>
+                            )}
+                            {plan.contactName && (
+                              <button
+                                onClick={() => setLocation(`/contacts/${plan.contactId}`)}
+                                className="text-xs text-muted-foreground hover:underline flex items-center gap-1"
+                              >
+                                <ExternalLink className="w-3 h-3" /> {plan.contactName}
+                              </button>
+                            )}
+                            {!plan.referralTitle && !plan.contactName && (
+                              <span className="text-xs text-muted-foreground/60">No referral or contact linked</span>
+                            )}
+                          </div>
+
+                          {plan.totalSteps > 0 && (
+                            <div className="mt-3 flex items-center gap-3">
+                              <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all ${plan.status === "completed" ? "bg-green-500" : "bg-primary"}`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                              <span className="text-xs text-muted-foreground shrink-0 font-medium">
+                                {plan.completedSteps}/{plan.totalSteps} milestones
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        <Button
+                          size="sm" variant="ghost"
+                          className="h-7 w-7 p-0 text-muted-foreground hover:text-primary shrink-0"
+                          onClick={() => handleSendReminder(plan.id)}
+                          disabled={sendReminder.isPending}
+                          title="Email milestone reminder to agent"
+                        >
+                          <Mail className="w-3.5 h-3.5" />
+                        </Button>
+                        <Button
+                          size="sm" variant="ghost"
+                          className="h-7 w-7 p-0 text-muted-foreground hover:text-red-600 shrink-0"
+                          onClick={() => handleDeletePlan(plan.id)}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
+
+                      {isExpanded && (
+                        <div className="mt-4 pl-7 space-y-1">
+                          {plan.description && (
+                            <p className="text-xs text-muted-foreground mb-3">{plan.description}</p>
+                          )}
+                          {plan.steps.length === 0 && (
+                            <p className="text-xs text-muted-foreground">No milestones defined</p>
+                          )}
+                          {plan.steps.map((step, i) => (
+                            <div key={step.id} className={`rounded-md px-3 py-2.5 ${step.status === "completed" ? "bg-green-50 border border-green-100" : "bg-muted/40 border border-border"}`}>
+                              <div className="flex items-start gap-2.5">
+                                <button
+                                  className={`mt-0.5 shrink-0 transition-colors ${step.status === "completed" ? "text-green-600 hover:text-muted-foreground" : "text-muted-foreground hover:text-primary"}`}
+                                  onClick={() => {
+                                    if (step.status === "completed") {
+                                      handleUncomplete(step.id);
+                                    } else {
+                                      openCompleteDialog(step.id, step.title);
+                                    }
+                                  }}
+                                  title={step.status === "completed" ? "Mark as pending" : "Mark as complete"}
+                                >
+                                  {step.status === "completed"
+                                    ? <CheckCircle2 className="w-4 h-4" />
+                                    : <Circle className="w-4 h-4" />
+                                  }
+                                </button>
+                                <div className="flex-1 min-w-0">
+                                  <p className={`text-sm font-medium ${step.status === "completed" ? "line-through text-muted-foreground" : "text-foreground"}`}>
+                                    <span className="text-muted-foreground/60 text-xs font-normal mr-1">{i + 1}.</span>
+                                    {step.title}
+                                  </p>
+                                  {step.notes && (
+                                    <p className="text-xs text-muted-foreground mt-0.5">{step.notes}</p>
+                                  )}
+                                  {step.completionNote && (
+                                    <div className="mt-1.5 bg-green-100/70 border border-green-200 rounded px-2 py-1.5">
+                                      <p className="text-xs font-medium text-green-800 mb-0.5">Update note</p>
+                                      <p className="text-xs text-green-700">{step.completionNote}</p>
+                                      {step.completedAt && (
+                                        <p className="text-xs text-green-600/70 mt-1">
+                                          {new Date(step.completedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                                        </p>
+                                      )}
+                                    </div>
+                                  )}
+                                  {step.status === "completed" && !step.completionNote && step.completedAt && (
+                                    <p className="text-xs text-muted-foreground/60 mt-0.5">
+                                      Completed {new Date(step.completedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                                    </p>
+                                  )}
+                                  {step.scheduledSendDate && step.status !== "completed" && (
+                                    <div className="mt-1.5 flex items-center gap-1.5">
+                                      {step.emailSentAt ? (
+                                        <>
+                                          <CheckCircle2 className="w-3 h-3 text-green-500 shrink-0" />
+                                          <span className="text-xs text-green-600">
+                                            Email sent {new Date(step.emailSentAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                                          </span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Mail className="w-3 h-3 text-muted-foreground/60 shrink-0" />
+                                          <span className={`text-xs ${new Date(step.scheduledSendDate) <= new Date() ? "text-amber-600 font-medium" : "text-muted-foreground/60"}`}>
+                                            Email scheduled {new Date(step.scheduledSendDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                                            {new Date(step.scheduledSendDate) <= new Date() ? " (due)" : ""}
+                                          </span>
+                                        </>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ── Milestone completion dialog ── */}
       <Dialog open={!!completeDialog} onOpenChange={open => { if (!open) { setCompleteDialog(null); setCompletionNote(""); }}}>
         <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Complete Milestone</DialogTitle>
-          </DialogHeader>
+          <DialogHeader><DialogTitle>Complete Milestone</DialogTitle></DialogHeader>
           {completeDialog && (
             <div className="space-y-4">
               <div className="bg-muted/50 rounded-md px-3 py-2">
@@ -421,8 +623,7 @@ export default function FollowUpPlans() {
               <div>
                 <label className="text-sm font-medium">Update note <span className="text-muted-foreground font-normal">(optional)</span></label>
                 <Textarea
-                  className="mt-1"
-                  rows={3}
+                  className="mt-1" rows={3}
                   placeholder="What happened at this milestone? Any notes for the record..."
                   value={completionNote}
                   onChange={e => setCompletionNote(e.target.value)}
@@ -439,12 +640,12 @@ export default function FollowUpPlans() {
         </DialogContent>
       </Dialog>
 
-      {/* Create plan dialog */}
+      {/* ── Create plan dialog ── */}
       <Dialog open={createOpen} onOpenChange={open => { setCreateOpen(open); if (!open) { form.reset(); setSteps([{ title: "", scheduledSendDate: "" }]); }}}>
         <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>New Follow-up Plan</DialogTitle></DialogHeader>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={form.handleSubmit(onSubmitPlan)} className="space-y-4">
               <FormField control={form.control} name="title" render={({ field }) => (
                 <FormItem><FormLabel>Plan name</FormLabel>
                   <FormControl><Input placeholder="e.g. Web Lead Onboarding" {...field} /></FormControl>
@@ -460,7 +661,7 @@ export default function FollowUpPlans() {
 
               <div className="grid grid-cols-2 gap-3">
                 <FormField control={form.control} name="referralId" render={({ field }) => (
-                  <FormItem><FormLabel>Link to referral <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                  <FormItem><FormLabel>Referral <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger><SelectValue placeholder="Select referral" /></SelectTrigger>
@@ -475,9 +676,8 @@ export default function FollowUpPlans() {
                     <FormMessage />
                   </FormItem>
                 )} />
-
                 <FormField control={form.control} name="contactId" render={({ field }) => (
-                  <FormItem><FormLabel>Link to contact <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                  <FormItem><FormLabel>Contact <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger><SelectValue placeholder="Select contact" /></SelectTrigger>
@@ -543,6 +743,144 @@ export default function FollowUpPlans() {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Create template dialog ── */}
+      <Dialog open={createTemplateOpen} onOpenChange={open => { setCreateTemplateOpen(open); if (!open) { templateForm.reset(); setTemplateSteps([{ title: "", dayOffset: "0" }]); }}}>
+        <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>New Plan Template</DialogTitle></DialogHeader>
+          <Form {...templateForm}>
+            <form onSubmit={templateForm.handleSubmit(onSubmitTemplate)} className="space-y-4">
+              <FormField control={templateForm.control} name="title" render={({ field }) => (
+                <FormItem><FormLabel>Template name</FormLabel>
+                  <FormControl><Input placeholder="e.g. Standard Buyer Journey" {...field} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={templateForm.control} name="description" render={({ field }) => (
+                <FormItem><FormLabel>Description <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                  <FormControl><Textarea rows={2} placeholder="When should this template be used?" {...field} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+
+              {/* Template steps */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <div>
+                    <p className="text-sm font-medium">Steps</p>
+                    <p className="text-xs text-muted-foreground">Set how many days after assignment each email goes out</p>
+                  </div>
+                  <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={addTemplateStep}>
+                    <Plus className="w-3 h-3 mr-1" /> Add step
+                  </Button>
+                </div>
+                <div className="space-y-3">
+                  {templateSteps.map((step, i) => (
+                    <div key={i} className="border border-border rounded-md p-2.5 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-muted-foreground w-5 shrink-0 text-right">{i + 1}.</span>
+                        <Input
+                          value={step.title}
+                          onChange={e => updateTemplateStep(i, "title", e.target.value)}
+                          placeholder={`Step ${i + 1} title`}
+                          className="h-8 text-sm flex-1"
+                        />
+                        {templateSteps.length > 1 && (
+                          <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0 shrink-0" onClick={() => removeTemplateStep(i)}>
+                            <X className="w-3.5 h-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 pl-7">
+                        <CalendarClock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        <span className="text-xs text-muted-foreground whitespace-nowrap">Email on day</span>
+                        <Input
+                          type="number"
+                          min="0"
+                          value={step.dayOffset}
+                          onChange={e => updateTemplateStep(i, "dayOffset", e.target.value)}
+                          className="h-7 text-xs w-20"
+                          placeholder="0"
+                        />
+                        <span className="text-xs text-muted-foreground/60">after assignment</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setCreateTemplateOpen(false)}>Cancel</Button>
+                <Button type="submit" disabled={createTemplate.isPending}>
+                  {createTemplate.isPending ? "Saving..." : "Save Template"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Assign template dialog ── */}
+      <Dialog open={!!assignDialog} onOpenChange={open => { if (!open) { setAssignDialog(null); setAssignContactId("none"); setAssignReferralId("none"); setAssignStartDate(new Date().toISOString().split("T")[0]); }}}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Assign Template</DialogTitle>
+          </DialogHeader>
+          {assignDialog && (
+            <div className="space-y-4">
+              <div className="bg-muted/50 rounded-md px-3 py-2">
+                <p className="text-xs text-muted-foreground">Template</p>
+                <p className="text-sm font-medium">{assignDialog.templateTitle}</p>
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="text-sm font-medium">Link to referral <span className="text-muted-foreground font-normal">(optional)</span></label>
+                  <Select value={assignReferralId} onValueChange={setAssignReferralId}>
+                    <SelectTrigger className="mt-1"><SelectValue placeholder="Select referral" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None</SelectItem>
+                      {referrals?.map(r => (
+                        <SelectItem key={r.id} value={String(r.id)}>{r.title}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium">Link to contact <span className="text-muted-foreground font-normal">(optional)</span></label>
+                  <Select value={assignContactId} onValueChange={setAssignContactId}>
+                    <SelectTrigger className="mt-1"><SelectValue placeholder="Select contact" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None</SelectItem>
+                      {contacts?.map(c => (
+                        <SelectItem key={c.id} value={String(c.id)}>{c.firstName} {c.lastName}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium">Start date</label>
+                  <p className="text-xs text-muted-foreground mb-1">Email reminders are scheduled relative to this date</p>
+                  <Input
+                    type="date"
+                    value={assignStartDate}
+                    onChange={e => setAssignStartDate(e.target.value)}
+                    className="mt-1"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAssignDialog(null)}>Cancel</Button>
+            <Button onClick={handleAssign} disabled={assignTemplate.isPending}>
+              {assignTemplate.isPending ? "Assigning..." : "Create Plan"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

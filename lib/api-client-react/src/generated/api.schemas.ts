@@ -683,6 +683,47 @@ export interface AgentUpdate {
   createdAt: string;
 }
 
+export interface PlanTemplateStep {
+  id: number;
+  templateId: number;
+  title: string;
+  /** @nullable */
+  notes?: string | null;
+  /** Days after assignment date to auto-send the email reminder */
+  dayOffset: number;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface PlanTemplate {
+  id: number;
+  title: string;
+  /** @nullable */
+  description?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  steps: PlanTemplateStep[];
+}
+
+export type PlanTemplateInputStepsItem = {
+  title: string;
+  notes?: string;
+  dayOffset?: number;
+};
+
+export interface PlanTemplateInput {
+  title: string;
+  description?: string;
+  steps?: PlanTemplateInputStepsItem[];
+}
+
+export interface AssignPlanTemplateInput {
+  contactId?: number;
+  referralId?: number;
+  /** Date from which day offsets are calculated (defaults to today) */
+  startDate?: string;
+}
+
 export type ListContactsParams = {
   search?: string;
   type?: ListContactsType;

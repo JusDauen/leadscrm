@@ -18,7 +18,7 @@ async function getCredentials(): Promise<{ apiKey: string; fromEmail: string }> 
     {
       headers: { Accept: "application/json", "X-Replit-Token": xReplitToken },
     }
-  ).then((r) => r.json());
+  ).then((r) => r.json()) as { items?: Record<string, any>[] };
 
   connectionSettings = data.items?.[0];
   if (!connectionSettings?.settings?.api_key) throw new Error("Resend not connected");

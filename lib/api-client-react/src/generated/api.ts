@@ -20,6 +20,7 @@ import type {
   ActivityItem,
   AgentUpdate,
   AgentUpdateSubmission,
+  AssignPlanTemplateInput,
   Communication,
   CommunicationInput,
   CommunicationUpdate,
@@ -43,6 +44,8 @@ import type {
   ListReferralsParams,
   ListRemindersParams,
   PipelineStage,
+  PlanTemplate,
+  PlanTemplateInput,
   ProcessScheduledEmails200,
   Referral,
   ReferralInput,
@@ -3934,4 +3937,423 @@ export const useUncompleteFollowUpStep = <
   TContext
 > => {
   return useMutation(getUncompleteFollowUpStepMutationOptions(options));
+};
+
+/**
+ * @summary List all plan templates
+ */
+export const getListPlanTemplatesUrl = () => {
+  return `/api/plan-templates`;
+};
+
+export const listPlanTemplates = async (
+  options?: RequestInit,
+): Promise<PlanTemplate[]> => {
+  return customFetch<PlanTemplate[]>(getListPlanTemplatesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListPlanTemplatesQueryKey = () => {
+  return [`/api/plan-templates`] as const;
+};
+
+export const getListPlanTemplatesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listPlanTemplates>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listPlanTemplates>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListPlanTemplatesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listPlanTemplates>>
+  > = ({ signal }) => listPlanTemplates({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listPlanTemplates>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListPlanTemplatesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listPlanTemplates>>
+>;
+export type ListPlanTemplatesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all plan templates
+ */
+
+export function useListPlanTemplates<
+  TData = Awaited<ReturnType<typeof listPlanTemplates>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listPlanTemplates>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListPlanTemplatesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a plan template
+ */
+export const getCreatePlanTemplateUrl = () => {
+  return `/api/plan-templates`;
+};
+
+export const createPlanTemplate = async (
+  planTemplateInput: PlanTemplateInput,
+  options?: RequestInit,
+): Promise<PlanTemplate> => {
+  return customFetch<PlanTemplate>(getCreatePlanTemplateUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(planTemplateInput),
+  });
+};
+
+export const getCreatePlanTemplateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createPlanTemplate>>,
+    TError,
+    { data: BodyType<PlanTemplateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createPlanTemplate>>,
+  TError,
+  { data: BodyType<PlanTemplateInput> },
+  TContext
+> => {
+  const mutationKey = ["createPlanTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createPlanTemplate>>,
+    { data: BodyType<PlanTemplateInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createPlanTemplate(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreatePlanTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createPlanTemplate>>
+>;
+export type CreatePlanTemplateMutationBody = BodyType<PlanTemplateInput>;
+export type CreatePlanTemplateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a plan template
+ */
+export const useCreatePlanTemplate = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createPlanTemplate>>,
+    TError,
+    { data: BodyType<PlanTemplateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createPlanTemplate>>,
+  TError,
+  { data: BodyType<PlanTemplateInput> },
+  TContext
+> => {
+  return useMutation(getCreatePlanTemplateMutationOptions(options));
+};
+
+/**
+ * @summary Get a plan template
+ */
+export const getGetPlanTemplateUrl = (id: number) => {
+  return `/api/plan-templates/${id}`;
+};
+
+export const getPlanTemplate = async (
+  id: number,
+  options?: RequestInit,
+): Promise<PlanTemplate> => {
+  return customFetch<PlanTemplate>(getGetPlanTemplateUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetPlanTemplateQueryKey = (id: number) => {
+  return [`/api/plan-templates/${id}`] as const;
+};
+
+export const getGetPlanTemplateQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPlanTemplate>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getPlanTemplate>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPlanTemplateQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPlanTemplate>>> = ({
+    signal,
+  }) => getPlanTemplate(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPlanTemplate>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetPlanTemplateQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPlanTemplate>>
+>;
+export type GetPlanTemplateQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get a plan template
+ */
+
+export function useGetPlanTemplate<
+  TData = Awaited<ReturnType<typeof getPlanTemplate>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getPlanTemplate>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetPlanTemplateQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Delete a plan template
+ */
+export const getDeletePlanTemplateUrl = (id: number) => {
+  return `/api/plan-templates/${id}`;
+};
+
+export const deletePlanTemplate = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeletePlanTemplateUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeletePlanTemplateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deletePlanTemplate>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deletePlanTemplate>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deletePlanTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deletePlanTemplate>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deletePlanTemplate(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeletePlanTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deletePlanTemplate>>
+>;
+
+export type DeletePlanTemplateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a plan template
+ */
+export const useDeletePlanTemplate = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deletePlanTemplate>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deletePlanTemplate>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeletePlanTemplateMutationOptions(options));
+};
+
+/**
+ * @summary Assign a template to a contact or referral
+ */
+export const getAssignPlanTemplateUrl = (id: number) => {
+  return `/api/plan-templates/${id}/assign`;
+};
+
+export const assignPlanTemplate = async (
+  id: number,
+  assignPlanTemplateInput: AssignPlanTemplateInput,
+  options?: RequestInit,
+): Promise<FollowUpPlan> => {
+  return customFetch<FollowUpPlan>(getAssignPlanTemplateUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(assignPlanTemplateInput),
+  });
+};
+
+export const getAssignPlanTemplateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof assignPlanTemplate>>,
+    TError,
+    { id: number; data: BodyType<AssignPlanTemplateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof assignPlanTemplate>>,
+  TError,
+  { id: number; data: BodyType<AssignPlanTemplateInput> },
+  TContext
+> => {
+  const mutationKey = ["assignPlanTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof assignPlanTemplate>>,
+    { id: number; data: BodyType<AssignPlanTemplateInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return assignPlanTemplate(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AssignPlanTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof assignPlanTemplate>>
+>;
+export type AssignPlanTemplateMutationBody = BodyType<AssignPlanTemplateInput>;
+export type AssignPlanTemplateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Assign a template to a contact or referral
+ */
+export const useAssignPlanTemplate = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof assignPlanTemplate>>,
+    TError,
+    { id: number; data: BodyType<AssignPlanTemplateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof assignPlanTemplate>>,
+  TError,
+  { id: number; data: BodyType<AssignPlanTemplateInput> },
+  TContext
+> => {
+  return useMutation(getAssignPlanTemplateMutationOptions(options));
 };
