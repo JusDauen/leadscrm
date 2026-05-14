@@ -6,6 +6,7 @@ import communicationsRouter from "./communications";
 import feesRouter from "./fees";
 import dashboardRouter from "./dashboard";
 import updateRequestsRouter from "./updateRequests";
+import remindersRouter from "./reminders";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(communicationsRouter);
 router.use(feesRouter);
 router.use(dashboardRouter);
 router.use(updateRequestsRouter);
+router.use(remindersRouter);
 
 export default router;

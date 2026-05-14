@@ -21,6 +21,8 @@ tags:
     description: Dashboard aggregates
   - name: agent-updates
     description: Agent update requests and submissions
+  - name: reminders
+    description: Reminders and follow-up tasks
 
 paths:
   /healthz:
@@ -609,6 +611,116 @@ paths:
                 items:
                   $ref: "#/components/schemas/PipelineStage"
 
+  /reminders:
+    get:
+      operationId: listReminders
+      tags: [reminders]
+      summary: List reminders
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, completed, dismissed, all]
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [follow_up, call, meeting, task]
+        - name: contactId
+          in: query
+          schema:
+            type: integer
+        - name: referralId
+          in: query
+          schema:
+            type: integer
+        - name: overdue
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: List of reminders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Reminder"
+    post:
+      operationId: createReminder
+      tags: [reminders]
+      summary: Create a reminder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReminderInput"
+      responses:
+        "201":
+          description: Created reminder
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+  /reminders/{id}:
+    patch:
+      operationId: updateReminder
+      tags: [reminders]
+      summary: Update a reminder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReminderInput"
+      responses:
+        "200":
+          description: Updated reminder
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+    delete:
+      operationId: deleteReminder
+      tags: [reminders]
+      summary: Delete a reminder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+  /reminders/{id}/complete:
+    patch:
+      operationId: completeReminder
+      tags: [reminders]
+      summary: Mark a reminder as complete
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Completed reminder
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+
 components:
   schemas:
     HealthStatus:
@@ -1067,6 +1179,59 @@ components:
           type: string
         blockers:
           type: string
+
+    Reminder:
+      type: object
+      required: [id, title, dueDate, type, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        notes:
+          type: ["string", "null"]
+        dueDate:
+          type: string
+          format: date-time
+        type:
+          type: string
+          enum: [follow_up, call, meeting, task]
+        status:
+          type: string
+          enum: [pending, completed, dismissed]
+        contactId:
+          type: ["integer", "null"]
+        contactName:
+          type: ["string", "null"]
+        referralId:
+          type: ["integer", "null"]
+        referralTitle:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ReminderInput:
+      type: object
+      required: [title, dueDate, type]
+      properties:
+        title:
+          type: string
+        notes:
+          type: string
+        dueDate:
+          type: string
+          format: date-time
+        type:
+          type: string
+          enum: [follow_up, call, meeting, task]
+        contactId:
+          type: integer
+        referralId:
+          type: integer
 
     AgentUpdate:
       type: object

@@ -7,6 +7,7 @@ import {
   DollarSign,
   Settings,
   TrendingUp,
+  Bell,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +16,7 @@ const navItems = [
   { href: "/contacts", label: "Contacts", icon: Users },
   { href: "/referrals", label: "Referrals", icon: Share2 },
   { href: "/communications", label: "Communications", icon: MessageSquare },
+  { href: "/reminders", label: "Reminders", icon: Bell },
   { href: "/finances", label: "Finances", icon: DollarSign },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

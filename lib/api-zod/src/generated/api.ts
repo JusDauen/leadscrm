@@ -582,3 +582,102 @@ export const GetReferralPipelineResponseItem = zod.object({
 export const GetReferralPipelineResponse = zod.array(
   GetReferralPipelineResponseItem,
 );
+
+/**
+ * @summary List reminders
+ */
+export const ListRemindersQueryParams = zod.object({
+  status: zod.enum(["pending", "completed", "dismissed", "all"]).optional(),
+  type: zod.enum(["follow_up", "call", "meeting", "task"]).optional(),
+  contactId: zod.coerce.number().optional(),
+  referralId: zod.coerce.number().optional(),
+  overdue: zod.coerce.boolean().optional(),
+});
+
+export const ListRemindersResponseItem = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  notes: zod.string().nullish(),
+  dueDate: zod.coerce.date(),
+  type: zod.enum(["follow_up", "call", "meeting", "task"]),
+  status: zod.enum(["pending", "completed", "dismissed"]),
+  contactId: zod.number().nullish(),
+  contactName: zod.string().nullish(),
+  referralId: zod.number().nullish(),
+  referralTitle: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+export const ListRemindersResponse = zod.array(ListRemindersResponseItem);
+
+/**
+ * @summary Create a reminder
+ */
+export const CreateReminderBody = zod.object({
+  title: zod.string(),
+  notes: zod.string().optional(),
+  dueDate: zod.coerce.date(),
+  type: zod.enum(["follow_up", "call", "meeting", "task"]),
+  contactId: zod.number().optional(),
+  referralId: zod.number().optional(),
+});
+
+/**
+ * @summary Update a reminder
+ */
+export const UpdateReminderParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateReminderBody = zod.object({
+  title: zod.string(),
+  notes: zod.string().optional(),
+  dueDate: zod.coerce.date(),
+  type: zod.enum(["follow_up", "call", "meeting", "task"]),
+  contactId: zod.number().optional(),
+  referralId: zod.number().optional(),
+});
+
+export const UpdateReminderResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  notes: zod.string().nullish(),
+  dueDate: zod.coerce.date(),
+  type: zod.enum(["follow_up", "call", "meeting", "task"]),
+  status: zod.enum(["pending", "completed", "dismissed"]),
+  contactId: zod.number().nullish(),
+  contactName: zod.string().nullish(),
+  referralId: zod.number().nullish(),
+  referralTitle: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete a reminder
+ */
+export const DeleteReminderParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Mark a reminder as complete
+ */
+export const CompleteReminderParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CompleteReminderResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  notes: zod.string().nullish(),
+  dueDate: zod.coerce.date(),
+  type: zod.enum(["follow_up", "call", "meeting", "task"]),
+  status: zod.enum(["pending", "completed", "dismissed"]),
+  contactId: zod.number().nullish(),
+  contactName: zod.string().nullish(),
+  referralId: zod.number().nullish(),
+  referralTitle: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});

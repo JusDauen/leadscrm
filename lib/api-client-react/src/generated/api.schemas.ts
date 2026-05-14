@@ -492,6 +492,63 @@ export interface AgentUpdateSubmission {
   blockers?: string;
 }
 
+export type ReminderType = (typeof ReminderType)[keyof typeof ReminderType];
+
+export const ReminderType = {
+  follow_up: "follow_up",
+  call: "call",
+  meeting: "meeting",
+  task: "task",
+} as const;
+
+export type ReminderStatus =
+  (typeof ReminderStatus)[keyof typeof ReminderStatus];
+
+export const ReminderStatus = {
+  pending: "pending",
+  completed: "completed",
+  dismissed: "dismissed",
+} as const;
+
+export interface Reminder {
+  id: number;
+  title: string;
+  /** @nullable */
+  notes?: string | null;
+  dueDate: string;
+  type: ReminderType;
+  status: ReminderStatus;
+  /** @nullable */
+  contactId?: number | null;
+  /** @nullable */
+  contactName?: string | null;
+  /** @nullable */
+  referralId?: number | null;
+  /** @nullable */
+  referralTitle?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ReminderInputType =
+  (typeof ReminderInputType)[keyof typeof ReminderInputType];
+
+export const ReminderInputType = {
+  follow_up: "follow_up",
+  call: "call",
+  meeting: "meeting",
+  task: "task",
+} as const;
+
+export interface ReminderInput {
+  title: string;
+  notes?: string;
+  dueDate: string;
+  type: ReminderInputType;
+  contactId?: number;
+  referralId?: number;
+}
+
 export type AgentUpdateCurrentStatus =
   (typeof AgentUpdateCurrentStatus)[keyof typeof AgentUpdateCurrentStatus];
 
@@ -581,4 +638,32 @@ export const ListFeesStatus = {
   paid: "paid",
   overdue: "overdue",
   waived: "waived",
+} as const;
+
+export type ListRemindersParams = {
+  status?: ListRemindersStatus;
+  type?: ListRemindersType;
+  contactId?: number;
+  referralId?: number;
+  overdue?: boolean;
+};
+
+export type ListRemindersStatus =
+  (typeof ListRemindersStatus)[keyof typeof ListRemindersStatus];
+
+export const ListRemindersStatus = {
+  pending: "pending",
+  completed: "completed",
+  dismissed: "dismissed",
+  all: "all",
+} as const;
+
+export type ListRemindersType =
+  (typeof ListRemindersType)[keyof typeof ListRemindersType];
+
+export const ListRemindersType = {
+  follow_up: "follow_up",
+  call: "call",
+  meeting: "meeting",
+  task: "task",
 } as const;
