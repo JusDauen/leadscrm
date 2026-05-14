@@ -33,7 +33,7 @@ export function Sidebar() {
           <TrendingUp className="w-4 h-4 text-primary-foreground" />
         </div>
         <div>
-          <p className="text-sm font-bold text-sidebar-foreground tracking-tight">RefTrack</p>
+          <p className="text-sm font-bold text-sidebar-foreground tracking-tight">Tomlinson Leads</p>
           <p className="text-xs text-sidebar-foreground/50">Referral CRM</p>
         </div>
       </div>

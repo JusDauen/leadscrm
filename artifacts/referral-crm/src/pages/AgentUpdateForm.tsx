@@ -131,7 +131,7 @@ export default function AgentUpdateForm() {
             <ClipboardList className="w-4 h-4 text-primary-foreground" />
           </div>
           <div>
-            <p className="text-sm font-bold text-sidebar-foreground">RefTrack</p>
+            <p className="text-sm font-bold text-sidebar-foreground">Tomlinson Leads</p>
             <p className="text-xs text-sidebar-foreground/50">Referral Progress Update</p>
           </div>
         </div>
@@ -309,7 +309,7 @@ export default function AgentUpdateForm() {
         </Card>
 
         <p className="text-center text-xs text-muted-foreground pb-4">
-          Powered by RefTrack · Your information is kept confidential
+          Powered by Tomlinson Leads · Your information is kept confidential
         </p>
       </div>
     </div>

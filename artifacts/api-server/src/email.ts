@@ -25,7 +25,7 @@ async function getCredentials(): Promise<{ apiKey: string; fromEmail: string }> 
 
   return {
     apiKey: connectionSettings.settings.api_key,
-    fromEmail: connectionSettings.settings.from_email ?? "RefTrack <noreply@reftrack.app>",
+    fromEmail: connectionSettings.settings.from_email ?? "Tomlinson Leads <noreply@tomlinsonleads.com>",
   };
 }
 
