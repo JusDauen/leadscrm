@@ -94,8 +94,8 @@ export default function FollowUpPlans() {
       data: {
         title: data.title,
         description: data.description || undefined,
-        referralId: data.referralId ? parseInt(data.referralId, 10) : undefined,
-        contactId: data.contactId ? parseInt(data.contactId, 10) : undefined,
+        referralId: data.referralId && data.referralId !== "none" ? parseInt(data.referralId, 10) : undefined,
+        contactId: data.contactId && data.contactId !== "none" ? parseInt(data.contactId, 10) : undefined,
         steps: validSteps.map(s => ({ title: s.title.trim() })),
       }
     }, {
@@ -416,7 +416,7 @@ export default function FollowUpPlans() {
                         <SelectTrigger><SelectValue placeholder="Select referral" /></SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="">None</SelectItem>
+                        <SelectItem value="none">None</SelectItem>
                         {referrals?.map(r => (
                           <SelectItem key={r.id} value={String(r.id)}>{r.title}</SelectItem>
                         ))}
@@ -433,7 +433,7 @@ export default function FollowUpPlans() {
                         <SelectTrigger><SelectValue placeholder="Select contact" /></SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="">None</SelectItem>
+                        <SelectItem value="none">None</SelectItem>
                         {contacts?.map(c => (
                           <SelectItem key={c.id} value={String(c.id)}>{c.firstName} {c.lastName}</SelectItem>
                         ))}
