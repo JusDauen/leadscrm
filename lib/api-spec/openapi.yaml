@@ -9,12 +9,14 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: offices
+    description: Office management
   - name: contacts
     description: Contact management
   - name: referrals
     description: Referral management
   - name: communications
-    description: Communications (email, call, text)
+    description: Communications (email, call, text, in-person)
   - name: fees
     description: Fee and commission tracking
   - name: dashboard
@@ -43,6 +45,106 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ---- OFFICES ----
+  /offices:
+    get:
+      operationId: listOffices
+      tags: [offices]
+      summary: List all offices
+      parameters:
+        - name: brand
+          in: query
+          schema:
+            type: string
+            enum: [CB, C21, SIR]
+        - name: state
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of offices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Office"
+    post:
+      operationId: createOffice
+      tags: [offices]
+      summary: Create an office
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OfficeInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Office"
+
+  /offices/{id}:
+    get:
+      operationId: getOffice
+      tags: [offices]
+      summary: Get an office
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Office
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Office"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateOffice
+      tags: [offices]
+      summary: Update an office
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OfficeUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Office"
+    delete:
+      operationId: deleteOffice
+      tags: [offices]
+      summary: Delete an office
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
 
   # ---- CONTACTS ----
   /contacts:
@@ -1227,6 +1329,56 @@ components:
           type: string
       required: [status]
 
+    # --- Office ---
+    Office:
+      type: object
+      required: [id, name, city, state, brand, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        brand:
+          type: string
+          enum: [CB, C21, SIR]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    OfficeInput:
+      type: object
+      required: [name, city, state, brand]
+      properties:
+        name:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        brand:
+          type: string
+          enum: [CB, C21, SIR]
+
+    OfficeUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        brand:
+          type: string
+          enum: [CB, C21, SIR]
+
     # --- Contact ---
     Contact:
       type: object
@@ -1255,6 +1407,13 @@ components:
           type: ["string", "null"]
         defaultFeePercent:
           type: ["number", "null"]
+        officeId:
+          type: ["integer", "null"]
+        officeName:
+          type: ["string", "null"]
+        brand:
+          type: ["string", "null"]
+          enum: [CB, C21, SIR, null]
         createdAt:
           type: string
           format: date-time
@@ -1287,6 +1446,11 @@ components:
           type: string
         defaultFeePercent:
           type: number
+        officeId:
+          type: integer
+        brand:
+          type: string
+          enum: [CB, C21, SIR]
 
     ContactUpdate:
       type: object
@@ -1312,11 +1476,16 @@ components:
           type: ["string", "null"]
         defaultFeePercent:
           type: ["number", "null"]
+        officeId:
+          type: ["integer", "null"]
+        brand:
+          type: ["string", "null"]
+          enum: [CB, C21, SIR, null]
 
     # --- Referral ---
     Referral:
       type: object
-      required: [id, title, status, referralSourceId, createdAt]
+      required: [id, title, status, stage, referralSourceId, createdAt]
       properties:
         id:
           type: integer
@@ -1327,6 +1496,41 @@ components:
         status:
           type: string
           enum: [pending, active, closed, lost]
+        leadSource:
+          type: ["string", "null"]
+          enum: ["brand website", "corporate relocation/RMC", "affinity partner", "broker-to-broker referral", "internet/e-commerce", null]
+        leadType:
+          type: ["string", "null"]
+          enum: [buyer, seller, renter, relocation, null]
+        stage:
+          type: string
+          enum: ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead"]
+        feePercent:
+          type: ["number", "null"]
+        originMarket:
+          type: ["string", "null"]
+        destinationMarket:
+          type: ["string", "null"]
+        timeline:
+          type: ["string", "null"]
+        receivedAt:
+          type: ["string", "null"]
+          format: date-time
+        assignedAt:
+          type: ["string", "null"]
+          format: date-time
+        firstContactAt:
+          type: ["string", "null"]
+          format: date-time
+        acceptedAt:
+          type: ["string", "null"]
+          format: date-time
+        projectedCloseDate:
+          type: ["string", "null"]
+          format: date-time
+        deadDate:
+          type: ["string", "null"]
+          format: date-time
         referralSourceId:
           type: integer
         prospectId:
@@ -1405,6 +1609,10 @@ components:
           type: ["string", "null"]
         agentName:
           type: ["string", "null"]
+        agentOfficeName:
+          type: ["string", "null"]
+        agentBrand:
+          type: ["string", "null"]
         acceptanceStatus:
           type: ["string", "null"]
           enum: [pending, accepted, null]
@@ -1421,6 +1629,35 @@ components:
         status:
           type: string
           enum: [pending, active, closed, lost]
+        leadSource:
+          type: string
+          enum: ["brand website", "corporate relocation/RMC", "affinity partner", "broker-to-broker referral", "internet/e-commerce"]
+        leadType:
+          type: string
+          enum: [buyer, seller, renter, relocation]
+        stage:
+          type: string
+          enum: ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead"]
+        feePercent:
+          type: number
+        originMarket:
+          type: string
+        destinationMarket:
+          type: string
+        timeline:
+          type: string
+        receivedAt:
+          type: string
+        assignedAt:
+          type: string
+        firstContactAt:
+          type: string
+        acceptedAt:
+          type: string
+        projectedCloseDate:
+          type: string
+        deadDate:
+          type: string
         referralSourceId:
           type: integer
         prospectId:
@@ -1493,6 +1730,35 @@ components:
         status:
           type: string
           enum: [pending, active, closed, lost]
+        leadSource:
+          type: ["string", "null"]
+          enum: ["brand website", "corporate relocation/RMC", "affinity partner", "broker-to-broker referral", "internet/e-commerce", null]
+        leadType:
+          type: ["string", "null"]
+          enum: [buyer, seller, renter, relocation, null]
+        stage:
+          type: ["string", "null"]
+          enum: ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead", null]
+        feePercent:
+          type: ["number", "null"]
+        originMarket:
+          type: ["string", "null"]
+        destinationMarket:
+          type: ["string", "null"]
+        timeline:
+          type: ["string", "null"]
+        receivedAt:
+          type: ["string", "null"]
+        assignedAt:
+          type: ["string", "null"]
+        firstContactAt:
+          type: ["string", "null"]
+        acceptedAt:
+          type: ["string", "null"]
+        projectedCloseDate:
+          type: ["string", "null"]
+        deadDate:
+          type: ["string", "null"]
         referralSourceId:
           type: integer
         prospectId:
@@ -1566,7 +1832,7 @@ components:
           type: integer
         type:
           type: string
-          enum: [email, call, text]
+          enum: [email, call, text, in-person]
         contactId:
           type: integer
         referralId:
@@ -1584,6 +1850,8 @@ components:
         status:
           type: string
           enum: [sent, received, missed, draft]
+        outcome:
+          type: ["string", "null"]
         contactName:
           type: ["string", "null"]
         createdAt:
@@ -1596,7 +1864,7 @@ components:
       properties:
         type:
           type: string
-          enum: [email, call, text]
+          enum: [email, call, text, in-person]
         contactId:
           type: integer
         referralId:
@@ -1613,6 +1881,8 @@ components:
         status:
           type: string
           enum: [sent, received, missed, draft]
+        outcome:
+          type: string
 
     CommunicationUpdate:
       type: object
@@ -1626,6 +1896,8 @@ components:
           enum: [sent, received, missed, draft]
         duration:
           type: ["integer", "null"]
+        outcome:
+          type: ["string", "null"]
 
     # --- Fee ---
     Fee:

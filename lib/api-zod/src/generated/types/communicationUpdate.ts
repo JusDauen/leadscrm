@@ -13,4 +13,6 @@ export interface CommunicationUpdate {
   status?: CommunicationUpdateStatus;
   /** @nullable */
   duration?: number | null;
+  /** @nullable */
+  outcome?: string | null;
 }

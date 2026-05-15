@@ -5,6 +5,7 @@
  * Referral CRM API
  * OpenAPI spec version: 0.1.0
  */
+import type { ContactUpdateBrand } from "./contactUpdateBrand";
 import type { ContactUpdateType } from "./contactUpdateType";
 
 export interface ContactUpdate {
@@ -24,4 +25,8 @@ export interface ContactUpdate {
   paymentDetails?: string | null;
   /** @nullable */
   defaultFeePercent?: number | null;
+  /** @nullable */
+  officeId?: number | null;
+  /** @nullable */
+  brand?: ContactUpdateBrand;
 }

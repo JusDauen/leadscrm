@@ -23,9 +23,19 @@ async function enrichReferral(r: typeof referralsTable.$inferSelect) {
     if (prospect) prospectName = `${prospect.firstName} ${prospect.lastName}`;
   }
   let agentName = null;
+  let agentOfficeName = null;
+  let agentBrand = null;
   if (r.agentId) {
     const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, r.agentId));
-    if (agent) agentName = `${agent.firstName} ${agent.lastName}`;
+    if (agent) {
+      agentName = `${agent.firstName} ${agent.lastName}`;
+      agentBrand = agent.brand ?? null;
+      if (agent.officeId) {
+        const { officesTable } = await import("@workspace/db");
+        const [office] = await db.select().from(officesTable).where(eq(officesTable.id, agent.officeId));
+        if (office) agentOfficeName = office.name;
+      }
+    }
   }
   const [latestAcceptance] = await db
     .select({ status: referralAcceptanceRequestsTable.status })
@@ -38,10 +48,13 @@ async function enrichReferral(r: typeof referralsTable.$inferSelect) {
     referralSourceName: source ? `${source.firstName} ${source.lastName}` : null,
     prospectName,
     agentName,
+    agentOfficeName,
+    agentBrand,
     dealValue: r.dealValue ? parseFloat(r.dealValue) : null,
     listPrice: r.listPrice ? parseFloat(r.listPrice) : null,
     priceRangeMin: r.priceRangeMin ? parseFloat(r.priceRangeMin) : null,
     priceRangeMax: r.priceRangeMax ? parseFloat(r.priceRangeMax) : null,
+    feePercent: r.feePercent ? parseFloat(r.feePercent) : null,
     acceptanceStatus: latestAcceptance?.status ?? null,
   };
 }
@@ -84,8 +97,15 @@ router.post("/referrals", async (req, res): Promise<void> => {
     listPrice: parsed.data.listPrice != null ? String(parsed.data.listPrice) : undefined,
     priceRangeMin: parsed.data.priceRangeMin != null ? String(parsed.data.priceRangeMin) : undefined,
     priceRangeMax: parsed.data.priceRangeMax != null ? String(parsed.data.priceRangeMax) : undefined,
+    feePercent: parsed.data.feePercent != null ? String(parsed.data.feePercent) : undefined,
     contractDate: parsed.data.contractDate ? new Date(parsed.data.contractDate) : undefined,
     estClosingDate: parsed.data.estClosingDate ? new Date(parsed.data.estClosingDate) : undefined,
+    receivedAt: parsed.data.receivedAt ? new Date(parsed.data.receivedAt) : undefined,
+    assignedAt: parsed.data.assignedAt ? new Date(parsed.data.assignedAt) : undefined,
+    firstContactAt: parsed.data.firstContactAt ? new Date(parsed.data.firstContactAt) : undefined,
+    acceptedAt: parsed.data.acceptedAt ? new Date(parsed.data.acceptedAt) : undefined,
+    projectedCloseDate: parsed.data.projectedCloseDate ? new Date(parsed.data.projectedCloseDate) : undefined,
+    deadDate: parsed.data.deadDate ? new Date(parsed.data.deadDate) : undefined,
   }).returning();
 
   // Auto-create referral fee if source contact has defaultFeePercent and deal value is set
@@ -146,9 +166,16 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
   if (parsed.data.listPrice != null) updateData.listPrice = String(parsed.data.listPrice);
   if ("priceRangeMin" in parsed.data) updateData.priceRangeMin = parsed.data.priceRangeMin != null ? String(parsed.data.priceRangeMin) : null;
   if ("priceRangeMax" in parsed.data) updateData.priceRangeMax = parsed.data.priceRangeMax != null ? String(parsed.data.priceRangeMax) : null;
+  if ("feePercent" in parsed.data) updateData.feePercent = parsed.data.feePercent != null ? String(parsed.data.feePercent) : null;
   if ("closedAt" in parsed.data) updateData.closedAt = parsed.data.closedAt ? new Date(parsed.data.closedAt) : null;
   if ("contractDate" in parsed.data) updateData.contractDate = parsed.data.contractDate ? new Date(parsed.data.contractDate) : null;
   if ("estClosingDate" in parsed.data) updateData.estClosingDate = parsed.data.estClosingDate ? new Date(parsed.data.estClosingDate) : null;
+  if ("receivedAt" in parsed.data) updateData.receivedAt = parsed.data.receivedAt ? new Date(parsed.data.receivedAt) : null;
+  if ("assignedAt" in parsed.data) updateData.assignedAt = parsed.data.assignedAt ? new Date(parsed.data.assignedAt) : null;
+  if ("firstContactAt" in parsed.data) updateData.firstContactAt = parsed.data.firstContactAt ? new Date(parsed.data.firstContactAt) : null;
+  if ("acceptedAt" in parsed.data) updateData.acceptedAt = parsed.data.acceptedAt ? new Date(parsed.data.acceptedAt) : null;
+  if ("projectedCloseDate" in parsed.data) updateData.projectedCloseDate = parsed.data.projectedCloseDate ? new Date(parsed.data.projectedCloseDate) : null;
+  if ("deadDate" in parsed.data) updateData.deadDate = parsed.data.deadDate ? new Date(parsed.data.deadDate) : null;
 
   const [referral] = await db
     .update(referralsTable)

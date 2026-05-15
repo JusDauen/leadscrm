@@ -25,6 +25,8 @@ export interface Communication {
   duration?: number | null;
   status?: CommunicationStatus;
   /** @nullable */
+  outcome?: string | null;
+  /** @nullable */
   contactName?: string | null;
   createdAt: Date;
 }

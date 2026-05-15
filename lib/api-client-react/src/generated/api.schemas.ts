@@ -54,6 +54,56 @@ export interface HealthStatus {
   status: string;
 }
 
+export type OfficeBrand = (typeof OfficeBrand)[keyof typeof OfficeBrand];
+
+export const OfficeBrand = {
+  CB: "CB",
+  C21: "C21",
+  SIR: "SIR",
+} as const;
+
+export interface Office {
+  id: number;
+  name: string;
+  city: string;
+  state: string;
+  brand: OfficeBrand;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export type OfficeInputBrand =
+  (typeof OfficeInputBrand)[keyof typeof OfficeInputBrand];
+
+export const OfficeInputBrand = {
+  CB: "CB",
+  C21: "C21",
+  SIR: "SIR",
+} as const;
+
+export interface OfficeInput {
+  name: string;
+  city: string;
+  state: string;
+  brand: OfficeInputBrand;
+}
+
+export type OfficeUpdateBrand =
+  (typeof OfficeUpdateBrand)[keyof typeof OfficeUpdateBrand];
+
+export const OfficeUpdateBrand = {
+  CB: "CB",
+  C21: "C21",
+  SIR: "SIR",
+} as const;
+
+export interface OfficeUpdate {
+  name?: string;
+  city?: string;
+  state?: string;
+  brand?: OfficeUpdateBrand;
+}
+
 export type ContactType = (typeof ContactType)[keyof typeof ContactType];
 
 export const ContactType = {
@@ -62,6 +112,19 @@ export const ContactType = {
   client: "client",
   partner: "partner",
   agent: "agent",
+} as const;
+
+/**
+ * @nullable
+ */
+export type ContactBrand =
+  | (typeof ContactBrand)[keyof typeof ContactBrand]
+  | null;
+
+export const ContactBrand = {
+  CB: "CB",
+  C21: "C21",
+  SIR: "SIR",
 } as const;
 
 export interface Contact {
@@ -82,6 +145,12 @@ export interface Contact {
   paymentDetails?: string | null;
   /** @nullable */
   defaultFeePercent?: number | null;
+  /** @nullable */
+  officeId?: number | null;
+  /** @nullable */
+  officeName?: string | null;
+  /** @nullable */
+  brand?: ContactBrand;
   createdAt: string;
   updatedAt?: string;
 }
@@ -97,6 +166,15 @@ export const ContactInputType = {
   agent: "agent",
 } as const;
 
+export type ContactInputBrand =
+  (typeof ContactInputBrand)[keyof typeof ContactInputBrand];
+
+export const ContactInputBrand = {
+  CB: "CB",
+  C21: "C21",
+  SIR: "SIR",
+} as const;
+
 export interface ContactInput {
   firstName: string;
   lastName: string;
@@ -108,6 +186,8 @@ export interface ContactInput {
   paymentMethod?: string;
   paymentDetails?: string;
   defaultFeePercent?: number;
+  officeId?: number;
+  brand?: ContactInputBrand;
 }
 
 export type ContactUpdateType =
@@ -119,6 +199,19 @@ export const ContactUpdateType = {
   client: "client",
   partner: "partner",
   agent: "agent",
+} as const;
+
+/**
+ * @nullable
+ */
+export type ContactUpdateBrand =
+  | (typeof ContactUpdateBrand)[keyof typeof ContactUpdateBrand]
+  | null;
+
+export const ContactUpdateBrand = {
+  CB: "CB",
+  C21: "C21",
+  SIR: "SIR",
 } as const;
 
 export interface ContactUpdate {
@@ -138,6 +231,10 @@ export interface ContactUpdate {
   paymentDetails?: string | null;
   /** @nullable */
   defaultFeePercent?: number | null;
+  /** @nullable */
+  officeId?: number | null;
+  /** @nullable */
+  brand?: ContactUpdateBrand;
 }
 
 export type ReferralStatus =
@@ -148,6 +245,46 @@ export const ReferralStatus = {
   active: "active",
   closed: "closed",
   lost: "lost",
+} as const;
+
+/**
+ * @nullable
+ */
+export type ReferralLeadSource =
+  | (typeof ReferralLeadSource)[keyof typeof ReferralLeadSource]
+  | null;
+
+export const ReferralLeadSource = {
+  brand_website: "brand website",
+  "corporate_relocation/RMC": "corporate relocation/RMC",
+  affinity_partner: "affinity partner",
+  "broker-to-broker_referral": "broker-to-broker referral",
+  "internet/e-commerce": "internet/e-commerce",
+} as const;
+
+/**
+ * @nullable
+ */
+export type ReferralLeadType =
+  | (typeof ReferralLeadType)[keyof typeof ReferralLeadType]
+  | null;
+
+export const ReferralLeadType = {
+  buyer: "buyer",
+  seller: "seller",
+  renter: "renter",
+  relocation: "relocation",
+} as const;
+
+export type ReferralStage = (typeof ReferralStage)[keyof typeof ReferralStage];
+
+export const ReferralStage = {
+  initial_contact: "initial contact",
+  needs_assessment: "needs assessment",
+  "showing/meeting_scheduled": "showing/meeting scheduled",
+  under_contract: "under contract",
+  closed_won: "closed won",
+  closed_dead: "closed dead",
 } as const;
 
 /**
@@ -181,6 +318,31 @@ export interface Referral {
   /** @nullable */
   description?: string | null;
   status: ReferralStatus;
+  /** @nullable */
+  leadSource?: ReferralLeadSource;
+  /** @nullable */
+  leadType?: ReferralLeadType;
+  stage: ReferralStage;
+  /** @nullable */
+  feePercent?: number | null;
+  /** @nullable */
+  originMarket?: string | null;
+  /** @nullable */
+  destinationMarket?: string | null;
+  /** @nullable */
+  timeline?: string | null;
+  /** @nullable */
+  receivedAt?: string | null;
+  /** @nullable */
+  assignedAt?: string | null;
+  /** @nullable */
+  firstContactAt?: string | null;
+  /** @nullable */
+  acceptedAt?: string | null;
+  /** @nullable */
+  projectedCloseDate?: string | null;
+  /** @nullable */
+  deadDate?: string | null;
   referralSourceId: number;
   /** @nullable */
   prospectId?: number | null;
@@ -250,6 +412,10 @@ export interface Referral {
   prospectName?: string | null;
   /** @nullable */
   agentName?: string | null;
+  /** @nullable */
+  agentOfficeName?: string | null;
+  /** @nullable */
+  agentBrand?: string | null;
   /**
    * Status of the most recent acceptance request for this referral
    * @nullable
@@ -267,6 +433,39 @@ export const ReferralInputStatus = {
   lost: "lost",
 } as const;
 
+export type ReferralInputLeadSource =
+  (typeof ReferralInputLeadSource)[keyof typeof ReferralInputLeadSource];
+
+export const ReferralInputLeadSource = {
+  brand_website: "brand website",
+  "corporate_relocation/RMC": "corporate relocation/RMC",
+  affinity_partner: "affinity partner",
+  "broker-to-broker_referral": "broker-to-broker referral",
+  "internet/e-commerce": "internet/e-commerce",
+} as const;
+
+export type ReferralInputLeadType =
+  (typeof ReferralInputLeadType)[keyof typeof ReferralInputLeadType];
+
+export const ReferralInputLeadType = {
+  buyer: "buyer",
+  seller: "seller",
+  renter: "renter",
+  relocation: "relocation",
+} as const;
+
+export type ReferralInputStage =
+  (typeof ReferralInputStage)[keyof typeof ReferralInputStage];
+
+export const ReferralInputStage = {
+  initial_contact: "initial contact",
+  needs_assessment: "needs assessment",
+  "showing/meeting_scheduled": "showing/meeting scheduled",
+  under_contract: "under contract",
+  closed_won: "closed won",
+  closed_dead: "closed dead",
+} as const;
+
 export type ReferralInputClientType =
   (typeof ReferralInputClientType)[keyof typeof ReferralInputClientType];
 
@@ -279,6 +478,19 @@ export interface ReferralInput {
   title: string;
   description?: string;
   status?: ReferralInputStatus;
+  leadSource?: ReferralInputLeadSource;
+  leadType?: ReferralInputLeadType;
+  stage?: ReferralInputStage;
+  feePercent?: number;
+  originMarket?: string;
+  destinationMarket?: string;
+  timeline?: string;
+  receivedAt?: string;
+  assignedAt?: string;
+  firstContactAt?: string;
+  acceptedAt?: string;
+  projectedCloseDate?: string;
+  deadDate?: string;
   referralSourceId: number;
   prospectId?: number;
   agentId?: number;
@@ -324,6 +536,51 @@ export const ReferralUpdateStatus = {
 /**
  * @nullable
  */
+export type ReferralUpdateLeadSource =
+  | (typeof ReferralUpdateLeadSource)[keyof typeof ReferralUpdateLeadSource]
+  | null;
+
+export const ReferralUpdateLeadSource = {
+  brand_website: "brand website",
+  "corporate_relocation/RMC": "corporate relocation/RMC",
+  affinity_partner: "affinity partner",
+  "broker-to-broker_referral": "broker-to-broker referral",
+  "internet/e-commerce": "internet/e-commerce",
+} as const;
+
+/**
+ * @nullable
+ */
+export type ReferralUpdateLeadType =
+  | (typeof ReferralUpdateLeadType)[keyof typeof ReferralUpdateLeadType]
+  | null;
+
+export const ReferralUpdateLeadType = {
+  buyer: "buyer",
+  seller: "seller",
+  renter: "renter",
+  relocation: "relocation",
+} as const;
+
+/**
+ * @nullable
+ */
+export type ReferralUpdateStage =
+  | (typeof ReferralUpdateStage)[keyof typeof ReferralUpdateStage]
+  | null;
+
+export const ReferralUpdateStage = {
+  initial_contact: "initial contact",
+  needs_assessment: "needs assessment",
+  "showing/meeting_scheduled": "showing/meeting scheduled",
+  under_contract: "under contract",
+  closed_won: "closed won",
+  closed_dead: "closed dead",
+} as const;
+
+/**
+ * @nullable
+ */
 export type ReferralUpdateClientType =
   | (typeof ReferralUpdateClientType)[keyof typeof ReferralUpdateClientType]
   | null;
@@ -338,6 +595,32 @@ export interface ReferralUpdate {
   /** @nullable */
   description?: string | null;
   status?: ReferralUpdateStatus;
+  /** @nullable */
+  leadSource?: ReferralUpdateLeadSource;
+  /** @nullable */
+  leadType?: ReferralUpdateLeadType;
+  /** @nullable */
+  stage?: ReferralUpdateStage;
+  /** @nullable */
+  feePercent?: number | null;
+  /** @nullable */
+  originMarket?: string | null;
+  /** @nullable */
+  destinationMarket?: string | null;
+  /** @nullable */
+  timeline?: string | null;
+  /** @nullable */
+  receivedAt?: string | null;
+  /** @nullable */
+  assignedAt?: string | null;
+  /** @nullable */
+  firstContactAt?: string | null;
+  /** @nullable */
+  acceptedAt?: string | null;
+  /** @nullable */
+  projectedCloseDate?: string | null;
+  /** @nullable */
+  deadDate?: string | null;
   referralSourceId?: number;
   /** @nullable */
   prospectId?: number | null;
@@ -408,6 +691,7 @@ export const CommunicationType = {
   email: "email",
   call: "call",
   text: "text",
+  "in-person": "in-person",
 } as const;
 
 export type CommunicationDirection =
@@ -444,6 +728,8 @@ export interface Communication {
   duration?: number | null;
   status?: CommunicationStatus;
   /** @nullable */
+  outcome?: string | null;
+  /** @nullable */
   contactName?: string | null;
   createdAt: string;
 }
@@ -455,6 +741,7 @@ export const CommunicationInputType = {
   email: "email",
   call: "call",
   text: "text",
+  "in-person": "in-person",
 } as const;
 
 export type CommunicationInputDirection =
@@ -484,6 +771,7 @@ export interface CommunicationInput {
   direction: CommunicationInputDirection;
   duration?: number;
   status?: CommunicationInputStatus;
+  outcome?: string;
 }
 
 export type CommunicationUpdateStatus =
@@ -502,6 +790,8 @@ export interface CommunicationUpdate {
   status?: CommunicationUpdateStatus;
   /** @nullable */
   duration?: number | null;
+  /** @nullable */
+  outcome?: string | null;
 }
 
 export type FeeType = (typeof FeeType)[keyof typeof FeeType];
@@ -1099,6 +1389,20 @@ export interface SendAcceptanceInput {
 export interface AcceptanceSubmission {
   agentSignature: string;
 }
+
+export type ListOfficesParams = {
+  brand?: ListOfficesBrand;
+  state?: string;
+};
+
+export type ListOfficesBrand =
+  (typeof ListOfficesBrand)[keyof typeof ListOfficesBrand];
+
+export const ListOfficesBrand = {
+  CB: "CB",
+  C21: "C21",
+  SIR: "SIR",
+} as const;
 
 export type ListContactsParams = {
   search?: string;

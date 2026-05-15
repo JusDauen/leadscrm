@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ReferralUpdateClientType } from "./referralUpdateClientType";
+import type { ReferralUpdateLeadSource } from "./referralUpdateLeadSource";
+import type { ReferralUpdateLeadType } from "./referralUpdateLeadType";
+import type { ReferralUpdateStage } from "./referralUpdateStage";
 import type { ReferralUpdateStatus } from "./referralUpdateStatus";
 
 export interface ReferralUpdate {
@@ -13,6 +16,32 @@ export interface ReferralUpdate {
   /** @nullable */
   description?: string | null;
   status?: ReferralUpdateStatus;
+  /** @nullable */
+  leadSource?: ReferralUpdateLeadSource;
+  /** @nullable */
+  leadType?: ReferralUpdateLeadType;
+  /** @nullable */
+  stage?: ReferralUpdateStage;
+  /** @nullable */
+  feePercent?: number | null;
+  /** @nullable */
+  originMarket?: string | null;
+  /** @nullable */
+  destinationMarket?: string | null;
+  /** @nullable */
+  timeline?: string | null;
+  /** @nullable */
+  receivedAt?: string | null;
+  /** @nullable */
+  assignedAt?: string | null;
+  /** @nullable */
+  firstContactAt?: string | null;
+  /** @nullable */
+  acceptedAt?: string | null;
+  /** @nullable */
+  projectedCloseDate?: string | null;
+  /** @nullable */
+  deadDate?: string | null;
   referralSourceId?: number;
   /** @nullable */
   prospectId?: number | null;

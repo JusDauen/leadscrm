@@ -1,4 +1,4 @@
-import { pgTable, serial, text, timestamp, numeric } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, timestamp, numeric, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -16,6 +16,8 @@ export const contactsTable = pgTable("contacts", {
   paymentMethod: text("payment_method"),
   paymentDetails: text("payment_details"),
   defaultFeePercent: numeric("default_fee_percent", { precision: 5, scale: 2 }),
+  officeId: integer("office_id"),
+  brand: text("brand"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

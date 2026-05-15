@@ -5,6 +5,7 @@
  * Referral CRM API
  * OpenAPI spec version: 0.1.0
  */
+import type { ContactInputBrand } from "./contactInputBrand";
 import type { ContactInputType } from "./contactInputType";
 
 export interface ContactInput {
@@ -18,4 +19,6 @@ export interface ContactInput {
   paymentMethod?: string;
   paymentDetails?: string;
   defaultFeePercent?: number;
+  officeId?: number;
+  brand?: ContactInputBrand;
 }

@@ -3,12 +3,44 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
 export const referralStatusEnum = ["pending", "active", "closed", "lost"] as const;
+export const leadSourceEnum = [
+  "brand website",
+  "corporate relocation/RMC",
+  "affinity partner",
+  "broker-to-broker referral",
+  "internet/e-commerce",
+] as const;
+export const leadTypeEnum = ["buyer", "seller", "renter", "relocation"] as const;
+export const referralStageEnum = [
+  "initial contact",
+  "needs assessment",
+  "showing/meeting scheduled",
+  "under contract",
+  "closed won",
+  "closed dead",
+] as const;
 
 export const referralsTable = pgTable("referrals", {
   id: serial("id").primaryKey(),
   title: text("title").notNull(),
   description: text("description"),
   status: text("status").notNull().default("pending"),
+  // New structured fields
+  leadSource: text("lead_source"),
+  leadType: text("lead_type"),
+  stage: text("stage").notNull().default("initial contact"),
+  feePercent: numeric("fee_percent", { precision: 5, scale: 2 }),
+  originMarket: text("origin_market"),
+  destinationMarket: text("destination_market"),
+  timeline: text("timeline"),
+  // Key dates
+  receivedAt: timestamp("received_at"),
+  assignedAt: timestamp("assigned_at"),
+  firstContactAt: timestamp("first_contact_at"),
+  acceptedAt: timestamp("accepted_at"),
+  projectedCloseDate: timestamp("projected_close_date"),
+  deadDate: timestamp("dead_date"),
+  // Existing relationships
   referralSourceId: integer("referrer_id").notNull(),
   prospectId: integer("prospect_id"),
   agentId: integer("agent_id"),

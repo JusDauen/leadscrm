@@ -6,3 +6,4 @@ export * from "./updateRequests";
 export * from "./acceptanceRequests";
 export * from "./reminders";
 export * from "./followUpPlans";
+export * from "./offices";

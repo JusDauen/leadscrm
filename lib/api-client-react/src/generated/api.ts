@@ -44,8 +44,12 @@ import type {
   ListContactsParams,
   ListFeesParams,
   ListFollowUpPlansParams,
+  ListOfficesParams,
   ListReferralsParams,
   ListRemindersParams,
+  Office,
+  OfficeInput,
+  OfficeUpdate,
   PipelineStage,
   PlanTemplate,
   PlanTemplateInput,
@@ -151,6 +155,442 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary List all offices
+ */
+export const getListOfficesUrl = (params?: ListOfficesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/offices?${stringifiedParams}`
+    : `/api/offices`;
+};
+
+export const listOffices = async (
+  params?: ListOfficesParams,
+  options?: RequestInit,
+): Promise<Office[]> => {
+  return customFetch<Office[]>(getListOfficesUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListOfficesQueryKey = (params?: ListOfficesParams) => {
+  return [`/api/offices`, ...(params ? [params] : [])] as const;
+};
+
+export const getListOfficesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listOffices>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListOfficesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listOffices>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListOfficesQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listOffices>>> = ({
+    signal,
+  }) => listOffices(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listOffices>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListOfficesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listOffices>>
+>;
+export type ListOfficesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all offices
+ */
+
+export function useListOffices<
+  TData = Awaited<ReturnType<typeof listOffices>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListOfficesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listOffices>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListOfficesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create an office
+ */
+export const getCreateOfficeUrl = () => {
+  return `/api/offices`;
+};
+
+export const createOffice = async (
+  officeInput: OfficeInput,
+  options?: RequestInit,
+): Promise<Office> => {
+  return customFetch<Office>(getCreateOfficeUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(officeInput),
+  });
+};
+
+export const getCreateOfficeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createOffice>>,
+    TError,
+    { data: BodyType<OfficeInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createOffice>>,
+  TError,
+  { data: BodyType<OfficeInput> },
+  TContext
+> => {
+  const mutationKey = ["createOffice"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createOffice>>,
+    { data: BodyType<OfficeInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createOffice(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateOfficeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createOffice>>
+>;
+export type CreateOfficeMutationBody = BodyType<OfficeInput>;
+export type CreateOfficeMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create an office
+ */
+export const useCreateOffice = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createOffice>>,
+    TError,
+    { data: BodyType<OfficeInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createOffice>>,
+  TError,
+  { data: BodyType<OfficeInput> },
+  TContext
+> => {
+  return useMutation(getCreateOfficeMutationOptions(options));
+};
+
+/**
+ * @summary Get an office
+ */
+export const getGetOfficeUrl = (id: number) => {
+  return `/api/offices/${id}`;
+};
+
+export const getOffice = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Office> => {
+  return customFetch<Office>(getGetOfficeUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOfficeQueryKey = (id: number) => {
+  return [`/api/offices/${id}`] as const;
+};
+
+export const getGetOfficeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOffice>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOffice>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetOfficeQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getOffice>>> = ({
+    signal,
+  }) => getOffice(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getOffice>>, TError, TData> & {
+    queryKey: QueryKey;
+  };
+};
+
+export type GetOfficeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOffice>>
+>;
+export type GetOfficeQueryError = ErrorType<void>;
+
+/**
+ * @summary Get an office
+ */
+
+export function useGetOffice<
+  TData = Awaited<ReturnType<typeof getOffice>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOffice>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOfficeQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update an office
+ */
+export const getUpdateOfficeUrl = (id: number) => {
+  return `/api/offices/${id}`;
+};
+
+export const updateOffice = async (
+  id: number,
+  officeUpdate: OfficeUpdate,
+  options?: RequestInit,
+): Promise<Office> => {
+  return customFetch<Office>(getUpdateOfficeUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(officeUpdate),
+  });
+};
+
+export const getUpdateOfficeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateOffice>>,
+    TError,
+    { id: number; data: BodyType<OfficeUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateOffice>>,
+  TError,
+  { id: number; data: BodyType<OfficeUpdate> },
+  TContext
+> => {
+  const mutationKey = ["updateOffice"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateOffice>>,
+    { id: number; data: BodyType<OfficeUpdate> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateOffice(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateOfficeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateOffice>>
+>;
+export type UpdateOfficeMutationBody = BodyType<OfficeUpdate>;
+export type UpdateOfficeMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update an office
+ */
+export const useUpdateOffice = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateOffice>>,
+    TError,
+    { id: number; data: BodyType<OfficeUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateOffice>>,
+  TError,
+  { id: number; data: BodyType<OfficeUpdate> },
+  TContext
+> => {
+  return useMutation(getUpdateOfficeMutationOptions(options));
+};
+
+/**
+ * @summary Delete an office
+ */
+export const getDeleteOfficeUrl = (id: number) => {
+  return `/api/offices/${id}`;
+};
+
+export const deleteOffice = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteOfficeUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteOfficeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteOffice>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteOffice>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteOffice"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteOffice>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteOffice(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteOfficeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteOffice>>
+>;
+
+export type DeleteOfficeMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete an office
+ */
+export const useDeleteOffice = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteOffice>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteOffice>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteOfficeMutationOptions(options));
+};
 
 /**
  * @summary List all contacts

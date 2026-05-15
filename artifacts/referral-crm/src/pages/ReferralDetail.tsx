@@ -69,6 +69,32 @@ const feeSchema = z.object({
   notes: z.string().optional(),
 });
 
+const LEAD_SOURCES = [
+  "brand website",
+  "corporate relocation/RMC",
+  "affinity partner",
+  "broker-to-broker referral",
+  "internet/e-commerce",
+] as const;
+
+const STAGES = [
+  "initial contact",
+  "needs assessment",
+  "showing/meeting scheduled",
+  "under contract",
+  "closed won",
+  "closed dead",
+] as const;
+
+const stageColors: Record<string, string> = {
+  "initial contact": "bg-gray-100 text-gray-700",
+  "needs assessment": "bg-blue-100 text-blue-700",
+  "showing/meeting scheduled": "bg-amber-100 text-amber-700",
+  "under contract": "bg-orange-100 text-orange-700",
+  "closed won": "bg-green-100 text-green-700",
+  "closed dead": "bg-red-100 text-red-700",
+};
+
 const editSchema = z.object({
   title: z.string().min(1, "Required"),
   status: z.enum(["pending", "active", "closed", "lost"]),
@@ -77,6 +103,23 @@ const editSchema = z.object({
   tenureMonths: z.coerce.number().int().min(1).max(120).optional(),
   notes: z.string().optional().nullable(),
 });
+
+const referralMetaSchema = z.object({
+  leadSource: z.string().optional().nullable(),
+  leadType: z.enum(["buyer", "seller", "renter", "relocation"]).optional().nullable(),
+  stage: z.enum(["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead"]).optional().nullable(),
+  feePercent: z.coerce.number().min(0).max(100).optional().nullable(),
+  originMarket: z.string().optional().nullable(),
+  destinationMarket: z.string().optional().nullable(),
+  timeline: z.string().optional().nullable(),
+  receivedAt: z.string().optional().nullable(),
+  assignedAt: z.string().optional().nullable(),
+  firstContactAt: z.string().optional().nullable(),
+  acceptedAt: z.string().optional().nullable(),
+  projectedCloseDate: z.string().optional().nullable(),
+  deadDate: z.string().optional().nullable(),
+});
+type ReferralMetaData = z.infer<typeof referralMetaSchema>;
 
 const requestUpdateSchema = z.object({
   message: z.string().optional(),
@@ -146,6 +189,7 @@ export default function ReferralDetail() {
   const [reminderType, setReminderType] = useState("follow_up");
   const [transactionEditOpen, setTransactionEditOpen] = useState(false);
   const [clientInfoEditOpen, setClientInfoEditOpen] = useState(false);
+  const [referralMetaOpen, setReferralMetaOpen] = useState(false);
   const [sendAcceptanceOpen, setSendAcceptanceOpen] = useState(false);
   const [acceptanceTenure, setAcceptanceTenure] = useState<number>(24);
   const [copiedAcceptToken, setCopiedAcceptToken] = useState<string | null>(null);
@@ -203,6 +247,11 @@ export default function ReferralDetail() {
 
   const transactionForm = useForm<TransactionData>({
     resolver: zodResolver(transactionSchema),
+    defaultValues: {},
+  });
+
+  const referralMetaForm = useForm<ReferralMetaData>({
+    resolver: zodResolver(referralMetaSchema),
     defaultValues: {},
   });
 
@@ -342,6 +391,54 @@ export default function ReferralDetail() {
     try { return new Date(s).toISOString().split("T")[0]; } catch { return ""; }
   }
 
+  function openReferralMetaEdit() {
+    if (!referral) return;
+    referralMetaForm.reset({
+      leadSource: referral.leadSource ?? null,
+      leadType: (referral.leadType as ReferralMetaData["leadType"]) ?? null,
+      stage: (referral.stage as ReferralMetaData["stage"]) ?? null,
+      feePercent: referral.feePercent ?? null,
+      originMarket: referral.originMarket ?? "",
+      destinationMarket: referral.destinationMarket ?? "",
+      timeline: referral.timeline ?? "",
+      receivedAt: toDateInput(referral.receivedAt as string | undefined),
+      assignedAt: toDateInput(referral.assignedAt as string | undefined),
+      firstContactAt: toDateInput(referral.firstContactAt as string | undefined),
+      acceptedAt: toDateInput(referral.acceptedAt as string | undefined),
+      projectedCloseDate: toDateInput(referral.projectedCloseDate as string | undefined),
+      deadDate: toDateInput(referral.deadDate as string | undefined),
+    });
+    setReferralMetaOpen(true);
+  }
+
+  function onSaveReferralMeta(data: ReferralMetaData) {
+    type LS = "brand website" | "corporate relocation/RMC" | "affinity partner" | "broker-to-broker referral" | "internet/e-commerce" | null | undefined;
+    type LT = "buyer" | "seller" | "renter" | "relocation" | null | undefined;
+    type ST = "initial contact" | "needs assessment" | "showing/meeting scheduled" | "under contract" | "closed won" | "closed dead" | null | undefined;
+    updateReferral.mutate({ id, data: {
+      leadSource: (data.leadSource ?? null) as LS,
+      leadType: (data.leadType ?? null) as LT,
+      stage: (data.stage ?? null) as ST,
+      feePercent: data.feePercent ?? null,
+      originMarket: data.originMarket || null,
+      destinationMarket: data.destinationMarket || null,
+      timeline: data.timeline || null,
+      receivedAt: data.receivedAt ? new Date(data.receivedAt).toISOString() : null,
+      assignedAt: data.assignedAt ? new Date(data.assignedAt).toISOString() : null,
+      firstContactAt: data.firstContactAt ? new Date(data.firstContactAt).toISOString() : null,
+      acceptedAt: data.acceptedAt ? new Date(data.acceptedAt).toISOString() : null,
+      projectedCloseDate: data.projectedCloseDate ? new Date(data.projectedCloseDate).toISOString() : null,
+      deadDate: data.deadDate ? new Date(data.deadDate).toISOString() : null,
+    } }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getGetReferralQueryKey(id) });
+        toast({ title: "Referral details saved" });
+        setReferralMetaOpen(false);
+      },
+      onError: () => toast({ title: "Failed to save", variant: "destructive" }),
+    });
+  }
+
   function openTransactionEdit() {
     if (!referral) return;
     transactionForm.reset({
@@ -423,6 +520,11 @@ export default function ReferralDetail() {
             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${statusColors[referral.status] ?? ""}`}>
               {referral.status}
             </span>
+            {referral.stage && (
+              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${stageColors[referral.stage] ?? "bg-gray-100 text-gray-700"}`}>
+                {referral.stage}
+              </span>
+            )}
           </div>
           {referral.dealValue && (
             <p className="text-lg font-semibold text-primary mt-1">{fmt(referral.dealValue)} deal value</p>
@@ -474,6 +576,73 @@ export default function ReferralDetail() {
           </Button>
         </div>
       </div>
+
+      {/* Referral Overview card */}
+      <Card>
+        <CardHeader className="pb-2 pt-4">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-sm font-semibold">Referral Details</CardTitle>
+            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={openReferralMetaEdit}>
+              <Edit className="w-3 h-3 mr-1" /> Edit
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="pb-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-3 text-sm">
+            <div>
+              <p className="text-xs text-muted-foreground">Lead Source</p>
+              <p className="font-medium capitalize">{referral.leadSource ?? "—"}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Lead Type</p>
+              <p className="font-medium capitalize">{referral.leadType ?? "—"}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Stage</p>
+              {referral.stage ? (
+                <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium capitalize ${stageColors[referral.stage] ?? ""}`}>
+                  {referral.stage}
+                </span>
+              ) : <p className="text-muted-foreground">—</p>}
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Fee %</p>
+              <p className="font-medium">{referral.feePercent != null ? `${referral.feePercent}%` : "—"}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Origin Market</p>
+              <p className="font-medium">{referral.originMarket ?? "—"}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Destination Market</p>
+              <p className="font-medium">{referral.destinationMarket ?? "—"}</p>
+            </div>
+            <div className="col-span-2">
+              <p className="text-xs text-muted-foreground">Timeline</p>
+              <p className="font-medium">{referral.timeline ?? "—"}</p>
+            </div>
+          </div>
+          {/* Key dates */}
+          <div className="mt-4 pt-3 border-t border-border">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Key Dates</p>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-2 text-xs">
+              {[
+                { label: "Received", value: referral.receivedAt },
+                { label: "Assigned", value: referral.assignedAt },
+                { label: "First Contact", value: referral.firstContactAt },
+                { label: "Accepted", value: referral.acceptedAt },
+                { label: "Proj. Close", value: referral.projectedCloseDate },
+                { label: "Dead", value: referral.deadDate },
+              ].map(({ label, value }) => (
+                <div key={label}>
+                  <span className="text-muted-foreground">{label}: </span>
+                  <span className="font-medium">{value ? new Date(value as string).toLocaleDateString() : "—"}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Client Info card */}
       <Card>
@@ -557,6 +726,12 @@ export default function ReferralDetail() {
             <div className="flex-1">
               <p className="text-sm font-medium text-foreground">
                 Agent: <span className="text-primary">{referral.agentName}</span>
+                {referral.agentOfficeName && (
+                  <span className="ml-2 text-xs text-muted-foreground font-normal">· {referral.agentOfficeName}</span>
+                )}
+                {referral.agentBrand && (
+                  <span className="ml-1 text-xs font-semibold text-muted-foreground">({referral.agentBrand})</span>
+                )}
               </p>
               {agentUpdates && agentUpdates.length > 0 && (() => {
                 const latest = agentUpdates[agentUpdates.length - 1];
@@ -1184,6 +1359,108 @@ export default function ReferralDetail() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Referral Meta edit dialog */}
+      <Dialog open={referralMetaOpen} onOpenChange={setReferralMetaOpen}>
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Edit Referral Details</DialogTitle></DialogHeader>
+          <Form {...referralMetaForm}>
+            <form onSubmit={referralMetaForm.handleSubmit(onSaveReferralMeta)} className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <FormField control={referralMetaForm.control} name="leadSource" render={({ field }) => (
+                  <FormItem><FormLabel>Lead Source</FormLabel>
+                    <Select onValueChange={v => field.onChange(v === "none" ? null : v)} value={field.value ?? "none"}>
+                      <FormControl><SelectTrigger><SelectValue placeholder="Select source" /></SelectTrigger></FormControl>
+                      <SelectContent>
+                        <SelectItem value="none">Not specified</SelectItem>
+                        {LEAD_SOURCES.map(s => <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage /></FormItem>
+                )} />
+                <FormField control={referralMetaForm.control} name="leadType" render={({ field }) => (
+                  <FormItem><FormLabel>Lead Type</FormLabel>
+                    <Select onValueChange={v => field.onChange(v === "none" ? null : v)} value={field.value ?? "none"}>
+                      <FormControl><SelectTrigger><SelectValue placeholder="Select type" /></SelectTrigger></FormControl>
+                      <SelectContent>
+                        <SelectItem value="none">Not specified</SelectItem>
+                        <SelectItem value="buyer">Buyer</SelectItem>
+                        <SelectItem value="seller">Seller</SelectItem>
+                        <SelectItem value="renter">Renter</SelectItem>
+                        <SelectItem value="relocation">Relocation</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage /></FormItem>
+                )} />
+              </div>
+              <FormField control={referralMetaForm.control} name="stage" render={({ field }) => (
+                <FormItem><FormLabel>Stage</FormLabel>
+                  <Select onValueChange={v => field.onChange(v === "none" ? null : v)} value={field.value ?? "none"}>
+                    <FormControl><SelectTrigger><SelectValue placeholder="Select stage" /></SelectTrigger></FormControl>
+                    <SelectContent>
+                      <SelectItem value="none">Not specified</SelectItem>
+                      {STAGES.map(s => <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage /></FormItem>
+              )} />
+              <FormField control={referralMetaForm.control} name="feePercent" render={({ field }) => (
+                <FormItem><FormLabel>Referral Fee %</FormLabel>
+                  <FormControl>
+                    <Input type="number" step="0.01" min="0" max="100" placeholder="e.g. 25"
+                      {...field} value={field.value ?? ""}
+                      onChange={e => field.onChange(e.target.value === "" ? null : Number(e.target.value))} />
+                  </FormControl>
+                  <FormMessage /></FormItem>
+              )} />
+              <div className="grid grid-cols-2 gap-3">
+                <FormField control={referralMetaForm.control} name="originMarket" render={({ field }) => (
+                  <FormItem><FormLabel>Origin Market</FormLabel>
+                    <FormControl><Input placeholder="e.g. Boise, ID" {...field} value={field.value ?? ""} /></FormControl>
+                    <FormMessage /></FormItem>
+                )} />
+                <FormField control={referralMetaForm.control} name="destinationMarket" render={({ field }) => (
+                  <FormItem><FormLabel>Destination Market</FormLabel>
+                    <FormControl><Input placeholder="e.g. Spokane, WA" {...field} value={field.value ?? ""} /></FormControl>
+                    <FormMessage /></FormItem>
+                )} />
+              </div>
+              <FormField control={referralMetaForm.control} name="timeline" render={({ field }) => (
+                <FormItem><FormLabel>Timeline</FormLabel>
+                  <FormControl><Input placeholder="e.g. 30–60 days, Immediate, Spring 2026" {...field} value={field.value ?? ""} /></FormControl>
+                  <FormMessage /></FormItem>
+              )} />
+              <div className="pt-1 border-t border-border">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Key Dates</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField control={referralMetaForm.control} name="receivedAt" render={({ field }) => (
+                    <FormItem><FormLabel>Received</FormLabel><FormControl><Input type="date" {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={referralMetaForm.control} name="assignedAt" render={({ field }) => (
+                    <FormItem><FormLabel>Assigned</FormLabel><FormControl><Input type="date" {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={referralMetaForm.control} name="firstContactAt" render={({ field }) => (
+                    <FormItem><FormLabel>First Contact</FormLabel><FormControl><Input type="date" {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={referralMetaForm.control} name="acceptedAt" render={({ field }) => (
+                    <FormItem><FormLabel>Accepted</FormLabel><FormControl><Input type="date" {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={referralMetaForm.control} name="projectedCloseDate" render={({ field }) => (
+                    <FormItem><FormLabel>Projected Close</FormLabel><FormControl><Input type="date" {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={referralMetaForm.control} name="deadDate" render={({ field }) => (
+                    <FormItem><FormLabel>Dead Date</FormLabel><FormControl><Input type="date" {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                  )} />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setReferralMetaOpen(false)}>Cancel</Button>
+                <Button type="submit" disabled={updateReferral.isPending}>{updateReferral.isPending ? "Saving…" : "Save"}</Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
 
       {/* Add fee dialog */}
       <Dialog open={addFeeOpen} onOpenChange={setAddFeeOpen}>

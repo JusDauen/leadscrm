@@ -18,4 +18,5 @@ export interface CommunicationInput {
   direction: CommunicationInputDirection;
   duration?: number;
   status?: CommunicationInputStatus;
+  outcome?: string;
 }

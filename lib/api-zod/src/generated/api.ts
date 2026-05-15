@@ -15,6 +15,83 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
+ * @summary List all offices
+ */
+export const ListOfficesQueryParams = zod.object({
+  brand: zod.enum(["CB", "C21", "SIR"]).optional(),
+  state: zod.coerce.string().optional(),
+});
+
+export const ListOfficesResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  city: zod.string(),
+  state: zod.string(),
+  brand: zod.enum(["CB", "C21", "SIR"]),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date().optional(),
+});
+export const ListOfficesResponse = zod.array(ListOfficesResponseItem);
+
+/**
+ * @summary Create an office
+ */
+export const CreateOfficeBody = zod.object({
+  name: zod.string(),
+  city: zod.string(),
+  state: zod.string(),
+  brand: zod.enum(["CB", "C21", "SIR"]),
+});
+
+/**
+ * @summary Get an office
+ */
+export const GetOfficeParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetOfficeResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  city: zod.string(),
+  state: zod.string(),
+  brand: zod.enum(["CB", "C21", "SIR"]),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date().optional(),
+});
+
+/**
+ * @summary Update an office
+ */
+export const UpdateOfficeParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateOfficeBody = zod.object({
+  name: zod.string().optional(),
+  city: zod.string().optional(),
+  state: zod.string().optional(),
+  brand: zod.enum(["CB", "C21", "SIR"]).optional(),
+});
+
+export const UpdateOfficeResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  city: zod.string(),
+  state: zod.string(),
+  brand: zod.enum(["CB", "C21", "SIR"]),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date().optional(),
+});
+
+/**
+ * @summary Delete an office
+ */
+export const DeleteOfficeParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
  * @summary List all contacts
  */
 export const ListContactsQueryParams = zod.object({
@@ -36,6 +113,16 @@ export const ListContactsResponseItem = zod.object({
   paymentMethod: zod.string().nullish(),
   paymentDetails: zod.string().nullish(),
   defaultFeePercent: zod.number().nullish(),
+  officeId: zod.number().nullish(),
+  officeName: zod.string().nullish(),
+  brand: zod
+    .union([
+      zod.literal("CB"),
+      zod.literal("C21"),
+      zod.literal("SIR"),
+      zod.literal(null),
+    ])
+    .nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });
@@ -55,6 +142,8 @@ export const CreateContactBody = zod.object({
   paymentMethod: zod.string().optional(),
   paymentDetails: zod.string().optional(),
   defaultFeePercent: zod.number().optional(),
+  officeId: zod.number().optional(),
+  brand: zod.enum(["CB", "C21", "SIR"]).optional(),
 });
 
 /**
@@ -76,6 +165,16 @@ export const GetContactResponse = zod.object({
   paymentMethod: zod.string().nullish(),
   paymentDetails: zod.string().nullish(),
   defaultFeePercent: zod.number().nullish(),
+  officeId: zod.number().nullish(),
+  officeName: zod.string().nullish(),
+  brand: zod
+    .union([
+      zod.literal("CB"),
+      zod.literal("C21"),
+      zod.literal("SIR"),
+      zod.literal(null),
+    ])
+    .nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });
@@ -100,6 +199,15 @@ export const UpdateContactBody = zod.object({
   paymentMethod: zod.string().nullish(),
   paymentDetails: zod.string().nullish(),
   defaultFeePercent: zod.number().nullish(),
+  officeId: zod.number().nullish(),
+  brand: zod
+    .union([
+      zod.literal("CB"),
+      zod.literal("C21"),
+      zod.literal("SIR"),
+      zod.literal(null),
+    ])
+    .nullish(),
 });
 
 export const UpdateContactResponse = zod.object({
@@ -114,6 +222,16 @@ export const UpdateContactResponse = zod.object({
   paymentMethod: zod.string().nullish(),
   paymentDetails: zod.string().nullish(),
   defaultFeePercent: zod.number().nullish(),
+  officeId: zod.number().nullish(),
+  officeName: zod.string().nullish(),
+  brand: zod
+    .union([
+      zod.literal("CB"),
+      zod.literal("C21"),
+      zod.literal("SIR"),
+      zod.literal(null),
+    ])
+    .nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });
@@ -138,6 +256,43 @@ export const ListReferralsResponseItem = zod.object({
   title: zod.string(),
   description: zod.string().nullish(),
   status: zod.enum(["pending", "active", "closed", "lost"]),
+  leadSource: zod
+    .union([
+      zod.literal("brand website"),
+      zod.literal("corporate relocation/RMC"),
+      zod.literal("affinity partner"),
+      zod.literal("broker-to-broker referral"),
+      zod.literal("internet/e-commerce"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  leadType: zod
+    .union([
+      zod.literal("buyer"),
+      zod.literal("seller"),
+      zod.literal("renter"),
+      zod.literal("relocation"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  stage: zod.enum([
+    "initial contact",
+    "needs assessment",
+    "showing/meeting scheduled",
+    "under contract",
+    "closed won",
+    "closed dead",
+  ]),
+  feePercent: zod.number().nullish(),
+  originMarket: zod.string().nullish(),
+  destinationMarket: zod.string().nullish(),
+  timeline: zod.string().nullish(),
+  receivedAt: zod.coerce.date().nullish(),
+  assignedAt: zod.coerce.date().nullish(),
+  firstContactAt: zod.coerce.date().nullish(),
+  acceptedAt: zod.coerce.date().nullish(),
+  projectedCloseDate: zod.coerce.date().nullish(),
+  deadDate: zod.coerce.date().nullish(),
   referralSourceId: zod.number(),
   prospectId: zod.number().nullish(),
   agentId: zod.number().nullish(),
@@ -176,6 +331,8 @@ export const ListReferralsResponseItem = zod.object({
   referralSourceName: zod.string().nullish(),
   prospectName: zod.string().nullish(),
   agentName: zod.string().nullish(),
+  agentOfficeName: zod.string().nullish(),
+  agentBrand: zod.string().nullish(),
   acceptanceStatus: zod
     .union([zod.literal("pending"), zod.literal("accepted"), zod.literal(null)])
     .nullish()
@@ -190,6 +347,36 @@ export const CreateReferralBody = zod.object({
   title: zod.string(),
   description: zod.string().optional(),
   status: zod.enum(["pending", "active", "closed", "lost"]).optional(),
+  leadSource: zod
+    .enum([
+      "brand website",
+      "corporate relocation/RMC",
+      "affinity partner",
+      "broker-to-broker referral",
+      "internet/e-commerce",
+    ])
+    .optional(),
+  leadType: zod.enum(["buyer", "seller", "renter", "relocation"]).optional(),
+  stage: zod
+    .enum([
+      "initial contact",
+      "needs assessment",
+      "showing/meeting scheduled",
+      "under contract",
+      "closed won",
+      "closed dead",
+    ])
+    .optional(),
+  feePercent: zod.number().optional(),
+  originMarket: zod.string().optional(),
+  destinationMarket: zod.string().optional(),
+  timeline: zod.string().optional(),
+  receivedAt: zod.string().optional(),
+  assignedAt: zod.string().optional(),
+  firstContactAt: zod.string().optional(),
+  acceptedAt: zod.string().optional(),
+  projectedCloseDate: zod.string().optional(),
+  deadDate: zod.string().optional(),
   referralSourceId: zod.number(),
   prospectId: zod.number().optional(),
   agentId: zod.number().optional(),
@@ -234,6 +421,43 @@ export const GetReferralResponse = zod.object({
   title: zod.string(),
   description: zod.string().nullish(),
   status: zod.enum(["pending", "active", "closed", "lost"]),
+  leadSource: zod
+    .union([
+      zod.literal("brand website"),
+      zod.literal("corporate relocation/RMC"),
+      zod.literal("affinity partner"),
+      zod.literal("broker-to-broker referral"),
+      zod.literal("internet/e-commerce"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  leadType: zod
+    .union([
+      zod.literal("buyer"),
+      zod.literal("seller"),
+      zod.literal("renter"),
+      zod.literal("relocation"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  stage: zod.enum([
+    "initial contact",
+    "needs assessment",
+    "showing/meeting scheduled",
+    "under contract",
+    "closed won",
+    "closed dead",
+  ]),
+  feePercent: zod.number().nullish(),
+  originMarket: zod.string().nullish(),
+  destinationMarket: zod.string().nullish(),
+  timeline: zod.string().nullish(),
+  receivedAt: zod.coerce.date().nullish(),
+  assignedAt: zod.coerce.date().nullish(),
+  firstContactAt: zod.coerce.date().nullish(),
+  acceptedAt: zod.coerce.date().nullish(),
+  projectedCloseDate: zod.coerce.date().nullish(),
+  deadDate: zod.coerce.date().nullish(),
   referralSourceId: zod.number(),
   prospectId: zod.number().nullish(),
   agentId: zod.number().nullish(),
@@ -272,6 +496,8 @@ export const GetReferralResponse = zod.object({
   referralSourceName: zod.string().nullish(),
   prospectName: zod.string().nullish(),
   agentName: zod.string().nullish(),
+  agentOfficeName: zod.string().nullish(),
+  agentBrand: zod.string().nullish(),
   acceptanceStatus: zod
     .union([zod.literal("pending"), zod.literal("accepted"), zod.literal(null)])
     .nullish()
@@ -289,6 +515,46 @@ export const UpdateReferralBody = zod.object({
   title: zod.string().optional(),
   description: zod.string().nullish(),
   status: zod.enum(["pending", "active", "closed", "lost"]).optional(),
+  leadSource: zod
+    .union([
+      zod.literal("brand website"),
+      zod.literal("corporate relocation/RMC"),
+      zod.literal("affinity partner"),
+      zod.literal("broker-to-broker referral"),
+      zod.literal("internet/e-commerce"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  leadType: zod
+    .union([
+      zod.literal("buyer"),
+      zod.literal("seller"),
+      zod.literal("renter"),
+      zod.literal("relocation"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  stage: zod
+    .union([
+      zod.literal("initial contact"),
+      zod.literal("needs assessment"),
+      zod.literal("showing/meeting scheduled"),
+      zod.literal("under contract"),
+      zod.literal("closed won"),
+      zod.literal("closed dead"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  feePercent: zod.number().nullish(),
+  originMarket: zod.string().nullish(),
+  destinationMarket: zod.string().nullish(),
+  timeline: zod.string().nullish(),
+  receivedAt: zod.string().nullish(),
+  assignedAt: zod.string().nullish(),
+  firstContactAt: zod.string().nullish(),
+  acceptedAt: zod.string().nullish(),
+  projectedCloseDate: zod.string().nullish(),
+  deadDate: zod.string().nullish(),
   referralSourceId: zod.number().optional(),
   prospectId: zod.number().nullish(),
   agentId: zod.number().nullish(),
@@ -329,6 +595,43 @@ export const UpdateReferralResponse = zod.object({
   title: zod.string(),
   description: zod.string().nullish(),
   status: zod.enum(["pending", "active", "closed", "lost"]),
+  leadSource: zod
+    .union([
+      zod.literal("brand website"),
+      zod.literal("corporate relocation/RMC"),
+      zod.literal("affinity partner"),
+      zod.literal("broker-to-broker referral"),
+      zod.literal("internet/e-commerce"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  leadType: zod
+    .union([
+      zod.literal("buyer"),
+      zod.literal("seller"),
+      zod.literal("renter"),
+      zod.literal("relocation"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  stage: zod.enum([
+    "initial contact",
+    "needs assessment",
+    "showing/meeting scheduled",
+    "under contract",
+    "closed won",
+    "closed dead",
+  ]),
+  feePercent: zod.number().nullish(),
+  originMarket: zod.string().nullish(),
+  destinationMarket: zod.string().nullish(),
+  timeline: zod.string().nullish(),
+  receivedAt: zod.coerce.date().nullish(),
+  assignedAt: zod.coerce.date().nullish(),
+  firstContactAt: zod.coerce.date().nullish(),
+  acceptedAt: zod.coerce.date().nullish(),
+  projectedCloseDate: zod.coerce.date().nullish(),
+  deadDate: zod.coerce.date().nullish(),
   referralSourceId: zod.number(),
   prospectId: zod.number().nullish(),
   agentId: zod.number().nullish(),
@@ -367,6 +670,8 @@ export const UpdateReferralResponse = zod.object({
   referralSourceName: zod.string().nullish(),
   prospectName: zod.string().nullish(),
   agentName: zod.string().nullish(),
+  agentOfficeName: zod.string().nullish(),
+  agentBrand: zod.string().nullish(),
   acceptanceStatus: zod
     .union([zod.literal("pending"), zod.literal("accepted"), zod.literal(null)])
     .nullish()
@@ -498,7 +803,7 @@ export const ListCommunicationsQueryParams = zod.object({
 
 export const ListCommunicationsResponseItem = zod.object({
   id: zod.number(),
-  type: zod.enum(["email", "call", "text"]),
+  type: zod.enum(["email", "call", "text", "in-person"]),
   contactId: zod.number(),
   referralId: zod.number().nullish(),
   subject: zod.string(),
@@ -506,6 +811,7 @@ export const ListCommunicationsResponseItem = zod.object({
   direction: zod.enum(["inbound", "outbound"]),
   duration: zod.number().nullish().describe("Call duration in seconds"),
   status: zod.enum(["sent", "received", "missed", "draft"]).optional(),
+  outcome: zod.string().nullish(),
   contactName: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
@@ -517,7 +823,7 @@ export const ListCommunicationsResponse = zod.array(
  * @summary Log a communication
  */
 export const CreateCommunicationBody = zod.object({
-  type: zod.enum(["email", "call", "text"]),
+  type: zod.enum(["email", "call", "text", "in-person"]),
   contactId: zod.number(),
   referralId: zod.number().optional(),
   subject: zod.string(),
@@ -525,6 +831,7 @@ export const CreateCommunicationBody = zod.object({
   direction: zod.enum(["inbound", "outbound"]),
   duration: zod.number().optional(),
   status: zod.enum(["sent", "received", "missed", "draft"]).optional(),
+  outcome: zod.string().optional(),
 });
 
 /**
@@ -536,7 +843,7 @@ export const GetCommunicationParams = zod.object({
 
 export const GetCommunicationResponse = zod.object({
   id: zod.number(),
-  type: zod.enum(["email", "call", "text"]),
+  type: zod.enum(["email", "call", "text", "in-person"]),
   contactId: zod.number(),
   referralId: zod.number().nullish(),
   subject: zod.string(),
@@ -544,6 +851,7 @@ export const GetCommunicationResponse = zod.object({
   direction: zod.enum(["inbound", "outbound"]),
   duration: zod.number().nullish().describe("Call duration in seconds"),
   status: zod.enum(["sent", "received", "missed", "draft"]).optional(),
+  outcome: zod.string().nullish(),
   contactName: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
@@ -560,11 +868,12 @@ export const UpdateCommunicationBody = zod.object({
   body: zod.string().optional(),
   status: zod.enum(["sent", "received", "missed", "draft"]).optional(),
   duration: zod.number().nullish(),
+  outcome: zod.string().nullish(),
 });
 
 export const UpdateCommunicationResponse = zod.object({
   id: zod.number(),
-  type: zod.enum(["email", "call", "text"]),
+  type: zod.enum(["email", "call", "text", "in-person"]),
   contactId: zod.number(),
   referralId: zod.number().nullish(),
   subject: zod.string(),
@@ -572,6 +881,7 @@ export const UpdateCommunicationResponse = zod.object({
   direction: zod.enum(["inbound", "outbound"]),
   duration: zod.number().nullish().describe("Call duration in seconds"),
   status: zod.enum(["sent", "received", "missed", "draft"]).optional(),
+  outcome: zod.string().nullish(),
   contactName: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });

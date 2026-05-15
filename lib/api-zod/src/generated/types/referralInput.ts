@@ -6,12 +6,28 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ReferralInputClientType } from "./referralInputClientType";
+import type { ReferralInputLeadSource } from "./referralInputLeadSource";
+import type { ReferralInputLeadType } from "./referralInputLeadType";
+import type { ReferralInputStage } from "./referralInputStage";
 import type { ReferralInputStatus } from "./referralInputStatus";
 
 export interface ReferralInput {
   title: string;
   description?: string;
   status?: ReferralInputStatus;
+  leadSource?: ReferralInputLeadSource;
+  leadType?: ReferralInputLeadType;
+  stage?: ReferralInputStage;
+  feePercent?: number;
+  originMarket?: string;
+  destinationMarket?: string;
+  timeline?: string;
+  receivedAt?: string;
+  assignedAt?: string;
+  firstContactAt?: string;
+  acceptedAt?: string;
+  projectedCloseDate?: string;
+  deadDate?: string;
   referralSourceId: number;
   prospectId?: number;
   agentId?: number;

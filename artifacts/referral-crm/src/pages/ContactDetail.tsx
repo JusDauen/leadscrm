@@ -19,6 +19,7 @@ import {
   useListReferrals, getListContactsQueryKey,
   useListCommunications,
   useCreateReminder, getListRemindersQueryKey,
+  useListOffices,
 } from "@workspace/api-client-react";
 import { FollowUpPlanPanel } from "@/components/FollowUpPlanPanel";
 import { useQueryClient } from "@tanstack/react-query";
@@ -40,6 +41,18 @@ const typeLabels: Record<string, string> = {
   agent: "Agent",
 };
 
+const brandColors: Record<string, string> = {
+  CB: "bg-blue-100 text-blue-700",
+  C21: "bg-amber-100 text-amber-700",
+  SIR: "bg-purple-100 text-purple-700",
+};
+
+const brandLabels: Record<string, string> = {
+  CB: "Coldwell Banker",
+  C21: "Century 21",
+  SIR: "Sotheby's",
+};
+
 const paymentMethodLabels: Record<string, string> = {
   check: "Check",
   ach: "ACH / Bank Transfer",
@@ -54,6 +67,7 @@ const commTypeIcons: Record<string, React.ElementType> = {
   email: Mail,
   call: Phone,
   text: MessageSquare,
+  "in-person": Building2,
 };
 
 const editSchema = z.object({
@@ -67,6 +81,8 @@ const editSchema = z.object({
   paymentMethod: z.string().optional().nullable(),
   paymentDetails: z.string().optional().nullable(),
   defaultFeePercent: z.coerce.number().min(0).max(100).optional().nullable(),
+  officeId: z.coerce.number().optional().nullable(),
+  brand: z.enum(["CB", "C21", "SIR"]).optional().nullable(),
 });
 
 type EditFormData = z.infer<typeof editSchema>;
@@ -89,6 +105,7 @@ export default function ContactDetail() {
   });
   const { data: referrals } = useListReferrals({ contactId: id });
   const { data: communications } = useListCommunications({ contactId: id });
+  const { data: offices } = useListOffices();
 
   const updateContact = useUpdateContact();
   const deleteContact = useDeleteContact();
@@ -107,16 +124,21 @@ export default function ContactDetail() {
       paymentMethod: contact.paymentMethod ?? "",
       paymentDetails: contact.paymentDetails ?? "",
       defaultFeePercent: contact.defaultFeePercent ?? null,
+      officeId: contact.officeId ?? null,
+      brand: (contact.brand as "CB" | "C21" | "SIR" | null | undefined) ?? null,
     } : {
       firstName: "", lastName: "", email: "", phone: "", company: "", type: "referral_source", notes: "",
-      paymentMethod: "", paymentDetails: "", defaultFeePercent: null,
+      paymentMethod: "", paymentDetails: "", defaultFeePercent: null, officeId: null, brand: null,
     },
   });
 
   const watchedType = form.watch("type");
+  const watchedOfficeId = form.watch("officeId");
 
   function onEdit(data: EditFormData) {
-    updateContact.mutate({ id, data }, {
+    const selectedOffice = offices?.find(o => o.id === data.officeId);
+    const brand = selectedOffice ? (selectedOffice.brand as "CB" | "C21" | "SIR") : (data.brand ?? null);
+    updateContact.mutate({ id, data: { ...data, brand: brand ?? undefined } }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetContactQueryKey(id) });
         queryClient.invalidateQueries({ queryKey: getListContactsQueryKey() });
@@ -156,6 +178,7 @@ export default function ContactDetail() {
   }
 
   const isReferralSource = contact.type === "referral_source";
+  const isAgent = contact.type === "agent";
 
   return (
     <div className="p-6 space-y-6">
@@ -172,10 +195,15 @@ export default function ContactDetail() {
           </div>
           <div>
             <h1 className="text-xl font-bold text-foreground">{contact.firstName} {contact.lastName}</h1>
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex items-center gap-2 mt-1 flex-wrap">
               <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${typeColors[contact.type] ?? ""}`}>
                 {typeLabels[contact.type] ?? contact.type}
               </span>
+              {contact.brand && (
+                <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${brandColors[contact.brand] ?? ""}`}>
+                  {contact.brand}
+                </span>
+              )}
               {contact.company && <span className="text-sm text-muted-foreground">{contact.company}</span>}
             </div>
           </div>
@@ -213,6 +241,27 @@ export default function ContactDetail() {
                 <div className="flex items-center gap-2 text-muted-foreground">
                   <Building2 className="w-4 h-4 shrink-0" />
                   <span>{contact.company}</span>
+                </div>
+              )}
+              {(isAgent || contact.officeName) && (
+                <div className="pt-2 border-t border-border space-y-1.5">
+                  {contact.officeName && (
+                    <div>
+                      <p className="text-xs text-muted-foreground uppercase tracking-wider mb-0.5">Office</p>
+                      <p className="text-foreground font-medium">{contact.officeName}</p>
+                    </div>
+                  )}
+                  {contact.brand && (
+                    <div>
+                      <p className="text-xs text-muted-foreground uppercase tracking-wider mb-0.5">Brand</p>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${brandColors[contact.brand] ?? ""}`}>
+                        {brandLabels[contact.brand] ?? contact.brand}
+                      </span>
+                    </div>
+                  )}
+                  {isAgent && !contact.officeName && !contact.brand && (
+                    <p className="text-xs text-muted-foreground">No office assigned. Edit to set office and brand.</p>
+                  )}
                 </div>
               )}
               {contact.notes && (
@@ -407,6 +456,51 @@ export default function ContactDetail() {
               <FormField control={form.control} name="notes" render={({ field }) => (
                 <FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea {...field} value={field.value ?? ""} rows={3} /></FormControl><FormMessage /></FormItem>
               )} />
+
+              {/* Agent: office and brand */}
+              {watchedType === "agent" && (
+                <div className="space-y-3 pt-1 border-t border-border">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Office & Brand</p>
+                  <FormField control={form.control} name="officeId" render={({ field }) => (
+                    <FormItem><FormLabel>Office</FormLabel>
+                      <Select
+                        onValueChange={v => {
+                          const officeId = v === "none" ? null : Number(v);
+                          field.onChange(officeId);
+                          if (officeId) {
+                            const office = offices?.find(o => o.id === officeId);
+                            if (office) form.setValue("brand", office.brand as "CB" | "C21" | "SIR");
+                          }
+                        }}
+                        value={field.value ? String(field.value) : "none"}
+                      >
+                        <FormControl><SelectTrigger><SelectValue placeholder="Select office" /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          <SelectItem value="none">No office</SelectItem>
+                          {(offices ?? []).map(o => (
+                            <SelectItem key={o.id} value={String(o.id)}>{o.name} ({o.brand}) — {o.city}, {o.state}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage /></FormItem>
+                  )} />
+                  {!watchedOfficeId && (
+                    <FormField control={form.control} name="brand" render={({ field }) => (
+                      <FormItem><FormLabel>Brand (manual)</FormLabel>
+                        <Select onValueChange={v => field.onChange(v === "none" ? null : v)} value={field.value ?? "none"}>
+                          <FormControl><SelectTrigger><SelectValue placeholder="Select brand" /></SelectTrigger></FormControl>
+                          <SelectContent>
+                            <SelectItem value="none">Not specified</SelectItem>
+                            <SelectItem value="CB">Coldwell Banker</SelectItem>
+                            <SelectItem value="C21">Century 21</SelectItem>
+                            <SelectItem value="SIR">Sotheby's International Realty</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage /></FormItem>
+                    )} />
+                  )}
+                </div>
+              )}
 
               {watchedType === "referral_source" && (
                 <div className="space-y-3 pt-1 border-t border-border">

@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import officesRouter from "./offices";
 import contactsRouter from "./contacts";
 import referralsRouter from "./referrals";
 import communicationsRouter from "./communications";
@@ -16,6 +17,7 @@ import planTemplatesRouter from "./planTemplates";
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(officesRouter);
 router.use(contactsRouter);
 router.use(referralsRouter);
 router.use(communicationsRouter);

@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, ilike, or } from "drizzle-orm";
-import { db, contactsTable } from "@workspace/db";
+import { db, contactsTable, officesTable } from "@workspace/db";
 import {
   CreateContactBody,
   UpdateContactBody,
@@ -15,10 +15,16 @@ import {
 
 const router: IRouter = Router();
 
-function serializeContact(c: typeof contactsTable.$inferSelect) {
+async function serializeContact(c: typeof contactsTable.$inferSelect) {
+  let officeName: string | null = null;
+  if (c.officeId) {
+    const [office] = await db.select().from(officesTable).where(eq(officesTable.id, c.officeId));
+    if (office) officeName = office.name;
+  }
   return {
     ...c,
     defaultFeePercent: c.defaultFeePercent != null ? parseFloat(c.defaultFeePercent) : null,
+    officeName,
   };
 }
 
@@ -53,7 +59,8 @@ router.get("/contacts", async (req, res): Promise<void> => {
     .where(conditions.length > 0 ? conditions[0] : undefined)
     .orderBy(contactsTable.createdAt);
 
-  res.json(ListContactsResponse.parse(contacts.map(serializeContact)));
+  const serialized = await Promise.all(contacts.map(serializeContact));
+  res.json(ListContactsResponse.parse(serialized));
 });
 
 router.post("/contacts", async (req, res): Promise<void> => {
@@ -69,7 +76,7 @@ router.post("/contacts", async (req, res): Promise<void> => {
   };
 
   const [contact] = await db.insert(contactsTable).values(insertData).returning();
-  res.status(201).json(GetContactResponse.parse(serializeContact(contact)));
+  res.status(201).json(GetContactResponse.parse(await serializeContact(contact)));
 });
 
 router.get("/contacts/:id", async (req, res): Promise<void> => {
@@ -89,7 +96,7 @@ router.get("/contacts/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(GetContactResponse.parse(serializeContact(contact)));
+  res.json(GetContactResponse.parse(await serializeContact(contact)));
 });
 
 router.patch("/contacts/:id", async (req, res): Promise<void> => {
@@ -121,7 +128,7 @@ router.patch("/contacts/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(UpdateContactResponse.parse(serializeContact(contact)));
+  res.json(UpdateContactResponse.parse(await serializeContact(contact)));
 });
 
 router.delete("/contacts/:id", async (req, res): Promise<void> => {

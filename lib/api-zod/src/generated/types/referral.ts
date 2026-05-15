@@ -7,6 +7,9 @@
  */
 import type { ReferralAcceptanceStatus } from "./referralAcceptanceStatus";
 import type { ReferralClientType } from "./referralClientType";
+import type { ReferralLeadSource } from "./referralLeadSource";
+import type { ReferralLeadType } from "./referralLeadType";
+import type { ReferralStage } from "./referralStage";
 import type { ReferralStatus } from "./referralStatus";
 
 export interface Referral {
@@ -15,6 +18,31 @@ export interface Referral {
   /** @nullable */
   description?: string | null;
   status: ReferralStatus;
+  /** @nullable */
+  leadSource?: ReferralLeadSource;
+  /** @nullable */
+  leadType?: ReferralLeadType;
+  stage: ReferralStage;
+  /** @nullable */
+  feePercent?: number | null;
+  /** @nullable */
+  originMarket?: string | null;
+  /** @nullable */
+  destinationMarket?: string | null;
+  /** @nullable */
+  timeline?: string | null;
+  /** @nullable */
+  receivedAt?: Date | null;
+  /** @nullable */
+  assignedAt?: Date | null;
+  /** @nullable */
+  firstContactAt?: Date | null;
+  /** @nullable */
+  acceptedAt?: Date | null;
+  /** @nullable */
+  projectedCloseDate?: Date | null;
+  /** @nullable */
+  deadDate?: Date | null;
   referralSourceId: number;
   /** @nullable */
   prospectId?: number | null;
@@ -84,6 +112,10 @@ export interface Referral {
   prospectName?: string | null;
   /** @nullable */
   agentName?: string | null;
+  /** @nullable */
+  agentOfficeName?: string | null;
+  /** @nullable */
+  agentBrand?: string | null;
   /**
    * Status of the most recent acceptance request for this referral
    * @nullable
