@@ -40,6 +40,7 @@ export const referralsTable = pgTable("referrals", {
   acceptedAt: timestamp("accepted_at"),
   projectedCloseDate: timestamp("projected_close_date"),
   deadDate: timestamp("dead_date"),
+  deadReason: text("dead_reason"),
   // Existing relationships
   referralSourceId: integer("referrer_id").notNull(),
   prospectId: integer("prospect_id"),

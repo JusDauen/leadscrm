@@ -423,6 +423,13 @@ export interface Referral {
   acceptanceStatus?: ReferralAcceptanceStatus;
   /** True if this is an internet/e-commerce lead received 3+ business days ago with no agent assigned */
   assignmentOverdue?: boolean;
+  /**
+   * Reason for closing as dead; required when stage is "closed dead"
+   * @nullable
+   */
+  deadReason?: string | null;
+  /** True if no activity logged in 7+ days (or no activity since assignment 7+ days ago) */
+  isStale?: boolean;
 }
 
 export type AssignmentHistoryRecordAction =
@@ -461,6 +468,70 @@ export interface DeclineAssignmentInput {
   agentId: number;
   /** Why the agent is declining this assignment */
   reason: string;
+}
+
+export type ActivityLogContactType =
+  (typeof ActivityLogContactType)[keyof typeof ActivityLogContactType];
+
+export const ActivityLogContactType = {
+  call: "call",
+  email: "email",
+  text: "text",
+  "in-person": "in-person",
+} as const;
+
+export interface ActivityLog {
+  id: number;
+  referralId: number;
+  /** @nullable */
+  contactId?: number | null;
+  contactType: ActivityLogContactType;
+  loggedAt: string;
+  note: string;
+  outcome: string;
+  /** @nullable */
+  stageAtTime?: string | null;
+  createdAt: string;
+}
+
+export type ActivityLogInputContactType =
+  (typeof ActivityLogInputContactType)[keyof typeof ActivityLogInputContactType];
+
+export const ActivityLogInputContactType = {
+  call: "call",
+  email: "email",
+  text: "text",
+  "in-person": "in-person",
+} as const;
+
+export interface ActivityLogInput {
+  contactType: ActivityLogInputContactType;
+  loggedAt: string;
+  /** @minLength 1 */
+  note: string;
+  /** @minLength 1 */
+  outcome: string;
+  stageAtTime?: string;
+}
+
+export type AdvanceStageInputNextStage =
+  (typeof AdvanceStageInputNextStage)[keyof typeof AdvanceStageInputNextStage];
+
+export const AdvanceStageInputNextStage = {
+  initial_contact: "initial contact",
+  needs_assessment: "needs assessment",
+  "showing/meeting_scheduled": "showing/meeting scheduled",
+  under_contract: "under contract",
+  closed_won: "closed won",
+  closed_dead: "closed dead",
+} as const;
+
+export interface AdvanceStageInput {
+  nextStage: AdvanceStageInputNextStage;
+  /** ID of the activity log entry that justifies this stage advance */
+  activityLogId: number;
+  /** Required when nextStage is "closed dead" */
+  deadReason?: string;
 }
 
 export interface NotificationCount {
@@ -744,6 +815,11 @@ export interface ReferralUpdate {
    * @nullable
    */
   managerId?: number | null;
+  /**
+   * Reason for closing as dead; required when stage is "closed dead"
+   * @nullable
+   */
+  deadReason?: string | null;
 }
 
 export type CommunicationType =

@@ -123,4 +123,11 @@ export interface Referral {
   acceptanceStatus?: ReferralAcceptanceStatus;
   /** True if this is an internet/e-commerce lead received 3+ business days ago with no agent assigned */
   assignmentOverdue?: boolean;
+  /**
+   * Reason for closing as dead; required when stage is "closed dead"
+   * @nullable
+   */
+  deadReason?: string | null;
+  /** True if no activity logged in 7+ days (or no activity since assignment 7+ days ago) */
+  isStale?: boolean;
 }

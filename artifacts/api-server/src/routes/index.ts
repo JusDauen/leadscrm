@@ -15,6 +15,7 @@ import smsRouter from "./sms";
 import planTemplatesRouter from "./planTemplates";
 import assignmentsRouter from "./assignments";
 import notificationsRouter from "./notifications";
+import activityLogsRouter from "./activityLogs";
 
 const router: IRouter = Router();
 
@@ -34,5 +35,6 @@ router.use(smsRouter);
 router.use(planTemplatesRouter);
 router.use(assignmentsRouter);
 router.use(notificationsRouter);
+router.use(activityLogsRouter);
 
 export default router;

@@ -108,4 +108,9 @@ export interface ReferralUpdate {
    * @nullable
    */
   managerId?: number | null;
+  /**
+   * Reason for closing as dead; required when stage is "closed dead"
+   * @nullable
+   */
+  deadReason?: string | null;
 }

@@ -35,6 +35,8 @@ tags:
     description: In-app assignment accept/decline and history
   - name: notifications
     description: Assignment notification counts and list
+  - name: activity-logs
+    description: Activity log entries and stage advancement
 
 paths:
   /healthz:
@@ -425,6 +427,82 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Referral"
+        "404":
+          description: Referral not found
+
+  # ---- ACTIVITY LOGS ----
+  /referrals/{id}/activity-logs:
+    get:
+      operationId: listActivityLogs
+      tags: [activity-logs]
+      summary: List activity log entries for a referral
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Activity log entries ordered by loggedAt desc
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityLog"
+    post:
+      operationId: createActivityLog
+      tags: [activity-logs]
+      summary: Log an activity on a referral (note and outcome are required)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivityLogInput"
+      responses:
+        "201":
+          description: Activity log entry created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityLog"
+        "400":
+          description: Validation error — note and outcome are required
+
+  /referrals/{id}/advance-stage:
+    post:
+      operationId: advanceStage
+      tags: [activity-logs]
+      summary: Advance the pipeline stage (requires a qualifying activity log entry)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdvanceStageInput"
+      responses:
+        "200":
+          description: Stage advanced; returns the updated referral
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Referral"
+        "400":
+          description: No qualifying activity log, invalid stage transition, or missing deadReason
         "404":
           description: Referral not found
 
@@ -1745,6 +1823,12 @@ components:
         assignmentOverdue:
           type: boolean
           description: True if this is an internet/e-commerce lead received 3+ business days ago with no agent assigned
+        deadReason:
+          type: ["string", "null"]
+          description: Reason for closing as dead; required when stage is "closed dead"
+        isStale:
+          type: boolean
+          description: True if no activity logged in 7+ days (or no activity since assignment 7+ days ago)
 
     AssignmentHistoryRecord:
       type: object
@@ -1789,6 +1873,65 @@ components:
         reason:
           type: string
           description: Why the agent is declining this assignment
+
+    ActivityLog:
+      type: object
+      required: [id, referralId, contactType, loggedAt, note, outcome, createdAt]
+      properties:
+        id:
+          type: integer
+        referralId:
+          type: integer
+        contactId:
+          type: ["integer", "null"]
+        contactType:
+          type: string
+          enum: [call, email, text, in-person]
+        loggedAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+        outcome:
+          type: string
+        stageAtTime:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    ActivityLogInput:
+      type: object
+      required: [contactType, loggedAt, note, outcome]
+      properties:
+        contactType:
+          type: string
+          enum: [call, email, text, in-person]
+        loggedAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+          minLength: 1
+        outcome:
+          type: string
+          minLength: 1
+        stageAtTime:
+          type: string
+
+    AdvanceStageInput:
+      type: object
+      required: [nextStage, activityLogId]
+      properties:
+        nextStage:
+          type: string
+          enum: ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead"]
+        activityLogId:
+          type: integer
+          description: ID of the activity log entry that justifies this stage advance
+        deadReason:
+          type: string
+          description: Required when nextStage is "closed dead"
 
     NotificationCount:
       type: object
@@ -2025,6 +2168,9 @@ components:
         managerId:
           type: ["integer", "null"]
           description: Contact ID of the staff member performing the assignment; stored as assignedByContactId in history
+        deadReason:
+          type: ["string", "null"]
+          description: Reason for closing as dead; required when stage is "closed dead"
 
     # --- Communication ---
     Communication:

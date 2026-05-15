@@ -1,6 +1,6 @@
 import { useParams, useLocation } from "wouter";
 import { useState } from "react";
-import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell, MessageCircle, Building2, Phone, Mail, MapPin, Home, Search, FileSignature, Download, History, ThumbsUp, ThumbsDown, Filter } from "lucide-react";
+import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell, MessageCircle, Building2, Phone, Mail, MapPin, Home, Search, FileSignature, Download, History, ThumbsUp, ThumbsDown, Filter, Activity, ClipboardCheck, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -33,6 +33,9 @@ import {
   useDeclineAssignment,
   useListOffices,
   getGetNotificationUnreadCountQueryKey,
+  useListActivityLogs, getListActivityLogsQueryKey,
+  useCreateActivityLog,
+  useAdvanceStage,
 } from "@workspace/api-client-react";
 import { FollowUpPlanPanel } from "@/components/FollowUpPlanPanel";
 import { useQueryClient } from "@tanstack/react-query";
@@ -161,6 +164,35 @@ const transactionSchema = z.object({
   specialInstructions: z.string().optional().nullable(),
 });
 type TransactionData = z.infer<typeof transactionSchema>;
+
+const STAGE_ORDER = [
+  "initial contact",
+  "needs assessment",
+  "showing/meeting scheduled",
+  "under contract",
+  "closed won",
+  "closed dead",
+] as const;
+type Stage = typeof STAGE_ORDER[number];
+
+const DEAD_REASONS = [
+  "Unresponsive",
+  "Timeline too long",
+  "Price mismatch",
+  "Chose another agent",
+  "Other",
+] as const;
+
+const logActivitySchema = z.object({
+  contactType: z.enum(["call", "email", "text", "in-person"]),
+  loggedAt: z.string().min(1, "Required"),
+  note: z.string().min(1, "Note is required — summarize what happened"),
+  outcome: z.string().min(1, "Outcome is required — what is the next step?"),
+  nextStage: z.string().optional().nullable(),
+  deadReason: z.string().optional().nullable(),
+  deadReasonOther: z.string().optional().nullable(),
+});
+type LogActivityData = z.infer<typeof logActivitySchema>;
 
 type FeeFormData = z.infer<typeof feeSchema>;
 type EditFormData = z.infer<typeof editSchema>;
@@ -301,6 +333,7 @@ export default function ReferralDetail() {
   const [brandFilter, setBrandFilter] = useState<string>("all");
   const [showAssignPanel, setShowAssignPanel] = useState(false);
   const [agentSearch, setAgentSearch] = useState("");
+  const [logActivityOpen, setLogActivityOpen] = useState(false);
 
   const { data: referral, isLoading } = useGetReferral(id, {
     query: { enabled: !!id, queryKey: getGetReferralQueryKey(id) },
@@ -318,6 +351,9 @@ export default function ReferralDetail() {
   const { data: assignmentHistory } = useListAssignmentHistory(id, {
     query: { queryKey: getListAssignmentHistoryQueryKey(id) },
   });
+  const { data: activityLogs } = useListActivityLogs(id, {
+    query: { queryKey: getListActivityLogsQueryKey(id) },
+  });
 
   const updateReferral = useUpdateReferral();
   const deleteReferral = useDeleteReferral();
@@ -329,6 +365,8 @@ export default function ReferralDetail() {
   const createReminder = useCreateReminder();
   const sendUpdateSms = useSendUpdateRequestSms();
   const sendAcceptance = useSendAcceptanceRequest();
+  const createActivityLog = useCreateActivityLog();
+  const advanceStage = useAdvanceStage();
   const { data: acceptanceRequests } = useListAcceptanceRequests(id, {
     query: { queryKey: getListAcceptanceRequestsQueryKey(id) },
   });
@@ -369,6 +407,19 @@ export default function ReferralDetail() {
     defaultValues: {},
   });
 
+  const logActivityForm = useForm<LogActivityData>({
+    resolver: zodResolver(logActivitySchema),
+    defaultValues: {
+      contactType: "call",
+      loggedAt: new Date().toISOString().slice(0, 16),
+      note: "",
+      outcome: "",
+      nextStage: null,
+      deadReason: null,
+      deadReasonOther: "",
+    },
+  });
+
   const clientInfoForm = useForm<ClientInfoData>({
     resolver: zodResolver(clientInfoSchema),
     values: referral ? {
@@ -404,6 +455,70 @@ export default function ReferralDetail() {
     navigator.clipboard.writeText(getAcceptanceFormUrl(token));
     setCopiedAcceptToken(token);
     setTimeout(() => setCopiedAcceptToken(null), 2000);
+  }
+
+  function openLogActivity() {
+    logActivityForm.reset({
+      contactType: "call",
+      loggedAt: new Date().toISOString().slice(0, 16),
+      note: "",
+      outcome: "",
+      nextStage: null,
+      deadReason: null,
+      deadReasonOther: "",
+    });
+    setLogActivityOpen(true);
+  }
+
+  function onLogActivity(data: LogActivityData) {
+    const resolvedDeadReason = data.nextStage === "closed dead"
+      ? (data.deadReason === "Other" ? (data.deadReasonOther || "Other") : data.deadReason)
+      : null;
+
+    createActivityLog.mutate(
+      {
+        id,
+        data: {
+          contactType: data.contactType,
+          loggedAt: new Date(data.loggedAt).toISOString(),
+          note: data.note,
+          outcome: data.outcome,
+          stageAtTime: referral?.stage ?? undefined,
+        },
+      },
+      {
+        onSuccess: (log) => {
+          queryClient.invalidateQueries({ queryKey: getListActivityLogsQueryKey(id) });
+          if (data.nextStage && data.nextStage !== referral?.stage) {
+            advanceStage.mutate(
+              {
+                id,
+                data: {
+                  nextStage: data.nextStage as Stage,
+                  activityLogId: log.id,
+                  ...(resolvedDeadReason ? { deadReason: resolvedDeadReason } : {}),
+                },
+              },
+              {
+                onSuccess: () => {
+                  queryClient.invalidateQueries({ queryKey: getGetReferralQueryKey(id) });
+                  queryClient.invalidateQueries({ queryKey: getListReferralsQueryKey() });
+                  toast({ title: `Activity logged · Stage advanced to "${data.nextStage}"` });
+                  setLogActivityOpen(false);
+                },
+                onError: (err: Error) => {
+                  toast({ title: err.message || "Failed to advance stage", variant: "destructive" });
+                },
+              }
+            );
+          } else {
+            toast({ title: "Activity logged" });
+            setLogActivityOpen(false);
+          }
+        },
+        onError: () => toast({ title: "Failed to log activity", variant: "destructive" }),
+      }
+    );
   }
 
   function onEdit(data: EditFormData) {
@@ -645,6 +760,12 @@ export default function ReferralDetail() {
                 Assignment Overdue
               </span>
             )}
+            {referral.isStale && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border border-amber-300 bg-amber-100 text-amber-700">
+                <Clock className="w-3 h-3" />
+                Stale
+              </span>
+            )}
           </div>
           {referral.dealValue && (
             <p className="text-lg font-semibold text-primary mt-1">{fmt(referral.dealValue)} deal value</p>
@@ -684,6 +805,15 @@ export default function ReferralDetail() {
             <FileSignature className="w-4 h-4 mr-1.5" />
             Send Acceptance Form
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={openLogActivity}
+            title="Log an activity and optionally advance the pipeline stage"
+          >
+            <Activity className="w-4 h-4 mr-1.5" />
+            Log Activity
+          </Button>
           <Button variant="outline" size="sm" onClick={() => setEditOpen(true)} data-testid="button-edit-referral">
             <Edit className="w-4 h-4 mr-1.5" /> Edit
           </Button>
@@ -696,6 +826,68 @@ export default function ReferralDetail() {
           </Button>
         </div>
       </div>
+
+      {/* Pipeline Stage Stepper */}
+      <Card>
+        <CardHeader className="pb-2 pt-4">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <ClipboardCheck className="w-4 h-4" />
+            Pipeline Stage
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="pb-4">
+          {/* Main stages 1-4 */}
+          <div className="flex items-start gap-0">
+            {(["initial contact", "needs assessment", "showing/meeting scheduled", "under contract"] as const).map((stage, i) => {
+              const stageList = ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead"];
+              const currentIdx = stageList.indexOf(referral.stage ?? "initial contact");
+              const stageIdx = stageList.indexOf(stage);
+              const done = currentIdx > stageIdx && currentIdx < 4;
+              const active = currentIdx === stageIdx;
+              const closedDone = currentIdx >= 4;
+              const effectiveDone = done || closedDone;
+              return (
+                <div key={stage} className="flex items-center flex-1">
+                  <div className="flex flex-col items-center flex-1">
+                    <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 ${
+                      effectiveDone ? "bg-primary border-primary text-primary-foreground" :
+                      active ? "border-primary bg-primary/10 text-primary" :
+                      "border-muted-foreground/25 bg-muted text-muted-foreground"
+                    }`}>{effectiveDone ? <CheckCircle className="w-3.5 h-3.5" /> : <span>{i + 1}</span>}</div>
+                    <span className={`mt-1.5 text-xs text-center leading-tight px-1 ${active ? "font-semibold text-primary" : effectiveDone ? "text-foreground" : "text-muted-foreground"}`} style={{ maxWidth: 72 }}>
+                      {stage === "showing/meeting scheduled" ? "Showing / Meeting" : stage}
+                    </span>
+                  </div>
+                  {i < 3 && <div className={`h-0.5 w-6 shrink-0 self-start mt-3.5 ${effectiveDone ? "bg-primary" : "bg-muted-foreground/20"}`} />}
+                </div>
+              );
+            })}
+          </div>
+          {/* Terminal stages */}
+          <div className="flex gap-3 mt-4">
+            {(["closed won", "closed dead"] as const).map(stage => {
+              const active = referral.stage === stage;
+              return (
+                <div key={stage} className={`flex-1 flex items-center gap-2 rounded-lg px-3 py-2 border ${
+                  active && stage === "closed won" ? "border-green-300 bg-green-50 text-green-700" :
+                  active && stage === "closed dead" ? "border-red-300 bg-red-50 text-red-700" :
+                  "border-border bg-muted/30 text-muted-foreground"
+                }`}>
+                  {stage === "closed won"
+                    ? <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    : <XCircle className="w-4 h-4 shrink-0" />}
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold capitalize">{stage}</p>
+                    {active && stage === "closed dead" && (referral as { deadReason?: string | null }).deadReason && (
+                      <p className="text-xs mt-0.5 opacity-80 truncate">{(referral as { deadReason?: string | null }).deadReason}</p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Referral Overview card */}
       <Card>
@@ -1400,7 +1592,172 @@ export default function ReferralDetail() {
         </Card>
       </div>
 
+      {/* Activity Log */}
+      <Card>
+        <CardHeader className="pb-2 pt-4">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <Activity className="w-4 h-4" />
+              Activity Log ({activityLogs?.length ?? 0})
+            </CardTitle>
+            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={openLogActivity}>
+              <Plus className="w-3 h-3 mr-1" /> Log Activity
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          {!activityLogs?.length ? (
+            <p className="px-5 py-4 text-sm text-muted-foreground">No activity logged yet. Use "Log Activity" to add the first entry.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {activityLogs.map(log => {
+                const typeIconMap: Record<string, React.ElementType> = { call: Phone, email: Mail, text: MessageCircle, "in-person": MapPin };
+                const TypeIcon = typeIconMap[log.contactType] ?? Activity;
+                const typeColorMap: Record<string, string> = {
+                  call: "bg-green-100 text-green-700",
+                  email: "bg-blue-100 text-blue-700",
+                  text: "bg-purple-100 text-purple-700",
+                  "in-person": "bg-amber-100 text-amber-700",
+                };
+                return (
+                  <li key={log.id} className="px-5 py-3">
+                    <div className="flex items-start gap-3">
+                      <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${typeColorMap[log.contactType] ?? "bg-muted text-muted-foreground"}`}>
+                        <TypeIcon className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold capitalize text-foreground">{log.contactType}</span>
+                          <span className="text-xs text-muted-foreground shrink-0">
+                            {new Date(log.loggedAt).toLocaleDateString()} {new Date(log.loggedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          </span>
+                        </div>
+                        <p className="text-xs text-foreground mt-0.5">{log.note}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5 italic">Outcome: {log.outcome}</p>
+                        {log.stageAtTime && (
+                          <span className={`inline-flex items-center mt-1 px-1.5 py-0.5 rounded text-xs font-medium capitalize ${stageColors[log.stageAtTime] ?? "bg-gray-100 text-gray-700"}`}>
+                            {log.stageAtTime}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
       <FollowUpPlanPanel referralId={id} />
+
+      {/* Log Activity modal */}
+      <Dialog open={logActivityOpen} onOpenChange={setLogActivityOpen}>
+        <DialogContent className="sm:max-w-lg max-h-[90vh] flex flex-col">
+          <DialogHeader className="shrink-0">
+            <DialogTitle>Log Activity</DialogTitle>
+          </DialogHeader>
+          <div className="overflow-y-auto flex-1 pr-1">
+            <Form {...logActivityForm}>
+              <form onSubmit={logActivityForm.handleSubmit(onLogActivity)} className="space-y-4 pb-2">
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField control={logActivityForm.control} name="contactType" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Contact Type</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          <SelectItem value="call">Call</SelectItem>
+                          <SelectItem value="email">Email</SelectItem>
+                          <SelectItem value="text">Text</SelectItem>
+                          <SelectItem value="in-person">In-person</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <FormField control={logActivityForm.control} name="loggedAt" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Date &amp; Time</FormLabel>
+                      <FormControl><Input type="datetime-local" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                </div>
+                <FormField control={logActivityForm.control} name="note" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Note <span className="text-muted-foreground font-normal text-xs">(required)</span></FormLabel>
+                    <FormControl><Textarea rows={2} placeholder="Summarize what happened in this interaction..." {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={logActivityForm.control} name="outcome" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Outcome / Next Step <span className="text-muted-foreground font-normal text-xs">(required)</span></FormLabel>
+                    <FormControl><Textarea rows={2} placeholder="What is the next step or outcome?" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={logActivityForm.control} name="nextStage" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Advance Stage <span className="text-muted-foreground font-normal text-xs">(optional)</span></FormLabel>
+                    <Select onValueChange={v => field.onChange(v === "none" ? null : v)} value={field.value ?? "none"}>
+                      <FormControl><SelectTrigger><SelectValue placeholder="Don't advance stage" /></SelectTrigger></FormControl>
+                      <SelectContent>
+                        <SelectItem value="none">Don't advance stage</SelectItem>
+                        {STAGE_ORDER.filter(s => {
+                          const currentIdx = STAGE_ORDER.indexOf((referral.stage ?? "initial contact") as Stage);
+                          return STAGE_ORDER.indexOf(s) > currentIdx;
+                        }).map(s => (
+                          <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                {logActivityForm.watch("nextStage") === "closed dead" && (
+                  <>
+                    <FormField control={logActivityForm.control} name="deadReason" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Reason Lead is Dead <span className="text-destructive">*</span></FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value ?? ""}>
+                          <FormControl><SelectTrigger><SelectValue placeholder="Select reason" /></SelectTrigger></FormControl>
+                          <SelectContent>
+                            {DEAD_REASONS.map(r => (
+                              <SelectItem key={r} value={r}>{r}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    {logActivityForm.watch("deadReason") === "Other" && (
+                      <FormField control={logActivityForm.control} name="deadReasonOther" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Describe reason</FormLabel>
+                          <FormControl><Input placeholder="Explain why this lead is dead..." {...field} value={field.value ?? ""} /></FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )} />
+                    )}
+                  </>
+                )}
+                <DialogFooter className="pt-1">
+                  <Button type="button" variant="outline" onClick={() => setLogActivityOpen(false)}>Cancel</Button>
+                  <Button type="submit" disabled={createActivityLog.isPending || advanceStage.isPending}>
+                    {createActivityLog.isPending || advanceStage.isPending
+                      ? "Saving..."
+                      : logActivityForm.watch("nextStage")
+                        ? "Log & Advance Stage"
+                        : "Log Activity"}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Add Reminder dialog */}
       <Dialog open={addReminderOpen} onOpenChange={open => { setAddReminderOpen(open); if (!open) { setReminderTitle(""); setReminderDueDate(""); setReminderType("follow_up"); }}}>

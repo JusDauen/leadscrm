@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { Plus, Share2, AlertTriangle } from "lucide-react";
+import { Plus, Share2, AlertTriangle, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -402,12 +402,14 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
 
 export default function Referrals() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [staleOnly, setStaleOnly] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
 
   const params = statusFilter && statusFilter !== "all"
     ? { status: statusFilter as "pending" | "active" | "closed" | "lost" }
     : {};
-  const { data: referrals, isLoading } = useListReferrals(params);
+  const { data: rawReferrals, isLoading } = useListReferrals(params);
+  const referrals = staleOnly ? (rawReferrals ?? []).filter(r => r.isStale) : rawReferrals;
 
   const fmt = (n: number) =>
     new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
@@ -425,7 +427,7 @@ export default function Referrals() {
         </Button>
       </div>
 
-      <div className="flex gap-3">
+      <div className="flex gap-3 flex-wrap items-center">
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger data-testid="select-status-filter" className="w-36">
             <SelectValue placeholder="All statuses" />
@@ -438,6 +440,17 @@ export default function Referrals() {
             <SelectItem value="lost">Lost</SelectItem>
           </SelectContent>
         </Select>
+        <button
+          onClick={() => setStaleOnly(v => !v)}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+            staleOnly
+              ? "bg-amber-100 border-amber-300 text-amber-700"
+              : "bg-background border-border text-muted-foreground hover:bg-accent"
+          }`}
+        >
+          <Clock className="w-3.5 h-3.5" />
+          Stale only
+        </button>
       </div>
 
       {isLoading ? (
@@ -485,6 +498,12 @@ export default function Referrals() {
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium border border-red-300 bg-red-100 text-red-700">
                         <AlertTriangle className="w-3 h-3" />
                         Assignment Overdue
+                      </span>
+                    )}
+                    {ref.isStale && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium border border-amber-300 bg-amber-100 text-amber-700">
+                        <Clock className="w-3 h-3" />
+                        Stale
                       </span>
                     )}
                   </div>

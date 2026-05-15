@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, desc } from "drizzle-orm";
-import { db, referralsTable, contactsTable, feesTable, referralAcceptanceRequestsTable, referralAssignmentHistoryTable } from "@workspace/db";
+import { db, referralsTable, contactsTable, feesTable, referralAcceptanceRequestsTable, referralAssignmentHistoryTable, activityLogsTable, followUpPlansTable, followUpStepsTable } from "@workspace/db";
 import {
   CreateReferralBody,
   UpdateReferralBody,
@@ -66,6 +66,22 @@ export async function enrichReferral(r: typeof referralsTable.$inferSelect) {
     r.receivedAt !== null &&
     businessDaysSince(r.receivedAt) >= 3;
 
+  const [lastActivity] = await db
+    .select({ createdAt: activityLogsTable.createdAt })
+    .from(activityLogsTable)
+    .where(eq(activityLogsTable.referralId, r.id))
+    .orderBy(desc(activityLogsTable.createdAt))
+    .limit(1);
+
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const closedStages = ["closed won", "closed dead"];
+  const isStale =
+    r.agentId !== null &&
+    !closedStages.includes(r.stage ?? "") &&
+    (lastActivity
+      ? lastActivity.createdAt < sevenDaysAgo
+      : r.assignedAt !== null && r.assignedAt < sevenDaysAgo);
+
   return {
     ...r,
     referralSourceName: source ? `${source.firstName} ${source.lastName}` : null,
@@ -80,6 +96,8 @@ export async function enrichReferral(r: typeof referralsTable.$inferSelect) {
     feePercent: r.feePercent != null ? parseFloat(r.feePercent) : null,
     acceptanceStatus: latestAcceptance?.status ?? null,
     assignmentOverdue,
+    deadReason: r.deadReason ?? null,
+    isStale,
   };
 }
 
@@ -217,6 +235,7 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
   if ("acceptedAt" in parsed.data) updateData.acceptedAt = parsed.data.acceptedAt ? new Date(parsed.data.acceptedAt) : null;
   if ("projectedCloseDate" in parsed.data) updateData.projectedCloseDate = parsed.data.projectedCloseDate ? new Date(parsed.data.projectedCloseDate) : null;
   if ("deadDate" in parsed.data) updateData.deadDate = parsed.data.deadDate ? new Date(parsed.data.deadDate) : null;
+  if ("deadReason" in parsed.data) updateData.deadReason = parsed.data.deadReason ?? null;
 
   if (agentChanging) {
     if (newAgentId !== null) {
@@ -260,6 +279,33 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
         action: "assigned",
         assignedByContactId: assignedBy,
       });
+    }
+
+    if (nextAgent !== null) {
+      const existingPlans = await db
+        .select({ id: followUpPlansTable.id })
+        .from(followUpPlansTable)
+        .where(eq(followUpPlansTable.referralId, params.data.id));
+
+      if (existingPlans.length === 0) {
+        const baseDate = referral.assignedAt ?? new Date();
+        const ms = (days: number) => days * 24 * 60 * 60 * 1000;
+        const [plan] = await db
+          .insert(followUpPlansTable)
+          .values({
+            title: "Assignment follow-up",
+            referralId: params.data.id,
+            contactId: nextAgent,
+            status: "active",
+          })
+          .returning();
+        await db.insert(followUpStepsTable).values([
+          { planId: plan.id, title: "Initial outreach — introduce yourself and confirm client details", sortOrder: 1, dueDate: new Date(baseDate.getTime() + ms(1)) },
+          { planId: plan.id, title: "Follow-up contact — check if client has questions or needs", sortOrder: 2, dueDate: new Date(baseDate.getTime() + ms(3)) },
+          { planId: plan.id, title: "Check-in call — confirm showing/meeting scheduled or next steps", sortOrder: 3, dueDate: new Date(baseDate.getTime() + ms(7)) },
+          { planId: plan.id, title: "Status update — confirm progress and report back to office", sortOrder: 4, dueDate: new Date(baseDate.getTime() + ms(14)) },
+        ]);
+      }
     }
   }
 

@@ -22,6 +22,9 @@ import type {
   AcceptanceRequestPublic,
   AcceptanceSubmission,
   ActivityItem,
+  ActivityLog,
+  ActivityLogInput,
+  AdvanceStageInput,
   AgentUpdate,
   AgentUpdateSubmission,
   AssignPlanTemplateInput,
@@ -1738,6 +1741,267 @@ export const useDeclineAssignment = <
   TContext
 > => {
   return useMutation(getDeclineAssignmentMutationOptions(options));
+};
+
+/**
+ * @summary List activity log entries for a referral
+ */
+export const getListActivityLogsUrl = (id: number) => {
+  return `/api/referrals/${id}/activity-logs`;
+};
+
+export const listActivityLogs = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ActivityLog[]> => {
+  return customFetch<ActivityLog[]>(getListActivityLogsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListActivityLogsQueryKey = (id: number) => {
+  return [`/api/referrals/${id}/activity-logs`] as const;
+};
+
+export const getListActivityLogsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listActivityLogs>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listActivityLogs>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListActivityLogsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listActivityLogs>>
+  > = ({ signal }) => listActivityLogs(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listActivityLogs>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListActivityLogsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listActivityLogs>>
+>;
+export type ListActivityLogsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List activity log entries for a referral
+ */
+
+export function useListActivityLogs<
+  TData = Awaited<ReturnType<typeof listActivityLogs>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listActivityLogs>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListActivityLogsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Log an activity on a referral (note and outcome are required)
+ */
+export const getCreateActivityLogUrl = (id: number) => {
+  return `/api/referrals/${id}/activity-logs`;
+};
+
+export const createActivityLog = async (
+  id: number,
+  activityLogInput: ActivityLogInput,
+  options?: RequestInit,
+): Promise<ActivityLog> => {
+  return customFetch<ActivityLog>(getCreateActivityLogUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(activityLogInput),
+  });
+};
+
+export const getCreateActivityLogMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createActivityLog>>,
+    TError,
+    { id: number; data: BodyType<ActivityLogInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createActivityLog>>,
+  TError,
+  { id: number; data: BodyType<ActivityLogInput> },
+  TContext
+> => {
+  const mutationKey = ["createActivityLog"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createActivityLog>>,
+    { id: number; data: BodyType<ActivityLogInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return createActivityLog(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateActivityLogMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createActivityLog>>
+>;
+export type CreateActivityLogMutationBody = BodyType<ActivityLogInput>;
+export type CreateActivityLogMutationError = ErrorType<void>;
+
+/**
+ * @summary Log an activity on a referral (note and outcome are required)
+ */
+export const useCreateActivityLog = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createActivityLog>>,
+    TError,
+    { id: number; data: BodyType<ActivityLogInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createActivityLog>>,
+  TError,
+  { id: number; data: BodyType<ActivityLogInput> },
+  TContext
+> => {
+  return useMutation(getCreateActivityLogMutationOptions(options));
+};
+
+/**
+ * @summary Advance the pipeline stage (requires a qualifying activity log entry)
+ */
+export const getAdvanceStageUrl = (id: number) => {
+  return `/api/referrals/${id}/advance-stage`;
+};
+
+export const advanceStage = async (
+  id: number,
+  advanceStageInput: AdvanceStageInput,
+  options?: RequestInit,
+): Promise<Referral> => {
+  return customFetch<Referral>(getAdvanceStageUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(advanceStageInput),
+  });
+};
+
+export const getAdvanceStageMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof advanceStage>>,
+    TError,
+    { id: number; data: BodyType<AdvanceStageInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof advanceStage>>,
+  TError,
+  { id: number; data: BodyType<AdvanceStageInput> },
+  TContext
+> => {
+  const mutationKey = ["advanceStage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof advanceStage>>,
+    { id: number; data: BodyType<AdvanceStageInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return advanceStage(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdvanceStageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof advanceStage>>
+>;
+export type AdvanceStageMutationBody = BodyType<AdvanceStageInput>;
+export type AdvanceStageMutationError = ErrorType<void>;
+
+/**
+ * @summary Advance the pipeline stage (requires a qualifying activity log entry)
+ */
+export const useAdvanceStage = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof advanceStage>>,
+    TError,
+    { id: number; data: BodyType<AdvanceStageInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof advanceStage>>,
+  TError,
+  { id: number; data: BodyType<AdvanceStageInput> },
+  TContext
+> => {
+  return useMutation(getAdvanceStageMutationOptions(options));
 };
 
 /**

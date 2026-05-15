@@ -343,6 +343,18 @@ export const ListReferralsResponseItem = zod.object({
     .describe(
       "True if this is an internet\/e-commerce lead received 3+ business days ago with no agent assigned",
     ),
+  deadReason: zod
+    .string()
+    .nullish()
+    .describe(
+      'Reason for closing as dead; required when stage is \"closed dead\"',
+    ),
+  isStale: zod
+    .boolean()
+    .optional()
+    .describe(
+      "True if no activity logged in 7+ days (or no activity since assignment 7+ days ago)",
+    ),
 });
 export const ListReferralsResponse = zod.array(ListReferralsResponseItem);
 
@@ -514,6 +526,18 @@ export const GetReferralResponse = zod.object({
     .describe(
       "True if this is an internet\/e-commerce lead received 3+ business days ago with no agent assigned",
     ),
+  deadReason: zod
+    .string()
+    .nullish()
+    .describe(
+      'Reason for closing as dead; required when stage is \"closed dead\"',
+    ),
+  isStale: zod
+    .boolean()
+    .optional()
+    .describe(
+      "True if no activity logged in 7+ days (or no activity since assignment 7+ days ago)",
+    ),
 });
 
 /**
@@ -605,6 +629,12 @@ export const UpdateReferralBody = zod.object({
     .nullish()
     .describe(
       "Contact ID of the staff member performing the assignment; stored as assignedByContactId in history",
+    ),
+  deadReason: zod
+    .string()
+    .nullish()
+    .describe(
+      'Reason for closing as dead; required when stage is \"closed dead\"',
     ),
 });
 
@@ -699,6 +729,18 @@ export const UpdateReferralResponse = zod.object({
     .optional()
     .describe(
       "True if this is an internet\/e-commerce lead received 3+ business days ago with no agent assigned",
+    ),
+  deadReason: zod
+    .string()
+    .nullish()
+    .describe(
+      'Reason for closing as dead; required when stage is \"closed dead\"',
+    ),
+  isStale: zod
+    .boolean()
+    .optional()
+    .describe(
+      "True if no activity logged in 7+ days (or no activity since assignment 7+ days ago)",
     ),
 });
 
@@ -838,6 +880,18 @@ export const AcceptAssignmentResponse = zod.object({
     .describe(
       "True if this is an internet\/e-commerce lead received 3+ business days ago with no agent assigned",
     ),
+  deadReason: zod
+    .string()
+    .nullish()
+    .describe(
+      'Reason for closing as dead; required when stage is \"closed dead\"',
+    ),
+  isStale: zod
+    .boolean()
+    .optional()
+    .describe(
+      "True if no activity logged in 7+ days (or no activity since assignment 7+ days ago)",
+    ),
 });
 
 /**
@@ -947,6 +1001,184 @@ export const DeclineAssignmentResponse = zod.object({
     .optional()
     .describe(
       "True if this is an internet\/e-commerce lead received 3+ business days ago with no agent assigned",
+    ),
+  deadReason: zod
+    .string()
+    .nullish()
+    .describe(
+      'Reason for closing as dead; required when stage is \"closed dead\"',
+    ),
+  isStale: zod
+    .boolean()
+    .optional()
+    .describe(
+      "True if no activity logged in 7+ days (or no activity since assignment 7+ days ago)",
+    ),
+});
+
+/**
+ * @summary List activity log entries for a referral
+ */
+export const ListActivityLogsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListActivityLogsResponseItem = zod.object({
+  id: zod.number(),
+  referralId: zod.number(),
+  contactId: zod.number().nullish(),
+  contactType: zod.enum(["call", "email", "text", "in-person"]),
+  loggedAt: zod.coerce.date(),
+  note: zod.string(),
+  outcome: zod.string(),
+  stageAtTime: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListActivityLogsResponse = zod.array(ListActivityLogsResponseItem);
+
+/**
+ * @summary Log an activity on a referral (note and outcome are required)
+ */
+export const CreateActivityLogParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CreateActivityLogBody = zod.object({
+  contactType: zod.enum(["call", "email", "text", "in-person"]),
+  loggedAt: zod.coerce.date(),
+  note: zod.string().min(1),
+  outcome: zod.string().min(1),
+  stageAtTime: zod.string().optional(),
+});
+
+/**
+ * @summary Advance the pipeline stage (requires a qualifying activity log entry)
+ */
+export const AdvanceStageParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AdvanceStageBody = zod.object({
+  nextStage: zod.enum([
+    "initial contact",
+    "needs assessment",
+    "showing/meeting scheduled",
+    "under contract",
+    "closed won",
+    "closed dead",
+  ]),
+  activityLogId: zod
+    .number()
+    .describe("ID of the activity log entry that justifies this stage advance"),
+  deadReason: zod
+    .string()
+    .optional()
+    .describe('Required when nextStage is \"closed dead\"'),
+});
+
+export const AdvanceStageResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  status: zod.enum(["pending", "active", "closed", "lost"]),
+  leadSource: zod
+    .union([
+      zod.literal("brand website"),
+      zod.literal("corporate relocation/RMC"),
+      zod.literal("affinity partner"),
+      zod.literal("broker-to-broker referral"),
+      zod.literal("internet/e-commerce"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  leadType: zod
+    .union([
+      zod.literal("buyer"),
+      zod.literal("seller"),
+      zod.literal("renter"),
+      zod.literal("relocation"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  stage: zod.enum([
+    "initial contact",
+    "needs assessment",
+    "showing/meeting scheduled",
+    "under contract",
+    "closed won",
+    "closed dead",
+  ]),
+  feePercent: zod.number().nullish(),
+  originMarket: zod.string().nullish(),
+  destinationMarket: zod.string().nullish(),
+  timeline: zod.string().nullish(),
+  receivedAt: zod.coerce.date().nullish(),
+  assignedAt: zod.coerce.date().nullish(),
+  firstContactAt: zod.coerce.date().nullish(),
+  acceptedAt: zod.coerce.date().nullish(),
+  projectedCloseDate: zod.coerce.date().nullish(),
+  deadDate: zod.coerce.date().nullish(),
+  referralSourceId: zod.number(),
+  prospectId: zod.number().nullish(),
+  agentId: zod.number().nullish(),
+  dealValue: zod.number().nullish(),
+  closedAt: zod.coerce.date().nullish(),
+  notes: zod.string().nullish(),
+  clientType: zod
+    .union([zod.literal("buyer"), zod.literal("seller"), zod.literal(null)])
+    .nullish(),
+  clientFirstName: zod.string().nullish(),
+  clientLastName: zod.string().nullish(),
+  partnerName: zod.string().nullish(),
+  clientPhone: zod.string().nullish(),
+  clientEmail: zod.string().nullish(),
+  propertyAddress: zod.string().nullish(),
+  priceRangeMin: zod.number().nullish(),
+  priceRangeMax: zod.number().nullish(),
+  desiredArea: zod.string().nullish(),
+  transactionAddress: zod.string().nullish(),
+  fileNumber: zod.string().nullish(),
+  referralType: zod.string().nullish(),
+  w9OnFile: zod.boolean().nullish(),
+  contractDate: zod.coerce.date().nullish(),
+  estClosingDate: zod.coerce.date().nullish(),
+  listPrice: zod.number().nullish(),
+  preferredMortgageCo: zod.string().nullish(),
+  actualMortgageCo: zod.string().nullish(),
+  preferredTitleCo: zod.string().nullish(),
+  actualTitleCo: zod.string().nullish(),
+  preferredEscrowCo: zod.string().nullish(),
+  actualEscrowCo: zod.string().nullish(),
+  specialInstructions: zod.string().nullish(),
+  tenureMonths: zod.number().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date().optional(),
+  referralSourceName: zod.string().nullish(),
+  prospectName: zod.string().nullish(),
+  agentName: zod.string().nullish(),
+  agentOfficeName: zod.string().nullish(),
+  agentBrand: zod.string().nullish(),
+  acceptanceStatus: zod
+    .union([zod.literal("pending"), zod.literal("accepted"), zod.literal(null)])
+    .nullish()
+    .describe("Status of the most recent acceptance request for this referral"),
+  assignmentOverdue: zod
+    .boolean()
+    .optional()
+    .describe(
+      "True if this is an internet\/e-commerce lead received 3+ business days ago with no agent assigned",
+    ),
+  deadReason: zod
+    .string()
+    .nullish()
+    .describe(
+      'Reason for closing as dead; required when stage is \"closed dead\"',
+    ),
+  isStale: zod
+    .boolean()
+    .optional()
+    .describe(
+      "True if no activity logged in 7+ days (or no activity since assignment 7+ days ago)",
     ),
 });
 
