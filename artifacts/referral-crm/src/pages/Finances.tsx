@@ -557,7 +557,7 @@ export default function Finances() {
                       {...editForm.register("grossCommissionPercent", { setValueAs: v => (v === "" || v == null) ? null : Number(v) })} />
                     <span className="text-muted-foreground shrink-0 w-20 text-right">{fmt(displayGrossAmt)}</span>
                   </div>
-                  <div className="px-3 py-2 border-t border-border text-foreground">Transaction Commission</div>
+                  <div className="px-3 py-2 border-t border-border text-foreground">Transaction Commission (%)</div>
                   <div className="px-3 py-1 border-t border-border flex items-center gap-2 justify-end">
                     <Input type="number" step="0.001" min="0" max="100" className="h-7 text-right w-24 text-xs"
                       {...editForm.register("transactionCommissionPercent", { setValueAs: v => (v === "" || v == null) ? null : Number(v) })} />
