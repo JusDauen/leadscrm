@@ -422,11 +422,34 @@ export interface Fee {
   /** @nullable */
   referralFeePercent?: number | null;
   /** @nullable */
-  companyAmount?: number | null;
-  /** @nullable */
   checkNumber?: string | null;
   /** @nullable */
   checkDate?: string | null;
+  /** @nullable */
+  referralFeePercent2?: number | null;
+  /** @nullable */
+  amount2?: number | null;
+  /** @nullable */
+  payableTo2?: string | null;
+  /** @nullable */
+  checkNumber2?: string | null;
+  /** @nullable */
+  checkDate2?: string | null;
+  /** @nullable */
+  referralFeePercent3?: number | null;
+  /** @nullable */
+  amount3?: number | null;
+  /** @nullable */
+  payableTo3?: string | null;
+  /** @nullable */
+  checkNumber3?: string | null;
+  /** @nullable */
+  checkDate3?: string | null;
+  /**
+   * AGCI — company amount after referral fees
+   * @nullable
+   */
+  companyAmount?: number | null;
   /** @nullable */
   purpose?: string | null;
   /** @nullable */
@@ -467,9 +490,19 @@ export interface FeeInput {
   grossCommissionPercent?: number;
   transactionCommissionPercent?: number;
   referralFeePercent?: number;
-  companyAmount?: number;
   checkNumber?: string;
   checkDate?: string;
+  referralFeePercent2?: number;
+  amount2?: number;
+  payableTo2?: string;
+  checkNumber2?: string;
+  checkDate2?: string;
+  referralFeePercent3?: number;
+  amount3?: number;
+  payableTo3?: string;
+  checkNumber3?: string;
+  checkDate3?: string;
+  companyAmount?: number;
   purpose?: string;
 }
 
@@ -514,11 +547,31 @@ export interface FeeUpdate {
   /** @nullable */
   referralFeePercent?: number | null;
   /** @nullable */
-  companyAmount?: number | null;
-  /** @nullable */
   checkNumber?: string | null;
   /** @nullable */
   checkDate?: string | null;
+  /** @nullable */
+  referralFeePercent2?: number | null;
+  /** @nullable */
+  amount2?: number | null;
+  /** @nullable */
+  payableTo2?: string | null;
+  /** @nullable */
+  checkNumber2?: string | null;
+  /** @nullable */
+  checkDate2?: string | null;
+  /** @nullable */
+  referralFeePercent3?: number | null;
+  /** @nullable */
+  amount3?: number | null;
+  /** @nullable */
+  payableTo3?: string | null;
+  /** @nullable */
+  checkNumber3?: string | null;
+  /** @nullable */
+  checkDate3?: string | null;
+  /** @nullable */
+  companyAmount?: number | null;
   /** @nullable */
   purpose?: string | null;
 }

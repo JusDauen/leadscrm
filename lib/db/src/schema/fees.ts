@@ -20,10 +20,24 @@ export const feesTable = pgTable("fees", {
   salePrice: numeric("sale_price", { precision: 12, scale: 2 }),
   grossCommissionPercent: numeric("gross_commission_percent", { precision: 6, scale: 3 }),
   transactionCommissionPercent: numeric("transaction_commission_percent", { precision: 6, scale: 3 }),
+  // Referral Fee 1
   referralFeePercent: numeric("referral_fee_percent", { precision: 6, scale: 3 }),
-  companyAmount: numeric("company_amount", { precision: 12, scale: 2 }),
   checkNumber: text("check_number"),
   checkDate: timestamp("check_date"),
+  // Referral Fee 2
+  referralFeePercent2: numeric("referral_fee_percent_2", { precision: 6, scale: 3 }),
+  amount2: numeric("amount_2", { precision: 12, scale: 2 }),
+  payableTo2: text("payable_to_2"),
+  checkNumber2: text("check_number_2"),
+  checkDate2: timestamp("check_date_2"),
+  // Referral Fee 3
+  referralFeePercent3: numeric("referral_fee_percent_3", { precision: 6, scale: 3 }),
+  amount3: numeric("amount_3", { precision: 12, scale: 2 }),
+  payableTo3: text("payable_to_3"),
+  checkNumber3: text("check_number_3"),
+  checkDate3: timestamp("check_date_3"),
+  // AGCI = TransComm - fee1 - fee2 - fee3
+  companyAmount: numeric("company_amount", { precision: 12, scale: 2 }),
   purpose: text("purpose"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

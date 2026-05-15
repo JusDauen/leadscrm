@@ -23,6 +23,10 @@ function serializeFee(f: typeof feesTable.$inferSelect, referralTitle: string | 
     grossCommissionPercent: f.grossCommissionPercent != null ? parseFloat(f.grossCommissionPercent) : null,
     transactionCommissionPercent: f.transactionCommissionPercent != null ? parseFloat(f.transactionCommissionPercent) : null,
     referralFeePercent: f.referralFeePercent != null ? parseFloat(f.referralFeePercent) : null,
+    amount2: f.amount2 != null ? parseFloat(f.amount2) : null,
+    referralFeePercent2: f.referralFeePercent2 != null ? parseFloat(f.referralFeePercent2) : null,
+    amount3: f.amount3 != null ? parseFloat(f.amount3) : null,
+    referralFeePercent3: f.referralFeePercent3 != null ? parseFloat(f.referralFeePercent3) : null,
     companyAmount: f.companyAmount != null ? parseFloat(f.companyAmount) : null,
     referralTitle,
   };
@@ -30,15 +34,19 @@ function serializeFee(f: typeof feesTable.$inferSelect, referralTitle: string | 
 
 function toDbValues(data: Record<string, unknown>): Record<string, unknown> {
   const out = { ...data };
-  if (out.amount != null) out.amount = String(out.amount);
-  if (out.salePrice != null) out.salePrice = String(out.salePrice);
-  if (out.grossCommissionPercent != null) out.grossCommissionPercent = String(out.grossCommissionPercent);
-  if (out.transactionCommissionPercent != null) out.transactionCommissionPercent = String(out.transactionCommissionPercent);
-  if (out.referralFeePercent != null) out.referralFeePercent = String(out.referralFeePercent);
-  if (out.companyAmount != null) out.companyAmount = String(out.companyAmount);
-  if ("dueDate" in out) out.dueDate = out.dueDate ? new Date(out.dueDate as string) : null;
-  if ("paidAt" in out) out.paidAt = out.paidAt ? new Date(out.paidAt as string) : null;
-  if ("checkDate" in out) out.checkDate = out.checkDate ? new Date(out.checkDate as string) : null;
+  const numericFields = [
+    "amount", "salePrice", "grossCommissionPercent", "transactionCommissionPercent",
+    "referralFeePercent", "companyAmount",
+    "amount2", "referralFeePercent2",
+    "amount3", "referralFeePercent3",
+  ];
+  for (const field of numericFields) {
+    if (field in out && out[field] != null) out[field] = String(out[field]);
+  }
+  const dateFields = ["dueDate", "paidAt", "checkDate", "checkDate2", "checkDate3"];
+  for (const field of dateFields) {
+    if (field in out) out[field] = out[field] ? new Date(out[field] as string) : null;
+  }
   return out;
 }
 

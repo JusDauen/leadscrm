@@ -30,11 +30,31 @@ export interface FeeUpdate {
   /** @nullable */
   referralFeePercent?: number | null;
   /** @nullable */
-  companyAmount?: number | null;
-  /** @nullable */
   checkNumber?: string | null;
   /** @nullable */
   checkDate?: string | null;
+  /** @nullable */
+  referralFeePercent2?: number | null;
+  /** @nullable */
+  amount2?: number | null;
+  /** @nullable */
+  payableTo2?: string | null;
+  /** @nullable */
+  checkNumber2?: string | null;
+  /** @nullable */
+  checkDate2?: string | null;
+  /** @nullable */
+  referralFeePercent3?: number | null;
+  /** @nullable */
+  amount3?: number | null;
+  /** @nullable */
+  payableTo3?: string | null;
+  /** @nullable */
+  checkNumber3?: string | null;
+  /** @nullable */
+  checkDate3?: string | null;
+  /** @nullable */
+  companyAmount?: number | null;
   /** @nullable */
   purpose?: string | null;
 }
