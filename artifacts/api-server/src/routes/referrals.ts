@@ -67,10 +67,10 @@ export async function enrichReferral(r: typeof referralsTable.$inferSelect) {
     businessDaysSince(r.receivedAt) >= 3;
 
   const [lastActivity] = await db
-    .select({ createdAt: activityLogsTable.createdAt })
+    .select({ loggedAt: activityLogsTable.loggedAt })
     .from(activityLogsTable)
     .where(eq(activityLogsTable.referralId, r.id))
-    .orderBy(desc(activityLogsTable.createdAt))
+    .orderBy(desc(activityLogsTable.loggedAt))
     .limit(1);
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
@@ -79,7 +79,7 @@ export async function enrichReferral(r: typeof referralsTable.$inferSelect) {
     r.agentId !== null &&
     !closedStages.includes(r.stage ?? "") &&
     (lastActivity
-      ? lastActivity.createdAt < sevenDaysAgo
+      ? lastActivity.loggedAt < sevenDaysAgo
       : r.assignedAt !== null && r.assignedAt < sevenDaysAgo);
 
   return {
@@ -285,7 +285,10 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
       const existingPlans = await db
         .select({ id: followUpPlansTable.id })
         .from(followUpPlansTable)
-        .where(eq(followUpPlansTable.referralId, params.data.id));
+        .where(and(
+          eq(followUpPlansTable.referralId, params.data.id),
+          eq(followUpPlansTable.contactId, nextAgent),
+        ));
 
       if (existingPlans.length === 0) {
         const baseDate = referral.assignedAt ?? new Date();

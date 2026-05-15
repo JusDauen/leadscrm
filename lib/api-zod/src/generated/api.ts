@@ -1032,6 +1032,10 @@ export const ListActivityLogsResponseItem = zod.object({
   note: zod.string(),
   outcome: zod.string(),
   stageAtTime: zod.string().nullish(),
+  loggedByName: zod
+    .string()
+    .nullish()
+    .describe("Name of the agent who performed this activity"),
   createdAt: zod.coerce.date(),
 });
 export const ListActivityLogsResponse = zod.array(ListActivityLogsResponseItem);
@@ -1069,11 +1073,25 @@ export const AdvanceStageBody = zod.object({
   ]),
   activityLogId: zod
     .number()
-    .describe("ID of the activity log entry that justifies this stage advance"),
+    .describe(
+      "ID of the activity log entry that justifies this stage advance; loggedAt must be on or after the most recent stage change",
+    ),
   deadReason: zod
-    .string()
+    .enum([
+      "unresponsive",
+      "timeline too long",
+      "price mismatch",
+      "chose another agent",
+      "other",
+    ])
     .optional()
     .describe('Required when nextStage is \"closed dead\"'),
+  deadReasonNote: zod
+    .string()
+    .optional()
+    .describe(
+      'Required when deadReason is \"other\" — provide additional context',
+    ),
 });
 
 export const AdvanceStageResponse = zod.object({

@@ -20,6 +20,7 @@ export * from "./activityLogContactType";
 export * from "./activityLogInput";
 export * from "./activityLogInputContactType";
 export * from "./advanceStageInput";
+export * from "./advanceStageInputDeadReason";
 export * from "./advanceStageInputNextStage";
 export * from "./agentUpdate";
 export * from "./agentUpdateCurrentStatus";

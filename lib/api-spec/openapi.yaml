@@ -1896,6 +1896,9 @@ components:
           type: string
         stageAtTime:
           type: ["string", "null"]
+        loggedByName:
+          type: ["string", "null"]
+          description: Name of the agent who performed this activity
         createdAt:
           type: string
           format: date-time
@@ -1928,10 +1931,14 @@ components:
           enum: ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead"]
         activityLogId:
           type: integer
-          description: ID of the activity log entry that justifies this stage advance
+          description: ID of the activity log entry that justifies this stage advance; loggedAt must be on or after the most recent stage change
         deadReason:
           type: string
+          enum: ["unresponsive", "timeline too long", "price mismatch", "chose another agent", "other"]
           description: Required when nextStage is "closed dead"
+        deadReasonNote:
+          type: string
+          description: Required when deadReason is "other" — provide additional context
 
     NotificationCount:
       type: object

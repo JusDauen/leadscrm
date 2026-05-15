@@ -18,5 +18,10 @@ export interface ActivityLog {
   outcome: string;
   /** @nullable */
   stageAtTime?: string | null;
+  /**
+   * Name of the agent who performed this activity
+   * @nullable
+   */
+  loggedByName?: string | null;
   createdAt: Date;
 }

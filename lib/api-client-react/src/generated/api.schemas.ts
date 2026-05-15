@@ -491,6 +491,11 @@ export interface ActivityLog {
   outcome: string;
   /** @nullable */
   stageAtTime?: string | null;
+  /**
+   * Name of the agent who performed this activity
+   * @nullable
+   */
+  loggedByName?: string | null;
   createdAt: string;
 }
 
@@ -526,12 +531,28 @@ export const AdvanceStageInputNextStage = {
   closed_dead: "closed dead",
 } as const;
 
+/**
+ * Required when nextStage is "closed dead"
+ */
+export type AdvanceStageInputDeadReason =
+  (typeof AdvanceStageInputDeadReason)[keyof typeof AdvanceStageInputDeadReason];
+
+export const AdvanceStageInputDeadReason = {
+  unresponsive: "unresponsive",
+  timeline_too_long: "timeline too long",
+  price_mismatch: "price mismatch",
+  chose_another_agent: "chose another agent",
+  other: "other",
+} as const;
+
 export interface AdvanceStageInput {
   nextStage: AdvanceStageInputNextStage;
-  /** ID of the activity log entry that justifies this stage advance */
+  /** ID of the activity log entry that justifies this stage advance; loggedAt must be on or after the most recent stage change */
   activityLogId: number;
   /** Required when nextStage is "closed dead" */
-  deadReason?: string;
+  deadReason?: AdvanceStageInputDeadReason;
+  /** Required when deadReason is "other" — provide additional context */
+  deadReasonNote?: string;
 }
 
 export interface NotificationCount {

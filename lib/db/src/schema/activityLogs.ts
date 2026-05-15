@@ -11,6 +11,7 @@ export const activityLogsTable = pgTable("activity_logs", {
   note: text("note").notNull(),
   outcome: text("outcome").notNull(),
   stageAtTime: text("stage_at_time"),
+  loggedByName: text("logged_by_name"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

@@ -175,13 +175,15 @@ const STAGE_ORDER = [
 ] as const;
 type Stage = typeof STAGE_ORDER[number];
 
-const DEAD_REASONS = [
-  "Unresponsive",
-  "Timeline too long",
-  "Price mismatch",
-  "Chose another agent",
-  "Other",
-] as const;
+const DEAD_REASON_CODES = ["unresponsive", "timeline too long", "price mismatch", "chose another agent", "other"] as const;
+type DeadReasonCode = typeof DEAD_REASON_CODES[number];
+const DEAD_REASON_LABELS: Record<DeadReasonCode, string> = {
+  "unresponsive": "Unresponsive",
+  "timeline too long": "Timeline too long",
+  "price mismatch": "Price mismatch",
+  "chose another agent": "Chose another agent",
+  "other": "Other",
+};
 
 const logActivitySchema = z.object({
   contactType: z.enum(["call", "email", "text", "in-person"]),
@@ -189,8 +191,17 @@ const logActivitySchema = z.object({
   note: z.string().min(1, "Note is required — summarize what happened"),
   outcome: z.string().min(1, "Outcome is required — what is the next step?"),
   nextStage: z.string().optional().nullable(),
-  deadReason: z.string().optional().nullable(),
-  deadReasonOther: z.string().optional().nullable(),
+  deadReason: z.enum(DEAD_REASON_CODES).optional().nullable(),
+  deadReasonNote: z.string().optional().nullable(),
+}).superRefine((data, ctx) => {
+  if (data.nextStage === "closed dead") {
+    if (!data.deadReason) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Select a reason", path: ["deadReason"] });
+    }
+    if (data.deadReason === "other" && !data.deadReasonNote?.trim()) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Describe the reason when selecting 'Other'", path: ["deadReasonNote"] });
+    }
+  }
 });
 type LogActivityData = z.infer<typeof logActivitySchema>;
 
@@ -416,7 +427,7 @@ export default function ReferralDetail() {
       outcome: "",
       nextStage: null,
       deadReason: null,
-      deadReasonOther: "",
+      deadReasonNote: "",
     },
   });
 
@@ -465,16 +476,12 @@ export default function ReferralDetail() {
       outcome: "",
       nextStage: null,
       deadReason: null,
-      deadReasonOther: "",
+      deadReasonNote: "",
     });
     setLogActivityOpen(true);
   }
 
   function onLogActivity(data: LogActivityData) {
-    const resolvedDeadReason = data.nextStage === "closed dead"
-      ? (data.deadReason === "Other" ? (data.deadReasonOther || "Other") : data.deadReason)
-      : null;
-
     createActivityLog.mutate(
       {
         id,
@@ -496,7 +503,12 @@ export default function ReferralDetail() {
                 data: {
                   nextStage: data.nextStage as Stage,
                   activityLogId: log.id,
-                  ...(resolvedDeadReason ? { deadReason: resolvedDeadReason } : {}),
+                  ...(data.nextStage === "closed dead" && data.deadReason
+                    ? {
+                        deadReason: data.deadReason as "unresponsive" | "timeline too long" | "price mismatch" | "chose another agent" | "other",
+                        ...(data.deadReason === "other" ? { deadReasonNote: data.deadReasonNote ?? undefined } : {}),
+                      }
+                    : {}),
                 },
               },
               {
@@ -1632,6 +1644,9 @@ export default function ReferralDetail() {
                             {new Date(log.loggedAt).toLocaleDateString()} {new Date(log.loggedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                           </span>
                         </div>
+                        {log.loggedByName && (
+                          <p className="text-xs text-muted-foreground mt-0.5">Agent: {log.loggedByName}</p>
+                        )}
                         <p className="text-xs text-foreground mt-0.5">{log.note}</p>
                         <p className="text-xs text-muted-foreground mt-0.5 italic">Outcome: {log.outcome}</p>
                         {log.stageAtTime && (
@@ -1721,21 +1736,21 @@ export default function ReferralDetail() {
                     <FormField control={logActivityForm.control} name="deadReason" render={({ field }) => (
                       <FormItem>
                         <FormLabel>Reason Lead is Dead <span className="text-destructive">*</span></FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value ?? ""}>
+                        <Select onValueChange={v => field.onChange(v as DeadReasonCode)} value={field.value ?? ""}>
                           <FormControl><SelectTrigger><SelectValue placeholder="Select reason" /></SelectTrigger></FormControl>
                           <SelectContent>
-                            {DEAD_REASONS.map(r => (
-                              <SelectItem key={r} value={r}>{r}</SelectItem>
+                            {DEAD_REASON_CODES.map(code => (
+                              <SelectItem key={code} value={code}>{DEAD_REASON_LABELS[code]}</SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
                         <FormMessage />
                       </FormItem>
                     )} />
-                    {logActivityForm.watch("deadReason") === "Other" && (
-                      <FormField control={logActivityForm.control} name="deadReasonOther" render={({ field }) => (
+                    {logActivityForm.watch("deadReason") === "other" && (
+                      <FormField control={logActivityForm.control} name="deadReasonNote" render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Describe reason</FormLabel>
+                          <FormLabel>Describe reason <span className="text-destructive">*</span></FormLabel>
                           <FormControl><Input placeholder="Explain why this lead is dead..." {...field} value={field.value ?? ""} /></FormControl>
                           <FormMessage />
                         </FormItem>
