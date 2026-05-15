@@ -209,7 +209,7 @@ export default function Reminders() {
         contactName: p.contactName,
       }))
     )
-    .filter(s => s.completedAt == null && s.dueDate != null)
+    .filter(s => s.dueDate != null)
     .sort((a, b) => new Date(a.dueDate!).getTime() - new Date(b.dueDate!).getTime());
 
   function handleComplete(id: number) {
@@ -391,13 +391,20 @@ export default function Reminders() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-sm font-semibold text-foreground">{step.title}</p>
-                      {overdue && (
+                      <p className={`text-sm font-semibold ${step.completedAt ? "line-through text-muted-foreground" : "text-foreground"}`}>
+                        {step.title}
+                      </p>
+                      {step.completedAt ? (
+                        <span className="flex items-center gap-1 text-xs text-green-600 font-medium">
+                          <CheckCircle2 className="w-3 h-3" />
+                          Completed
+                        </span>
+                      ) : overdue ? (
                         <span className="flex items-center gap-1 text-xs text-red-600 font-medium">
                           <AlertTriangle className="w-3 h-3" />
                           Overdue
                         </span>
-                      )}
+                      ) : null}
                     </div>
                     <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                       <span className={`flex items-center gap-1 text-xs font-medium ${overdue ? "text-red-600" : "text-muted-foreground"}`}>

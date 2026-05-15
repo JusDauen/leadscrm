@@ -15,6 +15,15 @@ const router: IRouter = Router();
 const DEAD_REASON_ENUM = ["unresponsive", "timeline too long", "price mismatch", "chose another agent", "other"] as const;
 type DeadReason = typeof DEAD_REASON_ENUM[number];
 
+const VALID_TRANSITIONS: Record<string, string[]> = {
+  "initial contact": ["needs assessment"],
+  "needs assessment": ["showing/meeting scheduled"],
+  "showing/meeting scheduled": ["under contract"],
+  "under contract": ["closed won", "closed dead"],
+  "closed won": [],
+  "closed dead": [],
+};
+
 router.get("/referrals/:id/activity-logs", async (req, res): Promise<void> => {
   const params = ListActivityLogsParams.safeParse(req.params);
   if (!params.success) {
@@ -102,6 +111,16 @@ router.post("/referrals/:id/advance-stage", async (req, res): Promise<void> => {
     return;
   }
 
+  // Enforce strict stage transition rules — only one step forward
+  const currentStage = referral.stage ?? "initial contact";
+  const allowedNext = VALID_TRANSITIONS[currentStage] ?? [];
+  if (!allowedNext.includes(nextStage!)) {
+    res.status(400).json({
+      error: `Cannot advance from "${currentStage}" to "${nextStage}". Valid next stage(s): ${allowedNext.length ? allowedNext.join(", ") : "none (terminal stage)"}`,
+    });
+    return;
+  }
+
   // Validate qualifying-timestamp: the activity loggedAt must be on or after the most recent stage change
   const activityTime = new Date(loggedAt);
   const stageBaseline: Date | null = referral.stageChangedAt ?? referral.assignedAt ?? referral.createdAt;
@@ -119,21 +138,7 @@ router.post("/referrals/:id/advance-stage", async (req, res): Promise<void> => {
     if (agent) loggedByName = `${agent.firstName} ${agent.lastName}`;
   }
 
-  // Atomically create the activity log and advance the stage
   const now = new Date();
-
-  const [log] = await db
-    .insert(activityLogsTable)
-    .values({
-      referralId: params.data.id,
-      contactType,
-      loggedAt: activityTime,
-      note,
-      outcome,
-      stageAtTime: referral.stage ?? null,
-      loggedByName,
-    })
-    .returning();
 
   const updateData: Record<string, unknown> = {
     stage: nextStage,
@@ -141,7 +146,7 @@ router.post("/referrals/:id/advance-stage", async (req, res): Promise<void> => {
     updatedAt: now,
   };
 
-  if (referral.stage === "initial contact" && nextStage !== "initial contact" && !referral.firstContactAt) {
+  if (currentStage === "initial contact" && !referral.firstContactAt) {
     updateData.firstContactAt = now;
   }
 
@@ -155,11 +160,29 @@ router.post("/referrals/:id/advance-stage", async (req, res): Promise<void> => {
     updateData.closedAt = now;
   }
 
-  const [updated] = await db
-    .update(referralsTable)
-    .set(updateData)
-    .where(eq(referralsTable.id, params.data.id))
-    .returning();
+  // Atomically create the activity log and advance the stage in a single transaction
+  const { log, updated } = await db.transaction(async (tx) => {
+    const [log] = await tx
+      .insert(activityLogsTable)
+      .values({
+        referralId: params.data.id,
+        contactType,
+        loggedAt: activityTime,
+        note,
+        outcome,
+        stageAtTime: currentStage,
+        loggedByName,
+      })
+      .returning();
+
+    const [updated] = await tx
+      .update(referralsTable)
+      .set(updateData)
+      .where(eq(referralsTable.id, params.data.id))
+      .returning();
+
+    return { log, updated };
+  });
 
   req.log.info({ activityLogId: log.id, newStage: nextStage }, "Stage advanced atomically");
   res.json(await enrichReferral(updated));

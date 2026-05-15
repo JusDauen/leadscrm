@@ -1724,10 +1724,17 @@ export default function ReferralDetail() {
                       <FormControl><SelectTrigger><SelectValue placeholder="Don't advance stage" /></SelectTrigger></FormControl>
                       <SelectContent>
                         <SelectItem value="none">Don't advance stage</SelectItem>
-                        {STAGE_ORDER.filter(s => {
-                          const currentIdx = STAGE_ORDER.indexOf((referral.stage ?? "initial contact") as Stage);
-                          return STAGE_ORDER.indexOf(s) > currentIdx;
-                        }).map(s => (
+                        {(() => {
+                          const VALID_NEXT: Record<string, Stage[]> = {
+                            "initial contact": ["needs assessment"],
+                            "needs assessment": ["showing/meeting scheduled"],
+                            "showing/meeting scheduled": ["under contract"],
+                            "under contract": ["closed won", "closed dead"],
+                            "closed won": [],
+                            "closed dead": [],
+                          };
+                          return (VALID_NEXT[(referral.stage ?? "initial contact")] ?? []);
+                        })().map(s => (
                           <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>
                         ))}
                       </SelectContent>
