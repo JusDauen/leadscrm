@@ -460,7 +460,7 @@ export default function ReferralDetail() {
             data-testid="button-send-acceptance"
           >
             <FileSignature className="w-4 h-4 mr-1.5" />
-            Send Acceptance
+            Send Acceptance Form
           </Button>
           <Button variant="outline" size="sm" onClick={() => setEditOpen(true)} data-testid="button-edit-referral">
             <Edit className="w-4 h-4 mr-1.5" /> Edit

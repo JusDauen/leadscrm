@@ -51,6 +51,19 @@ router.post("/referrals/:id/send-acceptance", async (req, res): Promise<void> =>
     await db.update(referralsTable).set({ tenureMonths: tenure }).where(eq(referralsTable.id, referralId));
   }
 
+  // Block re-sends if this referral has already been accepted
+  const [alreadyAccepted] = await db
+    .select()
+    .from(referralAcceptanceRequestsTable)
+    .where(and(
+      eq(referralAcceptanceRequestsTable.referralId, referralId),
+      eq(referralAcceptanceRequestsTable.status, "accepted"),
+    ));
+  if (alreadyAccepted) {
+    res.status(409).json({ error: "This referral has already been accepted — no new acceptance request can be sent" });
+    return;
+  }
+
   const token = randomUUID();
   const [acceptanceReq] = await db.insert(referralAcceptanceRequestsTable).values({
     referralId,

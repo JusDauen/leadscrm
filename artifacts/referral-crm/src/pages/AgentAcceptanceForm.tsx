@@ -244,8 +244,7 @@ export default function AgentAcceptanceForm() {
             <div className="flex items-center gap-2 text-sm">
               <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
               <span>
-                Tenure: <span className="font-semibold text-foreground">{tenureMonths} months</span>
-                <span className="text-muted-foreground ml-1">(expires {expiryDate})</span>
+                Tenure: <span className="font-semibold text-foreground">{tenureMonths} months from acceptance</span>
               </span>
             </div>
             <div className="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 leading-relaxed">
