@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { Plus, Share2 } from "lucide-react";
+import { Plus, Share2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -479,6 +479,12 @@ export default function Referrals() {
                     {ref.acceptanceStatus === "pending" && (
                       <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border border-amber-200 bg-amber-100 text-amber-700">
                         Awaiting Acceptance
+                      </span>
+                    )}
+                    {ref.assignmentOverdue && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium border border-red-300 bg-red-100 text-red-700">
+                        <AlertTriangle className="w-3 h-3" />
+                        Assignment Overdue
                       </span>
                     )}
                   </div>

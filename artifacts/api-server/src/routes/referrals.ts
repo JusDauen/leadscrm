@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, desc } from "drizzle-orm";
-import { db, referralsTable, contactsTable, feesTable, referralAcceptanceRequestsTable } from "@workspace/db";
+import { db, referralsTable, contactsTable, feesTable, referralAcceptanceRequestsTable, referralAssignmentHistoryTable } from "@workspace/db";
 import {
   CreateReferralBody,
   UpdateReferralBody,
@@ -15,7 +15,23 @@ import {
 
 const router: IRouter = Router();
 
-async function enrichReferral(r: typeof referralsTable.$inferSelect) {
+function businessDaysSince(date: Date): number {
+  const start = new Date(date);
+  start.setHours(0, 0, 0, 0);
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  let count = 0;
+  const d = new Date(start);
+  while (d < now) {
+    d.setDate(d.getDate() + 1);
+    const dow = d.getDay();
+    if (dow !== 0 && dow !== 6) count++;
+    if (count > 365) break;
+  }
+  return count;
+}
+
+export async function enrichReferral(r: typeof referralsTable.$inferSelect) {
   const [source] = await db.select().from(contactsTable).where(eq(contactsTable.id, r.referralSourceId));
   let prospectName = null;
   if (r.prospectId) {
@@ -43,6 +59,13 @@ async function enrichReferral(r: typeof referralsTable.$inferSelect) {
     .where(eq(referralAcceptanceRequestsTable.referralId, r.id))
     .orderBy(desc(referralAcceptanceRequestsTable.createdAt))
     .limit(1);
+
+  const assignmentOverdue =
+    r.leadSource === "internet/e-commerce" &&
+    r.agentId === null &&
+    r.receivedAt !== null &&
+    businessDaysSince(r.receivedAt) >= 3;
+
   return {
     ...r,
     referralSourceName: source ? `${source.firstName} ${source.lastName}` : null,
@@ -56,6 +79,7 @@ async function enrichReferral(r: typeof referralsTable.$inferSelect) {
     priceRangeMax: r.priceRangeMax != null ? parseFloat(r.priceRangeMax) : null,
     feePercent: r.feePercent != null ? parseFloat(r.feePercent) : null,
     acceptanceStatus: latestAcceptance?.status ?? null,
+    assignmentOverdue,
   };
 }
 
@@ -108,7 +132,14 @@ router.post("/referrals", async (req, res): Promise<void> => {
     deadDate: parsed.data.deadDate ? new Date(parsed.data.deadDate) : undefined,
   }).returning();
 
-  // Auto-create referral fee if source contact has defaultFeePercent and deal value is set
+  if (parsed.data.agentId) {
+    await db.insert(referralAssignmentHistoryTable).values({
+      referralId: referral.id,
+      agentId: parsed.data.agentId,
+      action: "assigned",
+    });
+  }
+
   if (referral.dealValue && referral.referralSourceId) {
     const [source] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.referralSourceId));
     if (source?.defaultFeePercent) {
@@ -161,6 +192,15 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  const [existing] = await db.select().from(referralsTable).where(eq(referralsTable.id, params.data.id));
+  if (!existing) {
+    res.status(404).json({ error: "Referral not found" });
+    return;
+  }
+
+  const agentChanging = "agentId" in parsed.data && parsed.data.agentId !== existing.agentId;
+  const newAgentId = agentChanging ? (parsed.data.agentId ?? null) : existing.agentId;
+
   const updateData: Record<string, unknown> = { ...parsed.data, updatedAt: new Date() };
   if (updateData.stage === null) delete updateData.stage;
   if (parsed.data.dealValue != null) updateData.dealValue = String(parsed.data.dealValue);
@@ -172,11 +212,25 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
   if ("contractDate" in parsed.data) updateData.contractDate = parsed.data.contractDate ? new Date(parsed.data.contractDate) : null;
   if ("estClosingDate" in parsed.data) updateData.estClosingDate = parsed.data.estClosingDate ? new Date(parsed.data.estClosingDate) : null;
   if ("receivedAt" in parsed.data) updateData.receivedAt = parsed.data.receivedAt ? new Date(parsed.data.receivedAt) : null;
-  if ("assignedAt" in parsed.data) updateData.assignedAt = parsed.data.assignedAt ? new Date(parsed.data.assignedAt) : null;
   if ("firstContactAt" in parsed.data) updateData.firstContactAt = parsed.data.firstContactAt ? new Date(parsed.data.firstContactAt) : null;
   if ("acceptedAt" in parsed.data) updateData.acceptedAt = parsed.data.acceptedAt ? new Date(parsed.data.acceptedAt) : null;
   if ("projectedCloseDate" in parsed.data) updateData.projectedCloseDate = parsed.data.projectedCloseDate ? new Date(parsed.data.projectedCloseDate) : null;
   if ("deadDate" in parsed.data) updateData.deadDate = parsed.data.deadDate ? new Date(parsed.data.deadDate) : null;
+
+  if (agentChanging) {
+    if (newAgentId !== null) {
+      updateData.assignedAt = new Date();
+      updateData.acceptedAt = null;
+    } else {
+      updateData.assignedAt = null;
+      updateData.acceptedAt = null;
+    }
+    if ("assignedAt" in parsed.data && parsed.data.assignedAt !== undefined) {
+      updateData.assignedAt = parsed.data.assignedAt ? new Date(parsed.data.assignedAt) : null;
+    }
+  } else {
+    if ("assignedAt" in parsed.data) updateData.assignedAt = parsed.data.assignedAt ? new Date(parsed.data.assignedAt) : null;
+  }
 
   const [referral] = await db
     .update(referralsTable)
@@ -187,6 +241,23 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
   if (!referral) {
     res.status(404).json({ error: "Referral not found" });
     return;
+  }
+
+  if (agentChanging) {
+    const prevAgent = existing.agentId;
+    const nextAgent = newAgentId;
+    if (prevAgent && nextAgent) {
+      await db.insert(referralAssignmentHistoryTable).values([
+        { referralId: params.data.id, agentId: prevAgent, action: "reassigned" },
+        { referralId: params.data.id, agentId: nextAgent, action: "assigned" },
+      ]);
+    } else if (!prevAgent && nextAgent) {
+      await db.insert(referralAssignmentHistoryTable).values({
+        referralId: params.data.id,
+        agentId: nextAgent,
+        action: "assigned",
+      });
+    }
   }
 
   res.json(UpdateReferralResponse.parse(await enrichReferral(referral)));

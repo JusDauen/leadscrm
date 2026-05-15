@@ -11,6 +11,7 @@ import {
   ListChecks,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useGetNotificationUnreadCount, getGetNotificationUnreadCountQueryKey } from "@workspace/api-client-react";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -25,6 +26,10 @@ const navItems = [
 
 export function Sidebar() {
   const [location] = useLocation();
+  const { data: notifCount } = useGetNotificationUnreadCount({
+    query: { queryKey: getGetNotificationUnreadCountQueryKey(), refetchInterval: 30_000 },
+  });
+  const pendingCount = notifCount?.count ?? 0;
 
   return (
     <aside className="flex flex-col w-60 min-h-screen bg-sidebar border-r border-sidebar-border shrink-0">
@@ -41,6 +46,7 @@ export function Sidebar() {
       <nav className="flex-1 px-3 py-4 space-y-0.5">
         {navItems.map(({ href, label, icon: Icon }) => {
           const isActive = href === "/" ? location === "/" : location.startsWith(href);
+          const showBadge = href === "/referrals" && pendingCount > 0;
           return (
             <Link key={href} href={href}>
               <div
@@ -53,7 +59,12 @@ export function Sidebar() {
                 )}
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                {label}
+                <span className="flex-1">{label}</span>
+                {showBadge && (
+                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none">
+                    {pendingCount > 99 ? "99+" : pendingCount}
+                  </span>
+                )}
               </div>
             </Link>
           );

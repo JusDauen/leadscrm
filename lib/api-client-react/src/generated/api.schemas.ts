@@ -421,6 +421,56 @@ export interface Referral {
    * @nullable
    */
   acceptanceStatus?: ReferralAcceptanceStatus;
+  /** True if this is an internet/e-commerce lead received 3+ business days ago with no agent assigned */
+  assignmentOverdue?: boolean;
+}
+
+export type AssignmentHistoryRecordAction =
+  (typeof AssignmentHistoryRecordAction)[keyof typeof AssignmentHistoryRecordAction];
+
+export const AssignmentHistoryRecordAction = {
+  assigned: "assigned",
+  accepted: "accepted",
+  declined: "declined",
+  reassigned: "reassigned",
+} as const;
+
+export interface AssignmentHistoryRecord {
+  id: number;
+  referralId: number;
+  agentId: number;
+  /** @nullable */
+  agentName?: string | null;
+  /** @nullable */
+  assignedByContactId?: number | null;
+  /** @nullable */
+  assignedByName?: string | null;
+  action: AssignmentHistoryRecordAction;
+  /** @nullable */
+  reason?: string | null;
+  createdAt: string;
+}
+
+export interface DeclineAssignmentInput {
+  /** Why the agent is declining this assignment */
+  reason: string;
+}
+
+export interface NotificationCount {
+  count: number;
+}
+
+export interface NotificationItem {
+  id: number;
+  title: string;
+  agentId: number;
+  /** @nullable */
+  agentName?: string | null;
+  /** @nullable */
+  assignedAt?: string | null;
+  /** @nullable */
+  leadSource?: string | null;
+  createdAt: string;
 }
 
 export type ReferralInputStatus =

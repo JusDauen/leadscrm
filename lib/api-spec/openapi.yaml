@@ -31,6 +31,10 @@ tags:
     description: Multi-step follow-up plans
   - name: emails
     description: Email sending via Resend
+  - name: assignment
+    description: In-app assignment accept/decline and history
+  - name: notifications
+    description: Assignment notification counts and list
 
 paths:
   /healthz:
@@ -345,6 +349,105 @@ paths:
       responses:
         "204":
           description: Deleted
+
+  # ---- ASSIGNMENT ENGINE ----
+  /referrals/{id}/assignment-history:
+    get:
+      operationId: listAssignmentHistory
+      tags: [assignment]
+      summary: List assignment history for a referral
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Assignment history records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssignmentHistoryRecord"
+
+  /referrals/{id}/accept-assignment:
+    post:
+      operationId: acceptAssignment
+      tags: [assignment]
+      summary: Accept the in-app assignment (agent action)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Assignment accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Referral"
+        "404":
+          description: Referral not found or not assigned
+
+  /referrals/{id}/decline-assignment:
+    post:
+      operationId: declineAssignment
+      tags: [assignment]
+      summary: Decline the in-app assignment (agent action)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeclineAssignmentInput"
+      responses:
+        "200":
+          description: Assignment declined, referral returned to unassigned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Referral"
+        "404":
+          description: Referral not found
+
+  # ---- NOTIFICATIONS ----
+  /notifications/unread-count:
+    get:
+      operationId: getNotificationUnreadCount
+      tags: [notifications]
+      summary: Count of referrals assigned but not yet accepted
+      responses:
+        "200":
+          description: Unread notification count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationCount"
+
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      summary: List referrals assigned but not yet accepted (pending in-app acceptance)
+      responses:
+        "200":
+          description: List of pending assignment notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NotificationItem"
 
   # ---- AGENT UPDATE REQUESTS ----
   /referrals/{id}/update-requests:
@@ -1617,6 +1720,70 @@ components:
           type: ["string", "null"]
           enum: [pending, accepted, null]
           description: Status of the most recent acceptance request for this referral
+        assignmentOverdue:
+          type: boolean
+          description: True if this is an internet/e-commerce lead received 3+ business days ago with no agent assigned
+
+    AssignmentHistoryRecord:
+      type: object
+      required: [id, referralId, agentId, action, createdAt]
+      properties:
+        id:
+          type: integer
+        referralId:
+          type: integer
+        agentId:
+          type: integer
+        agentName:
+          type: ["string", "null"]
+        assignedByContactId:
+          type: ["integer", "null"]
+        assignedByName:
+          type: ["string", "null"]
+        action:
+          type: string
+          enum: [assigned, accepted, declined, reassigned]
+        reason:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    DeclineAssignmentInput:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          description: Why the agent is declining this assignment
+
+    NotificationCount:
+      type: object
+      required: [count]
+      properties:
+        count:
+          type: integer
+
+    NotificationItem:
+      type: object
+      required: [id, title, agentId, createdAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        agentId:
+          type: integer
+        agentName:
+          type: ["string", "null"]
+        assignedAt:
+          type: ["string", "null"]
+          format: date-time
+        leadSource:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
 
     ReferralInput:
       type: object

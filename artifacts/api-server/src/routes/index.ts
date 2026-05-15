@@ -13,6 +13,8 @@ import followUpPlansRouter from "./followUpPlans";
 import emailsRouter from "./emails";
 import smsRouter from "./sms";
 import planTemplatesRouter from "./planTemplates";
+import assignmentsRouter from "./assignments";
+import notificationsRouter from "./notifications";
 
 const router: IRouter = Router();
 
@@ -30,5 +32,7 @@ router.use(followUpPlansRouter);
 router.use(emailsRouter);
 router.use(smsRouter);
 router.use(planTemplatesRouter);
+router.use(assignmentsRouter);
+router.use(notificationsRouter);
 
 export default router;

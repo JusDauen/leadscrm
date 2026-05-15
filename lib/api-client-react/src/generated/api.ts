@@ -24,6 +24,7 @@ import type {
   AgentUpdate,
   AgentUpdateSubmission,
   AssignPlanTemplateInput,
+  AssignmentHistoryRecord,
   Communication,
   CommunicationInput,
   CommunicationUpdate,
@@ -32,6 +33,7 @@ import type {
   ContactInput,
   ContactUpdate,
   DashboardSummary,
+  DeclineAssignmentInput,
   Fee,
   FeeInput,
   FeeSummary,
@@ -47,6 +49,8 @@ import type {
   ListOfficesParams,
   ListReferralsParams,
   ListRemindersParams,
+  NotificationCount,
+  NotificationItem,
   Office,
   OfficeInput,
   OfficeUpdate,
@@ -1467,6 +1471,419 @@ export const useDeleteReferral = <
 > => {
   return useMutation(getDeleteReferralMutationOptions(options));
 };
+
+/**
+ * @summary List assignment history for a referral
+ */
+export const getListAssignmentHistoryUrl = (id: number) => {
+  return `/api/referrals/${id}/assignment-history`;
+};
+
+export const listAssignmentHistory = async (
+  id: number,
+  options?: RequestInit,
+): Promise<AssignmentHistoryRecord[]> => {
+  return customFetch<AssignmentHistoryRecord[]>(
+    getListAssignmentHistoryUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListAssignmentHistoryQueryKey = (id: number) => {
+  return [`/api/referrals/${id}/assignment-history`] as const;
+};
+
+export const getListAssignmentHistoryQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAssignmentHistory>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAssignmentHistory>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListAssignmentHistoryQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listAssignmentHistory>>
+  > = ({ signal }) => listAssignmentHistory(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAssignmentHistory>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAssignmentHistoryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAssignmentHistory>>
+>;
+export type ListAssignmentHistoryQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List assignment history for a referral
+ */
+
+export function useListAssignmentHistory<
+  TData = Awaited<ReturnType<typeof listAssignmentHistory>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAssignmentHistory>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAssignmentHistoryQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Accept the in-app assignment (agent action)
+ */
+export const getAcceptAssignmentUrl = (id: number) => {
+  return `/api/referrals/${id}/accept-assignment`;
+};
+
+export const acceptAssignment = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Referral> => {
+  return customFetch<Referral>(getAcceptAssignmentUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAcceptAssignmentMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof acceptAssignment>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof acceptAssignment>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["acceptAssignment"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof acceptAssignment>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return acceptAssignment(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AcceptAssignmentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof acceptAssignment>>
+>;
+
+export type AcceptAssignmentMutationError = ErrorType<void>;
+
+/**
+ * @summary Accept the in-app assignment (agent action)
+ */
+export const useAcceptAssignment = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof acceptAssignment>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof acceptAssignment>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getAcceptAssignmentMutationOptions(options));
+};
+
+/**
+ * @summary Decline the in-app assignment (agent action)
+ */
+export const getDeclineAssignmentUrl = (id: number) => {
+  return `/api/referrals/${id}/decline-assignment`;
+};
+
+export const declineAssignment = async (
+  id: number,
+  declineAssignmentInput: DeclineAssignmentInput,
+  options?: RequestInit,
+): Promise<Referral> => {
+  return customFetch<Referral>(getDeclineAssignmentUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(declineAssignmentInput),
+  });
+};
+
+export const getDeclineAssignmentMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof declineAssignment>>,
+    TError,
+    { id: number; data: BodyType<DeclineAssignmentInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof declineAssignment>>,
+  TError,
+  { id: number; data: BodyType<DeclineAssignmentInput> },
+  TContext
+> => {
+  const mutationKey = ["declineAssignment"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof declineAssignment>>,
+    { id: number; data: BodyType<DeclineAssignmentInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return declineAssignment(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeclineAssignmentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof declineAssignment>>
+>;
+export type DeclineAssignmentMutationBody = BodyType<DeclineAssignmentInput>;
+export type DeclineAssignmentMutationError = ErrorType<void>;
+
+/**
+ * @summary Decline the in-app assignment (agent action)
+ */
+export const useDeclineAssignment = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof declineAssignment>>,
+    TError,
+    { id: number; data: BodyType<DeclineAssignmentInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof declineAssignment>>,
+  TError,
+  { id: number; data: BodyType<DeclineAssignmentInput> },
+  TContext
+> => {
+  return useMutation(getDeclineAssignmentMutationOptions(options));
+};
+
+/**
+ * @summary Count of referrals assigned but not yet accepted
+ */
+export const getGetNotificationUnreadCountUrl = () => {
+  return `/api/notifications/unread-count`;
+};
+
+export const getNotificationUnreadCount = async (
+  options?: RequestInit,
+): Promise<NotificationCount> => {
+  return customFetch<NotificationCount>(getGetNotificationUnreadCountUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetNotificationUnreadCountQueryKey = () => {
+  return [`/api/notifications/unread-count`] as const;
+};
+
+export const getGetNotificationUnreadCountQueryOptions = <
+  TData = Awaited<ReturnType<typeof getNotificationUnreadCount>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getNotificationUnreadCount>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetNotificationUnreadCountQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getNotificationUnreadCount>>
+  > = ({ signal }) => getNotificationUnreadCount({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getNotificationUnreadCount>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetNotificationUnreadCountQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getNotificationUnreadCount>>
+>;
+export type GetNotificationUnreadCountQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Count of referrals assigned but not yet accepted
+ */
+
+export function useGetNotificationUnreadCount<
+  TData = Awaited<ReturnType<typeof getNotificationUnreadCount>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getNotificationUnreadCount>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetNotificationUnreadCountQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List referrals assigned but not yet accepted (pending in-app acceptance)
+ */
+export const getListNotificationsUrl = () => {
+  return `/api/notifications`;
+};
+
+export const listNotifications = async (
+  options?: RequestInit,
+): Promise<NotificationItem[]> => {
+  return customFetch<NotificationItem[]>(getListNotificationsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListNotificationsQueryKey = () => {
+  return [`/api/notifications`] as const;
+};
+
+export const getListNotificationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listNotifications>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listNotifications>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListNotificationsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listNotifications>>
+  > = ({ signal }) => listNotifications({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listNotifications>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListNotificationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listNotifications>>
+>;
+export type ListNotificationsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List referrals assigned but not yet accepted (pending in-app acceptance)
+ */
+
+export function useListNotifications<
+  TData = Awaited<ReturnType<typeof listNotifications>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listNotifications>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListNotificationsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary List update requests for a referral

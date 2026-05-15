@@ -121,4 +121,6 @@ export interface Referral {
    * @nullable
    */
   acceptanceStatus?: ReferralAcceptanceStatus;
+  /** True if this is an internet/e-commerce lead received 3+ business days ago with no agent assigned */
+  assignmentOverdue?: boolean;
 }

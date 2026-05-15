@@ -337,6 +337,12 @@ export const ListReferralsResponseItem = zod.object({
     .union([zod.literal("pending"), zod.literal("accepted"), zod.literal(null)])
     .nullish()
     .describe("Status of the most recent acceptance request for this referral"),
+  assignmentOverdue: zod
+    .boolean()
+    .optional()
+    .describe(
+      "True if this is an internet\/e-commerce lead received 3+ business days ago with no agent assigned",
+    ),
 });
 export const ListReferralsResponse = zod.array(ListReferralsResponseItem);
 
@@ -502,6 +508,12 @@ export const GetReferralResponse = zod.object({
     .union([zod.literal("pending"), zod.literal("accepted"), zod.literal(null)])
     .nullish()
     .describe("Status of the most recent acceptance request for this referral"),
+  assignmentOverdue: zod
+    .boolean()
+    .optional()
+    .describe(
+      "True if this is an internet\/e-commerce lead received 3+ business days ago with no agent assigned",
+    ),
 });
 
 /**
@@ -676,6 +688,12 @@ export const UpdateReferralResponse = zod.object({
     .union([zod.literal("pending"), zod.literal("accepted"), zod.literal(null)])
     .nullish()
     .describe("Status of the most recent acceptance request for this referral"),
+  assignmentOverdue: zod
+    .boolean()
+    .optional()
+    .describe(
+      "True if this is an internet\/e-commerce lead received 3+ business days ago with no agent assigned",
+    ),
 });
 
 /**
@@ -684,6 +702,257 @@ export const UpdateReferralResponse = zod.object({
 export const DeleteReferralParams = zod.object({
   id: zod.coerce.number(),
 });
+
+/**
+ * @summary List assignment history for a referral
+ */
+export const ListAssignmentHistoryParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListAssignmentHistoryResponseItem = zod.object({
+  id: zod.number(),
+  referralId: zod.number(),
+  agentId: zod.number(),
+  agentName: zod.string().nullish(),
+  assignedByContactId: zod.number().nullish(),
+  assignedByName: zod.string().nullish(),
+  action: zod.enum(["assigned", "accepted", "declined", "reassigned"]),
+  reason: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListAssignmentHistoryResponse = zod.array(
+  ListAssignmentHistoryResponseItem,
+);
+
+/**
+ * @summary Accept the in-app assignment (agent action)
+ */
+export const AcceptAssignmentParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AcceptAssignmentResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  status: zod.enum(["pending", "active", "closed", "lost"]),
+  leadSource: zod
+    .union([
+      zod.literal("brand website"),
+      zod.literal("corporate relocation/RMC"),
+      zod.literal("affinity partner"),
+      zod.literal("broker-to-broker referral"),
+      zod.literal("internet/e-commerce"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  leadType: zod
+    .union([
+      zod.literal("buyer"),
+      zod.literal("seller"),
+      zod.literal("renter"),
+      zod.literal("relocation"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  stage: zod.enum([
+    "initial contact",
+    "needs assessment",
+    "showing/meeting scheduled",
+    "under contract",
+    "closed won",
+    "closed dead",
+  ]),
+  feePercent: zod.number().nullish(),
+  originMarket: zod.string().nullish(),
+  destinationMarket: zod.string().nullish(),
+  timeline: zod.string().nullish(),
+  receivedAt: zod.coerce.date().nullish(),
+  assignedAt: zod.coerce.date().nullish(),
+  firstContactAt: zod.coerce.date().nullish(),
+  acceptedAt: zod.coerce.date().nullish(),
+  projectedCloseDate: zod.coerce.date().nullish(),
+  deadDate: zod.coerce.date().nullish(),
+  referralSourceId: zod.number(),
+  prospectId: zod.number().nullish(),
+  agentId: zod.number().nullish(),
+  dealValue: zod.number().nullish(),
+  closedAt: zod.coerce.date().nullish(),
+  notes: zod.string().nullish(),
+  clientType: zod
+    .union([zod.literal("buyer"), zod.literal("seller"), zod.literal(null)])
+    .nullish(),
+  clientFirstName: zod.string().nullish(),
+  clientLastName: zod.string().nullish(),
+  partnerName: zod.string().nullish(),
+  clientPhone: zod.string().nullish(),
+  clientEmail: zod.string().nullish(),
+  propertyAddress: zod.string().nullish(),
+  priceRangeMin: zod.number().nullish(),
+  priceRangeMax: zod.number().nullish(),
+  desiredArea: zod.string().nullish(),
+  transactionAddress: zod.string().nullish(),
+  fileNumber: zod.string().nullish(),
+  referralType: zod.string().nullish(),
+  w9OnFile: zod.boolean().nullish(),
+  contractDate: zod.coerce.date().nullish(),
+  estClosingDate: zod.coerce.date().nullish(),
+  listPrice: zod.number().nullish(),
+  preferredMortgageCo: zod.string().nullish(),
+  actualMortgageCo: zod.string().nullish(),
+  preferredTitleCo: zod.string().nullish(),
+  actualTitleCo: zod.string().nullish(),
+  preferredEscrowCo: zod.string().nullish(),
+  actualEscrowCo: zod.string().nullish(),
+  specialInstructions: zod.string().nullish(),
+  tenureMonths: zod.number().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date().optional(),
+  referralSourceName: zod.string().nullish(),
+  prospectName: zod.string().nullish(),
+  agentName: zod.string().nullish(),
+  agentOfficeName: zod.string().nullish(),
+  agentBrand: zod.string().nullish(),
+  acceptanceStatus: zod
+    .union([zod.literal("pending"), zod.literal("accepted"), zod.literal(null)])
+    .nullish()
+    .describe("Status of the most recent acceptance request for this referral"),
+  assignmentOverdue: zod
+    .boolean()
+    .optional()
+    .describe(
+      "True if this is an internet\/e-commerce lead received 3+ business days ago with no agent assigned",
+    ),
+});
+
+/**
+ * @summary Decline the in-app assignment (agent action)
+ */
+export const DeclineAssignmentParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const DeclineAssignmentBody = zod.object({
+  reason: zod.string().describe("Why the agent is declining this assignment"),
+});
+
+export const DeclineAssignmentResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  status: zod.enum(["pending", "active", "closed", "lost"]),
+  leadSource: zod
+    .union([
+      zod.literal("brand website"),
+      zod.literal("corporate relocation/RMC"),
+      zod.literal("affinity partner"),
+      zod.literal("broker-to-broker referral"),
+      zod.literal("internet/e-commerce"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  leadType: zod
+    .union([
+      zod.literal("buyer"),
+      zod.literal("seller"),
+      zod.literal("renter"),
+      zod.literal("relocation"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  stage: zod.enum([
+    "initial contact",
+    "needs assessment",
+    "showing/meeting scheduled",
+    "under contract",
+    "closed won",
+    "closed dead",
+  ]),
+  feePercent: zod.number().nullish(),
+  originMarket: zod.string().nullish(),
+  destinationMarket: zod.string().nullish(),
+  timeline: zod.string().nullish(),
+  receivedAt: zod.coerce.date().nullish(),
+  assignedAt: zod.coerce.date().nullish(),
+  firstContactAt: zod.coerce.date().nullish(),
+  acceptedAt: zod.coerce.date().nullish(),
+  projectedCloseDate: zod.coerce.date().nullish(),
+  deadDate: zod.coerce.date().nullish(),
+  referralSourceId: zod.number(),
+  prospectId: zod.number().nullish(),
+  agentId: zod.number().nullish(),
+  dealValue: zod.number().nullish(),
+  closedAt: zod.coerce.date().nullish(),
+  notes: zod.string().nullish(),
+  clientType: zod
+    .union([zod.literal("buyer"), zod.literal("seller"), zod.literal(null)])
+    .nullish(),
+  clientFirstName: zod.string().nullish(),
+  clientLastName: zod.string().nullish(),
+  partnerName: zod.string().nullish(),
+  clientPhone: zod.string().nullish(),
+  clientEmail: zod.string().nullish(),
+  propertyAddress: zod.string().nullish(),
+  priceRangeMin: zod.number().nullish(),
+  priceRangeMax: zod.number().nullish(),
+  desiredArea: zod.string().nullish(),
+  transactionAddress: zod.string().nullish(),
+  fileNumber: zod.string().nullish(),
+  referralType: zod.string().nullish(),
+  w9OnFile: zod.boolean().nullish(),
+  contractDate: zod.coerce.date().nullish(),
+  estClosingDate: zod.coerce.date().nullish(),
+  listPrice: zod.number().nullish(),
+  preferredMortgageCo: zod.string().nullish(),
+  actualMortgageCo: zod.string().nullish(),
+  preferredTitleCo: zod.string().nullish(),
+  actualTitleCo: zod.string().nullish(),
+  preferredEscrowCo: zod.string().nullish(),
+  actualEscrowCo: zod.string().nullish(),
+  specialInstructions: zod.string().nullish(),
+  tenureMonths: zod.number().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date().optional(),
+  referralSourceName: zod.string().nullish(),
+  prospectName: zod.string().nullish(),
+  agentName: zod.string().nullish(),
+  agentOfficeName: zod.string().nullish(),
+  agentBrand: zod.string().nullish(),
+  acceptanceStatus: zod
+    .union([zod.literal("pending"), zod.literal("accepted"), zod.literal(null)])
+    .nullish()
+    .describe("Status of the most recent acceptance request for this referral"),
+  assignmentOverdue: zod
+    .boolean()
+    .optional()
+    .describe(
+      "True if this is an internet\/e-commerce lead received 3+ business days ago with no agent assigned",
+    ),
+});
+
+/**
+ * @summary Count of referrals assigned but not yet accepted
+ */
+export const GetNotificationUnreadCountResponse = zod.object({
+  count: zod.number(),
+});
+
+/**
+ * @summary List referrals assigned but not yet accepted (pending in-app acceptance)
+ */
+export const ListNotificationsResponseItem = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  agentId: zod.number(),
+  agentName: zod.string().nullish(),
+  assignedAt: zod.coerce.date().nullish(),
+  leadSource: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListNotificationsResponse = zod.array(
+  ListNotificationsResponseItem,
+);
 
 /**
  * @summary List update requests for a referral
