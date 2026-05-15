@@ -166,6 +166,102 @@ type FeeFormData = z.infer<typeof feeSchema>;
 type EditFormData = z.infer<typeof editSchema>;
 type RequestUpdateData = z.infer<typeof requestUpdateSchema>;
 
+interface AgentPickerPanelProps {
+  contacts: { id: number; firstName: string; lastName: string; type: string; officeId?: number | null }[] | undefined;
+  offices: { id: number; name: string; brand: string }[] | undefined;
+  officeFilter: string;
+  brandFilter: string;
+  agentSearch: string;
+  onOfficeFilter: (v: string) => void;
+  onBrandFilter: (v: string) => void;
+  onSearch: (v: string) => void;
+  onSelect: (c: { id: number; firstName: string; lastName: string }) => void;
+  isPending: boolean;
+}
+
+function AgentPickerPanel({
+  contacts, offices, officeFilter, brandFilter, agentSearch,
+  onOfficeFilter, onBrandFilter, onSearch, onSelect, isPending,
+}: AgentPickerPanelProps) {
+  const filtered = (contacts ?? [])
+    .filter(c => c.type === "agent")
+    .filter(c => officeFilter === "all" || String(c.officeId) === officeFilter)
+    .filter(c => {
+      if (brandFilter === "all") return true;
+      if (officeFilter !== "all") return true;
+      const agentOffice = offices?.find(o => o.id === c.officeId);
+      return agentOffice?.brand === brandFilter;
+    })
+    .filter(c => {
+      if (!agentSearch.trim()) return true;
+      const full = `${c.firstName} ${c.lastName}`.toLowerCase();
+      return full.includes(agentSearch.toLowerCase());
+    });
+
+  return (
+    <div className="mt-3 space-y-3 border-t border-border pt-3">
+      <input
+        type="text"
+        className="w-full h-8 rounded-md border border-input bg-background px-3 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+        placeholder="Search agent by name…"
+        value={agentSearch}
+        onChange={e => onSearch(e.target.value)}
+      />
+      <div className="flex gap-3 flex-wrap">
+        <div className="flex-1 min-w-[130px]">
+          <Select value={brandFilter} onValueChange={onBrandFilter}>
+            <SelectTrigger className="h-8 text-xs">
+              <SelectValue placeholder="All brands" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All brands</SelectItem>
+              <SelectItem value="CB">CB</SelectItem>
+              <SelectItem value="C21">C21</SelectItem>
+              <SelectItem value="SIR">SIR</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex-1 min-w-[150px]">
+          <Select value={officeFilter} onValueChange={onOfficeFilter}>
+            <SelectTrigger className="h-8 text-xs">
+              <SelectValue placeholder="All offices" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All offices</SelectItem>
+              {(offices ?? [])
+                .filter(o => brandFilter === "all" || o.brand === brandFilter)
+                .map(o => (
+                  <SelectItem key={o.id} value={String(o.id)}>{o.name}</SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div className="max-h-52 overflow-y-auto space-y-0.5">
+        {filtered.length === 0 ? (
+          <p className="text-xs text-muted-foreground text-center py-4">No agents match</p>
+        ) : filtered.map(c => {
+          const office = offices?.find(o => o.id === c.officeId);
+          return (
+            <button
+              key={c.id}
+              className="w-full text-left px-3 py-2 rounded-md text-sm hover:bg-accent transition-colors flex items-center gap-2 disabled:opacity-60"
+              onClick={() => onSelect(c)}
+              disabled={isPending}
+            >
+              <UserCheck className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              <span className="font-medium">{c.firstName} {c.lastName}</span>
+              {office && (
+                <span className="text-xs text-muted-foreground ml-auto">{office.name} · {office.brand}</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function getUpdateFormUrl(token: string) {
   const base = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
   return `${base}/update/${token}`;
@@ -204,6 +300,7 @@ export default function ReferralDetail() {
   const [officeFilter, setOfficeFilter] = useState<string>("all");
   const [brandFilter, setBrandFilter] = useState<string>("all");
   const [showAssignPanel, setShowAssignPanel] = useState(false);
+  const [agentSearch, setAgentSearch] = useState("");
 
   const { data: referral, isLoading } = useGetReferral(id, {
     query: { enabled: !!id, queryKey: getGetReferralQueryKey(id) },
@@ -780,6 +877,15 @@ export default function ReferralDetail() {
                 )}
               </div>
               <div className="flex gap-2 shrink-0 flex-wrap justify-end">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={() => { setShowAssignPanel(v => !v); setAgentSearch(""); }}
+                >
+                  <Filter className="w-3 h-3 mr-1" />
+                  {showAssignPanel ? "Hide" : "Reassign"}
+                </Button>
                 {!referral.acceptedAt && (
                   <Button
                     size="sm"
@@ -814,6 +920,30 @@ export default function ReferralDetail() {
                 </Button>
               </div>
             </div>
+            {showAssignPanel && <AgentPickerPanel
+              contacts={contacts}
+              offices={offices}
+              officeFilter={officeFilter}
+              brandFilter={brandFilter}
+              agentSearch={agentSearch}
+              onOfficeFilter={setOfficeFilter}
+              onBrandFilter={v => { setBrandFilter(v); setOfficeFilter("all"); }}
+              onSearch={setAgentSearch}
+              onSelect={c => {
+                updateReferral.mutate({ id, data: { agentId: c.id } }, {
+                  onSuccess: () => {
+                    queryClient.invalidateQueries({ queryKey: getGetReferralQueryKey(id) });
+                    queryClient.invalidateQueries({ queryKey: getListAssignmentHistoryQueryKey(id) });
+                    queryClient.invalidateQueries({ queryKey: getGetNotificationUnreadCountQueryKey() });
+                    setShowAssignPanel(false);
+                    setAgentSearch("");
+                    toast({ title: `Reassigned to ${c.firstName} ${c.lastName}` });
+                  },
+                  onError: () => toast({ title: "Reassignment failed", variant: "destructive" }),
+                });
+              }}
+              isPending={updateReferral.isPending}
+            />}
           </CardContent>
         </Card>
       ) : (
@@ -832,83 +962,29 @@ export default function ReferralDetail() {
                 {showAssignPanel ? "Hide Panel" : "Assign Agent"}
               </Button>
             </div>
-            {showAssignPanel && (
-              <div className="mt-4 space-y-3 border-t border-border pt-3">
-                <div className="flex gap-3 flex-wrap">
-                  <div className="flex-1 min-w-[140px]">
-                    <label className="text-xs font-medium text-muted-foreground mb-1 block">Brand</label>
-                    <Select value={brandFilter} onValueChange={v => { setBrandFilter(v); setOfficeFilter("all"); }}>
-                      <SelectTrigger className="h-8 text-xs">
-                        <SelectValue placeholder="All brands" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All brands</SelectItem>
-                        <SelectItem value="CB">Coldwell Banker (CB)</SelectItem>
-                        <SelectItem value="C21">Century 21 (C21)</SelectItem>
-                        <SelectItem value="SIR">Sotheby's (SIR)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex-1 min-w-[160px]">
-                    <label className="text-xs font-medium text-muted-foreground mb-1 block">Office</label>
-                    <Select value={officeFilter} onValueChange={setOfficeFilter}>
-                      <SelectTrigger className="h-8 text-xs">
-                        <SelectValue placeholder="All offices" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All offices</SelectItem>
-                        {offices
-                          ?.filter(o => brandFilter === "all" || o.brand === brandFilter)
-                          .map(o => (
-                            <SelectItem key={o.id} value={String(o.id)}>{o.name}</SelectItem>
-                          ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <div className="max-h-52 overflow-y-auto space-y-1">
-                  {contacts
-                    ?.filter(c => c.type === "agent")
-                    .filter(c => officeFilter === "all" || String(c.officeId) === officeFilter)
-                    .filter(c => {
-                      if (brandFilter === "all") return true;
-                      if (officeFilter !== "all") return true;
-                      const agentOffice = offices?.find(o => o.id === c.officeId);
-                      return agentOffice?.brand === brandFilter;
-                    })
-                    .map(c => (
-                      <button
-                        key={c.id}
-                        className="w-full text-left px-3 py-2 rounded-md text-sm hover:bg-accent transition-colors flex items-center gap-2"
-                        onClick={() => {
-                          updateReferral.mutate({ id, data: { agentId: c.id } }, {
-                            onSuccess: () => {
-                              queryClient.invalidateQueries({ queryKey: getGetReferralQueryKey(id) });
-                              queryClient.invalidateQueries({ queryKey: getListAssignmentHistoryQueryKey(id) });
-                              setShowAssignPanel(false);
-                              toast({ title: `Assigned to ${c.firstName} ${c.lastName}` });
-                            },
-                            onError: () => toast({ title: "Assignment failed", variant: "destructive" }),
-                          });
-                        }}
-                        disabled={updateReferral.isPending}
-                      >
-                        <UserCheck className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                        <span className="font-medium">{c.firstName} {c.lastName}</span>
-                        {(() => {
-                          const office = offices?.find(o => o.id === c.officeId);
-                          return office ? (
-                            <span className="text-xs text-muted-foreground ml-auto">{office.name} · {office.brand}</span>
-                          ) : null;
-                        })()}
-                      </button>
-                    ))}
-                  {contacts?.filter(c => c.type === "agent").length === 0 && (
-                    <p className="text-xs text-muted-foreground text-center py-4">No agents found</p>
-                  )}
-                </div>
-              </div>
-            )}
+            {showAssignPanel && <AgentPickerPanel
+              contacts={contacts}
+              offices={offices}
+              officeFilter={officeFilter}
+              brandFilter={brandFilter}
+              agentSearch={agentSearch}
+              onOfficeFilter={setOfficeFilter}
+              onBrandFilter={v => { setBrandFilter(v); setOfficeFilter("all"); }}
+              onSearch={setAgentSearch}
+              onSelect={c => {
+                updateReferral.mutate({ id, data: { agentId: c.id } }, {
+                  onSuccess: () => {
+                    queryClient.invalidateQueries({ queryKey: getGetReferralQueryKey(id) });
+                    queryClient.invalidateQueries({ queryKey: getListAssignmentHistoryQueryKey(id) });
+                    queryClient.invalidateQueries({ queryKey: getGetNotificationUnreadCountQueryKey() });
+                    setShowAssignPanel(false);
+                    toast({ title: `Assigned to ${c.firstName} ${c.lastName}` });
+                  },
+                  onError: () => toast({ title: "Assignment failed", variant: "destructive" }),
+                });
+              }}
+              isPending={updateReferral.isPending}
+            />}
           </CardContent>
         </Card>
       )}
@@ -1397,32 +1473,9 @@ export default function ReferralDetail() {
                     <FormMessage /></FormItem>
                 )} />
               </div>
-              <FormField control={editForm.control} name="agentId" render={({ field }) => (
-                <FormItem><FormLabel>Assigned Agent</FormLabel>
-                  <Select
-                    onValueChange={v => field.onChange(v === "none" ? null : Number(v))}
-                    value={field.value ? String(field.value) : "none"}
-                  >
-                    <FormControl>
-                      <SelectTrigger data-testid="select-edit-agent">
-                        <SelectValue placeholder="No agent assigned" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="none">No agent</SelectItem>
-                      {agents.map(a => (
-                        <SelectItem key={a.id} value={String(a.id)}>{a.firstName} {a.lastName}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                  {agents.length === 0 && (
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Add contacts with type "Agent" to assign them here
-                    </p>
-                  )}
-                </FormItem>
-              )} />
+              <div className="rounded-md bg-muted/40 border border-border px-3 py-2.5 text-xs text-muted-foreground">
+                To assign or reassign an agent, use the <span className="font-semibold text-foreground">Assign Agent</span> / <span className="font-semibold text-foreground">Reassign</span> panel on the referral page (with brand and office filters).
+              </div>
               <FormField control={editForm.control} name="tenureMonths" render={({ field }) => (
                 <FormItem><FormLabel>Tenure (months)</FormLabel>
                   <FormControl><Input type="number" min={1} max={120} {...field} value={field.value ?? 24} onChange={e => field.onChange(e.target.value === "" ? 24 : Number(e.target.value))} /></FormControl>

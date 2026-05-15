@@ -16,6 +16,7 @@ import AgentUpdateForm from "@/pages/AgentUpdateForm";
 import AgentAcceptanceForm from "@/pages/AgentAcceptanceForm";
 import Reminders from "@/pages/Reminders";
 import FollowUpPlans from "@/pages/FollowUpPlans";
+import PendingAssignments from "@/pages/PendingAssignments";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -42,6 +43,7 @@ function Router() {
             <Route path="/communications" component={Communications} />
             <Route path="/reminders" component={Reminders} />
             <Route path="/follow-up-plans" component={FollowUpPlans} />
+            <Route path="/notifications" component={PendingAssignments} />
             <Route path="/finances" component={Finances} />
             <Route path="/settings" component={Settings} />
             <Route component={NotFound} />

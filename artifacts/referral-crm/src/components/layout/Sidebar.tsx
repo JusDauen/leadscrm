@@ -25,7 +25,7 @@ const navItems = [
 ];
 
 export function Sidebar() {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const { data: notifCount } = useGetNotificationUnreadCount({
     query: { queryKey: getGetNotificationUnreadCountQueryKey(), refetchInterval: 30_000 },
   });
@@ -61,9 +61,13 @@ export function Sidebar() {
                 <Icon className="w-4 h-4 shrink-0" />
                 <span className="flex-1">{label}</span>
                 {showBadge && (
-                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none">
+                  <button
+                    type="button"
+                    className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none hover:bg-red-600 transition-colors"
+                    onClick={e => { e.preventDefault(); e.stopPropagation(); setLocation("/notifications"); }}
+                  >
                     {pendingCount > 99 ? "99+" : pendingCount}
-                  </span>
+                  </button>
                 )}
               </div>
             </Link>
