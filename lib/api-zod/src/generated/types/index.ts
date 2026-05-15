@@ -74,6 +74,7 @@ export * from "./planTemplateInputStepsItem";
 export * from "./planTemplateStep";
 export * from "./processScheduledEmails200";
 export * from "./referral";
+export * from "./referralAcceptanceStatus";
 export * from "./referralClientType";
 export * from "./referralInput";
 export * from "./referralInputClientType";

@@ -340,6 +340,16 @@ export default function Referrals() {
                         {ref.clientType}
                       </span>
                     )}
+                    {ref.acceptanceStatus === "accepted" && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border border-green-200 bg-green-100 text-green-700">
+                        Accepted
+                      </span>
+                    )}
+                    {ref.acceptanceStatus === "pending" && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border border-amber-200 bg-amber-100 text-amber-700">
+                        Awaiting Acceptance
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     Source: {ref.referralSourceName ?? "Unknown"}

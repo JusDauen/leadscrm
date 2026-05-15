@@ -162,6 +162,19 @@ export const ReferralClientType = {
   seller: "seller",
 } as const;
 
+/**
+ * Status of the most recent acceptance request for this referral
+ * @nullable
+ */
+export type ReferralAcceptanceStatus =
+  | (typeof ReferralAcceptanceStatus)[keyof typeof ReferralAcceptanceStatus]
+  | null;
+
+export const ReferralAcceptanceStatus = {
+  pending: "pending",
+  accepted: "accepted",
+} as const;
+
 export interface Referral {
   id: number;
   title: string;
@@ -237,6 +250,11 @@ export interface Referral {
   prospectName?: string | null;
   /** @nullable */
   agentName?: string | null;
+  /**
+   * Status of the most recent acceptance request for this referral
+   * @nullable
+   */
+  acceptanceStatus?: ReferralAcceptanceStatus;
 }
 
 export type ReferralInputStatus =

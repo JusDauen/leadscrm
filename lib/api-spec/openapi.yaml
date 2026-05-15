@@ -1381,6 +1381,10 @@ components:
           type: ["string", "null"]
         agentName:
           type: ["string", "null"]
+        acceptanceStatus:
+          type: ["string", "null"]
+          enum: [pending, accepted, null]
+          description: Status of the most recent acceptance request for this referral
 
     ReferralInput:
       type: object

@@ -176,6 +176,10 @@ export const ListReferralsResponseItem = zod.object({
   referralSourceName: zod.string().nullish(),
   prospectName: zod.string().nullish(),
   agentName: zod.string().nullish(),
+  acceptanceStatus: zod
+    .union([zod.literal("pending"), zod.literal("accepted"), zod.literal(null)])
+    .nullish()
+    .describe("Status of the most recent acceptance request for this referral"),
 });
 export const ListReferralsResponse = zod.array(ListReferralsResponseItem);
 
@@ -268,6 +272,10 @@ export const GetReferralResponse = zod.object({
   referralSourceName: zod.string().nullish(),
   prospectName: zod.string().nullish(),
   agentName: zod.string().nullish(),
+  acceptanceStatus: zod
+    .union([zod.literal("pending"), zod.literal("accepted"), zod.literal(null)])
+    .nullish()
+    .describe("Status of the most recent acceptance request for this referral"),
 });
 
 /**
@@ -359,6 +367,10 @@ export const UpdateReferralResponse = zod.object({
   referralSourceName: zod.string().nullish(),
   prospectName: zod.string().nullish(),
   agentName: zod.string().nullish(),
+  acceptanceStatus: zod
+    .union([zod.literal("pending"), zod.literal("accepted"), zod.literal(null)])
+    .nullish()
+    .describe("Status of the most recent acceptance request for this referral"),
 });
 
 /**

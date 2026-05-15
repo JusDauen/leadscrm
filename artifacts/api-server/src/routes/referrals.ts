@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, and } from "drizzle-orm";
-import { db, referralsTable, contactsTable, feesTable } from "@workspace/db";
+import { eq, and, desc } from "drizzle-orm";
+import { db, referralsTable, contactsTable, feesTable, referralAcceptanceRequestsTable } from "@workspace/db";
 import {
   CreateReferralBody,
   UpdateReferralBody,
@@ -27,6 +27,12 @@ async function enrichReferral(r: typeof referralsTable.$inferSelect) {
     const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, r.agentId));
     if (agent) agentName = `${agent.firstName} ${agent.lastName}`;
   }
+  const [latestAcceptance] = await db
+    .select({ status: referralAcceptanceRequestsTable.status })
+    .from(referralAcceptanceRequestsTable)
+    .where(eq(referralAcceptanceRequestsTable.referralId, r.id))
+    .orderBy(desc(referralAcceptanceRequestsTable.createdAt))
+    .limit(1);
   return {
     ...r,
     referralSourceName: source ? `${source.firstName} ${source.lastName}` : null,
@@ -36,6 +42,7 @@ async function enrichReferral(r: typeof referralsTable.$inferSelect) {
     listPrice: r.listPrice ? parseFloat(r.listPrice) : null,
     priceRangeMin: r.priceRangeMin ? parseFloat(r.priceRangeMin) : null,
     priceRangeMax: r.priceRangeMax ? parseFloat(r.priceRangeMax) : null,
+    acceptanceStatus: latestAcceptance?.status ?? null,
   };
 }
 

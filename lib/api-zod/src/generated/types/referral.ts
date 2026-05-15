@@ -5,6 +5,7 @@
  * Referral CRM API
  * OpenAPI spec version: 0.1.0
  */
+import type { ReferralAcceptanceStatus } from "./referralAcceptanceStatus";
 import type { ReferralClientType } from "./referralClientType";
 import type { ReferralStatus } from "./referralStatus";
 
@@ -83,4 +84,9 @@ export interface Referral {
   prospectName?: string | null;
   /** @nullable */
   agentName?: string | null;
+  /**
+   * Status of the most recent acceptance request for this referral
+   * @nullable
+   */
+  acceptanceStatus?: ReferralAcceptanceStatus;
 }
