@@ -1,0 +1,66 @@
+
+
+I have an existing real estate referral CRM called "Tomlinson Leads" built for a central office that assigns leads to agents across 24 offices in Idaho, Washington, and Montana. The company operates under three brands: Coldwell Banker, Century 21, and Sotheby's International Realty. Review the current app and upgrade it to include all of the following features if they aren't already fully built out:
+Lead Record
+
+Contact info (name, phone, email, address)
+Lead source (brand website, corporate relocation/RMC, affinity partner, broker-to-broker referral, internet/e-commerce)
+Lead type (buyer, seller, renter, relocation)
+Destination and/or origin market, price range, and timeline
+Assigned agent and office (with brand — CB, C21, or SIR)
+Referral fee percentage stored on the record (not in notes)
+Key dates: received, assigned, first contact made, accepted by agent, projected close, actual close or dead date
+
+Assignment Engine
+
+Manual assignment with agent lookup filtered by office and brand
+Assignment notifications (visible alert or badge when agent is assigned a lead)
+Agent acceptance confirmation (accept or decline — no silent drops)
+Reassignment workflow that preserves full history when a lead changes hands
+Deadline enforcement: internet/e-commerce leads must be assigned within 3 days of receipt — flag overdue assignments
+
+Follow-Up Process Management
+
+Configurable pipeline stages: Initial Contact → Needs Assessment → Showing/Meeting Scheduled → Under Contract → Closed Won / Closed Dead
+Agents must log an activity to advance a stage (no skipping without a note)
+Auto-generated follow-up tasks on assignment with a configurable cadence (Day 1, Day 3, Day 7, Day 14)
+Each task shows complete/incomplete status visible to the central office
+Timestamped notes tied to each activity log entry
+Stale lead flagging: automatically surface leads with no activity in 7+ days
+
+Central Office Dashboard
+
+Full pipeline view filterable by stage, agent, office, brand, lead source, and date range
+Stale and overdue leads highlighted (visual indicator — color or badge)
+Per-agent activity feed showing what was done on each lead and when
+Office-level rollup view aggregating all agents within an office
+Lead age columns: days since assignment, days since last contact, days since last stage change
+Pending/under contract leads clearly distinguished from active pipeline for cash flow reconciliation
+
+Communication Logging
+
+Manual log entries for call, email, text, and in-person contact
+Each log entry requires: contact type, date/time, brief note, outcome
+All logs are timestamped and tied to the lead record permanently
+
+Reporting
+
+Conversion rate by lead source, agent, and office (formula: Closed + Pending / Total Assigned)
+Average response time from assignment to first logged contact
+Stage drop-off rates (where leads are dying in the funnel)
+Dead lead breakdown by reason (unresponsive, timeline too long, price mismatch, chose another agent, etc.)
+Referral fee pipeline: sum of fee % × estimated sale price for all pending leads
+Filters for rolling 30-day, 90-day, and 12-month windows
+Export to CSV/Excel for all report views
+
+Alerts and Notifications
+
+Agent alerts: new lead assigned, task overdue, lead approaching 7-day no-contact threshold
+Admin/office alerts: unaccepted leads past 24 hours, stale leads, leads past projected close date with no status update
+
+General Requirements
+
+Mobile-friendly layout (agents will use this on their phones)
+All data persisted to a database (not localStorage)
+Role-based access: Admin (full access, can assign and reassign), Agent (can only see their own leads and log activity)
+Clean, professional UI — this will be used by real estate agents and office staff daily
