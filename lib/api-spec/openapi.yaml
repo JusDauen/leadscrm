@@ -481,7 +481,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [email, call, text]
+            enum: [email, call, text, in-person]
       responses:
         "200":
           description: List of communications

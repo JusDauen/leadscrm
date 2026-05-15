@@ -162,6 +162,7 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
   }
 
   const updateData: Record<string, unknown> = { ...parsed.data, updatedAt: new Date() };
+  if (updateData.stage === null) delete updateData.stage;
   if (parsed.data.dealValue != null) updateData.dealValue = String(parsed.data.dealValue);
   if (parsed.data.listPrice != null) updateData.listPrice = String(parsed.data.listPrice);
   if ("priceRangeMin" in parsed.data) updateData.priceRangeMin = parsed.data.priceRangeMin != null ? String(parsed.data.priceRangeMin) : null;

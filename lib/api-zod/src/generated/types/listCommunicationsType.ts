@@ -13,4 +13,5 @@ export const ListCommunicationsType = {
   email: "email",
   call: "call",
   text: "text",
+  "in-person": "in-person",
 } as const;

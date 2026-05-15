@@ -51,6 +51,7 @@ const referralSchema = z.object({
   originMarket: z.string().optional(),
   destinationMarket: z.string().optional(),
   timeline: z.string().optional(),
+  receivedAt: z.string().optional(),
 });
 
 type ReferralFormData = z.infer<typeof referralSchema>;
@@ -96,6 +97,7 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
       originMarket: "",
       destinationMarket: "",
       timeline: "",
+      receivedAt: "",
     },
   });
 
@@ -130,6 +132,7 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
       originMarket: data.originMarket || undefined,
       destinationMarket: data.destinationMarket || undefined,
       timeline: data.timeline || undefined,
+      receivedAt: data.receivedAt ? new Date(data.receivedAt).toISOString() : undefined,
     };
     createReferral.mutate({ data: payload }, {
       onSuccess: () => {
@@ -337,6 +340,9 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
                   </div>
                   <FormField control={form.control} name="timeline" render={({ field }) => (
                     <FormItem><FormLabel>Timeline <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input placeholder="e.g. 3–6 months" {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                  <FormField control={form.control} name="receivedAt" render={({ field }) => (
+                    <FormItem><FormLabel>Date Received <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
                   )} />
                   <FormField control={form.control} name="notes" render={({ field }) => (
                     <FormItem><FormLabel>Notes <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Textarea rows={2} {...field} /></FormControl><FormMessage /></FormItem>

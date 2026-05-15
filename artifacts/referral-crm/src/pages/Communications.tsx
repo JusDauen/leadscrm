@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Mail, Phone, MessageCircle } from "lucide-react";
+import { Plus, Mail, Phone, MessageCircle, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,12 +25,14 @@ const typeIcons: Record<string, React.ElementType> = {
   email: Mail,
   call: Phone,
   text: MessageCircle,
+  "in-person": Users,
 };
 
 const typeColors: Record<string, string> = {
   email: "bg-blue-100 text-blue-700",
   call: "bg-green-100 text-green-700",
   text: "bg-purple-100 text-purple-700",
+  "in-person": "bg-orange-100 text-orange-700",
 };
 
 const directionColors: Record<string, string> = {
@@ -39,7 +41,7 @@ const directionColors: Record<string, string> = {
 };
 
 const commSchema = z.object({
-  type: z.enum(["email", "call", "text"]),
+  type: z.enum(["email", "call", "text", "in-person"]),
   contactId: z.coerce.number().min(1, "Required"),
   referralId: z.coerce.number().optional(),
   subject: z.string().min(1, "Required"),
@@ -93,6 +95,7 @@ function LogCommunicationDialog({ open, onOpenChange }: { open: boolean; onOpenC
                       <SelectItem value="email">Email</SelectItem>
                       <SelectItem value="call">Call</SelectItem>
                       <SelectItem value="text">Text</SelectItem>
+                      <SelectItem value="in-person">In-Person</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage /></FormItem>
@@ -174,7 +177,7 @@ export default function Communications() {
   const [logOpen, setLogOpen] = useState(false);
 
   const params = typeFilter && typeFilter !== "all"
-    ? { type: typeFilter as "email" | "call" | "text" }
+    ? { type: typeFilter as "email" | "call" | "text" | "in-person" }
     : {};
   const { data: communications, isLoading } = useListCommunications(params);
 
@@ -201,6 +204,7 @@ export default function Communications() {
             <SelectItem value="email">Email</SelectItem>
             <SelectItem value="call">Call</SelectItem>
             <SelectItem value="text">Text</SelectItem>
+            <SelectItem value="in-person">In-Person</SelectItem>
           </SelectContent>
         </Select>
       </div>

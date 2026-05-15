@@ -798,7 +798,7 @@ export const SubmitUpdateRequestBody = zod.object({
 export const ListCommunicationsQueryParams = zod.object({
   contactId: zod.coerce.number().optional(),
   referralId: zod.coerce.number().optional(),
-  type: zod.enum(["email", "call", "text"]).optional(),
+  type: zod.enum(["email", "call", "text", "in-person"]).optional(),
 });
 
 export const ListCommunicationsResponseItem = zod.object({
