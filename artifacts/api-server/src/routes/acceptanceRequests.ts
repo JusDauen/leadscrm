@@ -92,6 +92,13 @@ router.get("/acceptance-requests/:token", async (req, res): Promise<void> => {
   const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, request.referralId));
   const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, request.agentId));
 
+  // Check referral-level acceptance — any token for this referral may have been accepted
+  const allRequestsForReferral = await db
+    .select()
+    .from(referralAcceptanceRequestsTable)
+    .where(eq(referralAcceptanceRequestsTable.referralId, request.referralId));
+  const referralAlreadyAccepted = allRequestsForReferral.some(r => r.status === "accepted");
+
   const rawFees = referral ? await db.select().from(feesTable).where(eq(feesTable.referralId, referral.id)) : [];
   const primaryFee = rawFees.find(f => f.type === "referral_fee") ?? rawFees[0] ?? null;
   const feesFormatted = rawFees.map(f => ({
@@ -127,7 +134,7 @@ router.get("/acceptance-requests/:token", async (req, res): Promise<void> => {
     fees: feesFormatted,
     feeTotal,
     tenureMonths: referral?.tenureMonths ?? 24,
-    alreadyAccepted: request.status === "accepted",
+    alreadyAccepted: referralAlreadyAccepted,
     createdAt: request.createdAt,
   });
 });
@@ -142,6 +149,19 @@ router.post("/acceptance-requests/:token/accept", async (req, res): Promise<void
 
   if (!request) { res.status(404).json({ error: "Acceptance request not found" }); return; }
   if (request.status === "accepted") { res.status(409).json({ error: "Already accepted" }); return; }
+
+  // Referral-level check: another token for the same referral may already be accepted
+  const [existingAccepted] = await db
+    .select()
+    .from(referralAcceptanceRequestsTable)
+    .where(and(
+      eq(referralAcceptanceRequestsTable.referralId, request.referralId),
+      eq(referralAcceptanceRequestsTable.status, "accepted"),
+    ));
+  if (existingAccepted) {
+    res.status(409).json({ error: "This referral has already been accepted" });
+    return;
+  }
 
   const { agentSignature } = req.body ?? {};
   if (!agentSignature || typeof agentSignature !== "string" || agentSignature.trim().length < 2) {
