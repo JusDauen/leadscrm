@@ -18,7 +18,8 @@
     "express": "^5",
     "pino": "^9",
     "pino-http": "^10",
-    "resend": "^6.12.3"
+    "resend": "^6.12.3",
+    "twilio": "5.3.2"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",
