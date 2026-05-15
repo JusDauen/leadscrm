@@ -1,6 +1,6 @@
 import { useParams, useLocation } from "wouter";
 import { useState } from "react";
-import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell, MessageCircle, Building2, Phone, Mail, MapPin, Home, Search } from "lucide-react";
+import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell, MessageCircle, Building2, Phone, Mail, MapPin, Home, Search, FileSignature } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,6 +26,8 @@ import {
   useListReferralUpdates, getListReferralUpdatesQueryKey,
   useCreateReminder, getListRemindersQueryKey,
   useSendUpdateRequestSms,
+  useSendAcceptanceRequest,
+  useListAcceptanceRequests, getListAcceptanceRequestsQueryKey,
 } from "@workspace/api-client-react";
 import { FollowUpPlanPanel } from "@/components/FollowUpPlanPanel";
 import { useQueryClient } from "@tanstack/react-query";
@@ -72,6 +74,7 @@ const editSchema = z.object({
   status: z.enum(["pending", "active", "closed", "lost"]),
   agentId: z.coerce.number().optional().nullable(),
   dealValue: z.coerce.number().optional(),
+  tenureMonths: z.coerce.number().int().min(1).max(120).optional(),
   notes: z.string().optional().nullable(),
 });
 
@@ -120,6 +123,11 @@ function getUpdateFormUrl(token: string) {
   return `${base}/update/${token}`;
 }
 
+function getAcceptanceFormUrl(token: string) {
+  const base = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
+  return `${base}/accept/${token}`;
+}
+
 export default function ReferralDetail() {
   const params = useParams<{ id: string }>();
   const id = parseInt(params.id ?? "0", 10);
@@ -138,6 +146,9 @@ export default function ReferralDetail() {
   const [reminderType, setReminderType] = useState("follow_up");
   const [transactionEditOpen, setTransactionEditOpen] = useState(false);
   const [clientInfoEditOpen, setClientInfoEditOpen] = useState(false);
+  const [sendAcceptanceOpen, setSendAcceptanceOpen] = useState(false);
+  const [acceptanceTenure, setAcceptanceTenure] = useState<number>(24);
+  const [copiedAcceptToken, setCopiedAcceptToken] = useState<string | null>(null);
 
   const { data: referral, isLoading } = useGetReferral(id, {
     query: { enabled: !!id, queryKey: getGetReferralQueryKey(id) },
@@ -159,6 +170,10 @@ export default function ReferralDetail() {
   const createUpdateRequest = useCreateUpdateRequest();
   const createReminder = useCreateReminder();
   const sendUpdateSms = useSendUpdateRequestSms();
+  const sendAcceptance = useSendAcceptanceRequest();
+  const { data: acceptanceRequests } = useListAcceptanceRequests(id, {
+    query: { queryKey: getListAcceptanceRequestsQueryKey(id) },
+  });
 
   const agents = contacts?.filter(c => c.type === "agent") ?? [];
 
@@ -169,8 +184,9 @@ export default function ReferralDetail() {
       status: referral.status as "pending" | "active" | "closed" | "lost",
       agentId: referral.agentId ?? null,
       dealValue: referral.dealValue ?? undefined,
+      tenureMonths: referral.tenureMonths ?? 24,
       notes: referral.notes ?? "",
-    } : { title: "", status: "pending", agentId: null, dealValue: undefined, notes: "" },
+    } : { title: "", status: "pending", agentId: null, dealValue: undefined, tenureMonths: 24, notes: "" },
   });
 
   const feeForm = useForm<FeeFormData>({
@@ -203,6 +219,27 @@ export default function ReferralDetail() {
       priceRangeMax: referral.priceRangeMax ?? null,
     } : {},
   });
+
+  function onSendAcceptance() {
+    const baseUrl = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
+    sendAcceptance.mutate({ id, data: { baseUrl, tenureMonths: acceptanceTenure } }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListAcceptanceRequestsQueryKey(id) });
+        toast({ title: `Acceptance request texted to ${referral?.agentName}` });
+        setSendAcceptanceOpen(false);
+      },
+      onError: (err: Error) => {
+        const msg = err.message?.includes("No agent") ? "Assign an agent with a phone number first" : "Failed to send text";
+        toast({ title: msg, variant: "destructive" });
+      },
+    });
+  }
+
+  function copyAcceptLink(token: string) {
+    navigator.clipboard.writeText(getAcceptanceFormUrl(token));
+    setCopiedAcceptToken(token);
+    setTimeout(() => setCopiedAcceptToken(null), 2000);
+  }
 
   function onEdit(data: EditFormData) {
     updateReferral.mutate({ id, data: { ...data, agentId: data.agentId || undefined } }, {
@@ -411,6 +448,17 @@ export default function ReferralDetail() {
           >
             <MessageCircle className="w-4 h-4 mr-1.5" />
             {sendUpdateSms.isPending ? "Sending…" : "Text Agent"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => { setAcceptanceTenure(referral.tenureMonths ?? 24); setSendAcceptanceOpen(true); }}
+            disabled={!referral.agentId}
+            title={!referral.agentId ? "Assign an agent first" : "Send referral acceptance request to agent via SMS"}
+            data-testid="button-send-acceptance"
+          >
+            <FileSignature className="w-4 h-4 mr-1.5" />
+            Send Acceptance
           </Button>
           <Button variant="outline" size="sm" onClick={() => setEditOpen(true)} data-testid="button-edit-referral">
             <Edit className="w-4 h-4 mr-1.5" /> Edit
@@ -645,6 +693,67 @@ export default function ReferralDetail() {
               )}
             </CardContent>
           )}
+        </Card>
+      )}
+
+      {/* Acceptance Request History */}
+      {(acceptanceRequests?.length ?? 0) > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <FileSignature className="w-4 h-4" />
+              Acceptance Requests
+              <span className="text-xs font-normal text-muted-foreground">
+                ({acceptanceRequests?.length ?? 0})
+              </span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <ul className="divide-y divide-border">
+              {[...(acceptanceRequests ?? [])].reverse().map(req => (
+                <li key={req.id} className="px-5 py-3 flex items-center gap-3">
+                  {req.status === "accepted" ? (
+                    <CheckCircle className="w-4 h-4 text-green-500 shrink-0" />
+                  ) : (
+                    <Clock className="w-4 h-4 text-amber-500 shrink-0" />
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-medium text-foreground">
+                      {req.status === "accepted" ? "Accepted" : "Pending acceptance"} by {req.agentName}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Sent {new Date(req.createdAt).toLocaleDateString()}
+                      {req.acceptedAt && ` · Accepted ${new Date(req.acceptedAt).toLocaleDateString()}`}
+                    </p>
+                  </div>
+                  {req.status === "pending" && (
+                    <div className="flex gap-1.5 shrink-0">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() => copyAcceptLink(req.token)}
+                      >
+                        {copiedAcceptToken === req.token ? <CheckCircle className="w-3 h-3 mr-1 text-green-600" /> : <Copy className="w-3 h-3 mr-1" />}
+                        {copiedAcceptToken === req.token ? "Copied!" : "Copy Link"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() => window.open(getAcceptanceFormUrl(req.token), "_blank")}
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                      </Button>
+                    </div>
+                  )}
+                  {req.status === "accepted" && (
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-medium shrink-0">Accepted</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </CardContent>
         </Card>
       )}
 
@@ -885,6 +994,11 @@ export default function ReferralDetail() {
                   )}
                 </FormItem>
               )} />
+              <FormField control={editForm.control} name="tenureMonths" render={({ field }) => (
+                <FormItem><FormLabel>Tenure (months)</FormLabel>
+                  <FormControl><Input type="number" min={1} max={120} {...field} value={field.value ?? 24} onChange={e => field.onChange(e.target.value === "" ? 24 : Number(e.target.value))} /></FormControl>
+                  <FormMessage /></FormItem>
+              )} />
               <FormField control={editForm.control} name="notes" render={({ field }) => (
                 <FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea rows={3} {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
               )} />
@@ -894,6 +1008,48 @@ export default function ReferralDetail() {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Send Acceptance dialog */}
+      <Dialog open={sendAcceptanceOpen} onOpenChange={setSendAcceptanceOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Send Acceptance Request</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-1">
+            <div className="flex items-center gap-2 p-3 bg-primary/5 rounded-lg">
+              <FileSignature className="w-4 h-4 text-primary shrink-0" />
+              <p className="text-sm text-foreground">
+                Sending to <span className="font-semibold">{referral.agentName}</span> via SMS
+              </p>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              The agent will receive a text with a link to review client details, fee breakdown, tenure terms, and sign electronically.
+            </p>
+            <div>
+              <label className="text-sm font-medium">Tenure (months)</label>
+              <Input
+                type="number"
+                min={1}
+                max={120}
+                className="mt-1"
+                value={acceptanceTenure}
+                onChange={e => setAcceptanceTenure(Number(e.target.value) || 24)}
+              />
+              <p className="text-xs text-muted-foreground mt-1">How long the agent is bound to refer clients to you (default 24 months).</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSendAcceptanceOpen(false)}>Cancel</Button>
+            <Button
+              onClick={onSendAcceptance}
+              disabled={sendAcceptance.isPending || !referral.agentId}
+              data-testid="button-confirm-send-acceptance"
+            >
+              {sendAcceptance.isPending ? "Sending…" : "Send via SMS"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

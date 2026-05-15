@@ -170,6 +170,7 @@ export const ListReferralsResponseItem = zod.object({
   preferredEscrowCo: zod.string().nullish(),
   actualEscrowCo: zod.string().nullish(),
   specialInstructions: zod.string().nullish(),
+  tenureMonths: zod.number().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
   referralSourceName: zod.string().nullish(),
@@ -214,6 +215,7 @@ export const CreateReferralBody = zod.object({
   preferredEscrowCo: zod.string().optional(),
   actualEscrowCo: zod.string().optional(),
   specialInstructions: zod.string().optional(),
+  tenureMonths: zod.number().optional(),
 });
 
 /**
@@ -260,6 +262,7 @@ export const GetReferralResponse = zod.object({
   preferredEscrowCo: zod.string().nullish(),
   actualEscrowCo: zod.string().nullish(),
   specialInstructions: zod.string().nullish(),
+  tenureMonths: zod.number().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
   referralSourceName: zod.string().nullish(),
@@ -310,6 +313,7 @@ export const UpdateReferralBody = zod.object({
   preferredEscrowCo: zod.string().nullish(),
   actualEscrowCo: zod.string().nullish(),
   specialInstructions: zod.string().nullish(),
+  tenureMonths: zod.number().nullish(),
 });
 
 export const UpdateReferralResponse = zod.object({
@@ -349,6 +353,7 @@ export const UpdateReferralResponse = zod.object({
   preferredEscrowCo: zod.string().nullish(),
   actualEscrowCo: zod.string().nullish(),
   specialInstructions: zod.string().nullish(),
+  tenureMonths: zod.number().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
   referralSourceName: zod.string().nullish(),
@@ -977,6 +982,95 @@ export const SendMilestoneReminderSmsResponse = zod.object({
   pendingCount: zod.number().optional(),
   sid: zod.string().optional(),
 });
+
+/**
+ * @summary Send lead acceptance request to assigned agent via SMS
+ */
+export const SendAcceptanceRequestParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const SendAcceptanceRequestBody = zod.object({
+  baseUrl: zod.string().optional(),
+  tenureMonths: zod.number().optional(),
+});
+
+/**
+ * @summary Get an acceptance request by token (public, for agent form)
+ */
+export const GetAcceptanceRequestByTokenParams = zod.object({
+  token: zod.coerce.string(),
+});
+
+export const GetAcceptanceRequestByTokenResponse = zod.object({
+  id: zod.number(),
+  token: zod.string(),
+  status: zod.enum(["pending", "accepted"]),
+  referralId: zod.number(),
+  referralTitle: zod.string(),
+  agentId: zod.number(),
+  agentName: zod.string(),
+  clientName: zod.string().nullish(),
+  clientType: zod.string().nullish(),
+  clientPhone: zod.string().nullish(),
+  clientEmail: zod.string().nullish(),
+  propertyAddress: zod.string().nullish(),
+  desiredArea: zod.string().nullish(),
+  priceRangeMin: zod.number().nullish(),
+  priceRangeMax: zod.number().nullish(),
+  feeAmount: zod.number().nullish(),
+  feeType: zod.string().nullish(),
+  tenureMonths: zod.number().nullish(),
+  alreadyAccepted: zod.boolean(),
+  createdAt: zod.coerce.date().optional(),
+});
+
+/**
+ * @summary Agent accepts the referral (public, no auth required)
+ */
+export const AcceptReferralParams = zod.object({
+  token: zod.coerce.string(),
+});
+
+export const AcceptReferralBody = zod.object({
+  agentSignature: zod.string(),
+});
+
+export const AcceptReferralResponse = zod.object({
+  id: zod.number(),
+  referralId: zod.number(),
+  agentId: zod.number(),
+  token: zod.string(),
+  status: zod.enum(["pending", "accepted"]),
+  agentSignature: zod.string().nullish(),
+  acceptedAt: zod.coerce.date().nullish(),
+  agentName: zod.string().nullish(),
+  referralTitle: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary List acceptance requests for a referral
+ */
+export const ListAcceptanceRequestsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListAcceptanceRequestsResponseItem = zod.object({
+  id: zod.number(),
+  referralId: zod.number(),
+  agentId: zod.number(),
+  token: zod.string(),
+  status: zod.enum(["pending", "accepted"]),
+  agentSignature: zod.string().nullish(),
+  acceptedAt: zod.coerce.date().nullish(),
+  agentName: zod.string().nullish(),
+  referralTitle: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const ListAcceptanceRequestsResponse = zod.array(
+  ListAcceptanceRequestsResponseItem,
+);
 
 /**
  * @summary List follow-up plans

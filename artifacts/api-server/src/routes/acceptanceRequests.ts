@@ -1,0 +1,211 @@
+import { Router, type IRouter } from "express";
+import { eq } from "drizzle-orm";
+import { randomUUID } from "crypto";
+import {
+  db,
+  referralAcceptanceRequestsTable,
+  referralsTable,
+  contactsTable,
+  feesTable,
+} from "@workspace/db";
+import { sendSms } from "../sms";
+
+const router: IRouter = Router();
+
+function formatName(c: { firstName: string; lastName: string }) {
+  return `${c.firstName} ${c.lastName}`;
+}
+
+function addMonths(date: Date, months: number): Date {
+  const d = new Date(date);
+  d.setMonth(d.getMonth() + months);
+  return d;
+}
+
+function fmtDate(d: Date): string {
+  return d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+}
+
+function fmtCurrency(n: number | string | null | undefined): string {
+  if (n == null) return "";
+  const num = typeof n === "string" ? parseFloat(n) : n;
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(num);
+}
+
+router.post("/referrals/:id/send-acceptance", async (req, res): Promise<void> => {
+  const referralId = parseInt(req.params.id, 10);
+  if (isNaN(referralId)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, referralId));
+  if (!referral) { res.status(404).json({ error: "Referral not found" }); return; }
+  if (!referral.agentId) { res.status(400).json({ error: "No agent assigned to this referral" }); return; }
+
+  const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
+  if (!agent) { res.status(404).json({ error: "Agent not found" }); return; }
+  if (!agent.phone) { res.status(400).json({ error: "Agent has no phone number on file" }); return; }
+
+  const { baseUrl, tenureMonths } = req.body ?? {};
+  const tenure = typeof tenureMonths === "number" ? tenureMonths : (referral.tenureMonths ?? 24);
+
+  if (tenure !== (referral.tenureMonths ?? 24)) {
+    await db.update(referralsTable).set({ tenureMonths: tenure }).where(eq(referralsTable.id, referralId));
+  }
+
+  const token = randomUUID();
+  const [acceptanceReq] = await db.insert(referralAcceptanceRequestsTable).values({
+    referralId,
+    agentId: referral.agentId,
+    token,
+    status: "pending",
+  }).returning();
+
+  const acceptUrl = `${baseUrl ?? ""}/accept/${token}`;
+  const clientName = [referral.clientFirstName, referral.clientLastName].filter(Boolean).join(" ") || "a client";
+  const body = `Hi ${agent.firstName}, you have been assigned a new referral lead for ${clientName}. Please review the details and accept the referral here:\n\n${acceptUrl}`;
+
+  req.log.info({ referralId, agentPhone: agent.phone }, "Sending acceptance request SMS");
+
+  try {
+    const sid = await sendSms(agent.phone, body);
+    req.log.info({ sid, agentPhone: agent.phone }, "Acceptance request SMS sent");
+    res.status(201).json({
+      ...acceptanceReq,
+      agentName: formatName(agent),
+      referralTitle: referral.title,
+    });
+  } catch (err: any) {
+    req.log.error({ err }, "Failed to send acceptance request SMS");
+    res.status(500).json({ error: err?.message ?? "Failed to send SMS" });
+  }
+});
+
+router.get("/acceptance-requests/:token", async (req, res): Promise<void> => {
+  const { token } = req.params;
+
+  const [request] = await db
+    .select()
+    .from(referralAcceptanceRequestsTable)
+    .where(eq(referralAcceptanceRequestsTable.token, token));
+
+  if (!request) { res.status(404).json({ error: "Acceptance request not found" }); return; }
+
+  const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, request.referralId));
+  const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, request.agentId));
+
+  const fees = referral ? await db.select().from(feesTable).where(eq(feesTable.referralId, referral.id)) : [];
+  const primaryFee = fees.find(f => f.type === "referral_fee") ?? fees[0] ?? null;
+
+  const clientName = referral
+    ? [referral.clientFirstName, referral.clientLastName].filter(Boolean).join(" ") || null
+    : null;
+
+  res.json({
+    id: request.id,
+    token: request.token,
+    status: request.status,
+    referralId: request.referralId,
+    referralTitle: referral?.title ?? "",
+    agentId: request.agentId,
+    agentName: agent ? formatName(agent) : "",
+    clientName,
+    clientType: referral?.clientType ?? null,
+    clientPhone: referral?.clientPhone ?? null,
+    clientEmail: referral?.clientEmail ?? null,
+    propertyAddress: referral?.propertyAddress ?? null,
+    desiredArea: referral?.desiredArea ?? null,
+    priceRangeMin: referral?.priceRangeMin ? parseFloat(referral.priceRangeMin) : null,
+    priceRangeMax: referral?.priceRangeMax ? parseFloat(referral.priceRangeMax) : null,
+    feeAmount: primaryFee?.amount ? parseFloat(primaryFee.amount) : null,
+    feeType: primaryFee?.type ?? null,
+    tenureMonths: referral?.tenureMonths ?? 24,
+    alreadyAccepted: request.status === "accepted",
+    createdAt: request.createdAt,
+  });
+});
+
+router.post("/acceptance-requests/:token/accept", async (req, res): Promise<void> => {
+  const { token } = req.params;
+
+  const [request] = await db
+    .select()
+    .from(referralAcceptanceRequestsTable)
+    .where(eq(referralAcceptanceRequestsTable.token, token));
+
+  if (!request) { res.status(404).json({ error: "Acceptance request not found" }); return; }
+  if (request.status === "accepted") { res.status(409).json({ error: "Already accepted" }); return; }
+
+  const { agentSignature } = req.body ?? {};
+  if (!agentSignature || typeof agentSignature !== "string" || agentSignature.trim().length < 2) {
+    res.status(400).json({ error: "agentSignature is required" }); return;
+  }
+
+  const acceptedAt = new Date();
+  const [updated] = await db
+    .update(referralAcceptanceRequestsTable)
+    .set({ status: "accepted", agentSignature: agentSignature.trim(), acceptedAt })
+    .where(eq(referralAcceptanceRequestsTable.id, request.id))
+    .returning();
+
+  const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, request.referralId));
+  const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, request.agentId));
+
+  if (agent?.phone && referral) {
+    const tenureMonths = referral.tenureMonths ?? 24;
+    const expiryDate = fmtDate(addMonths(acceptedAt, tenureMonths));
+    const clientName = [referral.clientFirstName, referral.clientLastName].filter(Boolean).join(" ") || "your client";
+    const priceRange = (referral.priceRangeMin || referral.priceRangeMax)
+      ? `${fmtCurrency(referral.priceRangeMin)} – ${fmtCurrency(referral.priceRangeMax)}`
+      : null;
+
+    const fees = await db.select().from(feesTable).where(eq(feesTable.referralId, referral.id));
+    const primaryFee = fees.find(f => f.type === "referral_fee") ?? fees[0] ?? null;
+
+    const lines = [
+      `Hi ${agent.firstName}, thank you for accepting the referral for ${clientName}.`,
+      "",
+      "=== Referral Details ===",
+      `Client: ${clientName}`,
+      referral.clientType ? `Type: ${referral.clientType === "buyer" ? "Buyer" : "Seller"}` : null,
+      referral.clientPhone ? `Phone: ${referral.clientPhone}` : null,
+      referral.clientEmail ? `Email: ${referral.clientEmail}` : null,
+      referral.propertyAddress ? `Property: ${referral.propertyAddress}` : null,
+      referral.desiredArea ? `Area: ${referral.desiredArea}` : null,
+      priceRange ? `Price Range: ${priceRange}` : null,
+      primaryFee ? `Referral Fee: ${fmtCurrency(primaryFee.amount)} (${primaryFee.type?.replace(/_/g, " ")})` : null,
+      `Tenure: ${tenureMonths} months (expires ${expiryDate})`,
+    ].filter((l) => l !== null).join("\n");
+
+    try {
+      await sendSms(agent.phone, lines);
+      req.log.info({ agentPhone: agent.phone, referralId: referral.id }, "Acceptance confirmation SMS sent");
+    } catch (err: any) {
+      req.log.error({ err }, "Failed to send acceptance confirmation SMS");
+    }
+  }
+
+  res.json({
+    ...updated,
+    agentName: agent ? formatName(agent) : null,
+    referralTitle: referral?.title ?? null,
+  });
+});
+
+router.get("/referrals/:id/acceptance-requests", async (req, res): Promise<void> => {
+  const referralId = parseInt(req.params.id, 10);
+  if (isNaN(referralId)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const requests = await db
+    .select()
+    .from(referralAcceptanceRequestsTable)
+    .where(eq(referralAcceptanceRequestsTable.referralId, referralId))
+    .orderBy(referralAcceptanceRequestsTable.createdAt);
+
+  const withNames = await Promise.all(requests.map(async (r) => {
+    const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, r.agentId));
+    return { ...r, agentName: agent ? formatName(agent) : null, referralTitle: null };
+  }));
+
+  res.json(withNames);
+});
+
+export default router;

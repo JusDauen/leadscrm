@@ -41,4 +41,5 @@ export interface ReferralInput {
   preferredEscrowCo?: string;
   actualEscrowCo?: string;
   specialInstructions?: string;
+  tenureMonths?: number;
 }

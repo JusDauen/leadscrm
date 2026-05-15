@@ -227,6 +227,8 @@ export interface Referral {
   actualEscrowCo?: string | null;
   /** @nullable */
   specialInstructions?: string | null;
+  /** @nullable */
+  tenureMonths?: number | null;
   createdAt: string;
   updatedAt?: string;
   /** @nullable */
@@ -288,6 +290,7 @@ export interface ReferralInput {
   preferredEscrowCo?: string;
   actualEscrowCo?: string;
   specialInstructions?: string;
+  tenureMonths?: number;
 }
 
 export type ReferralUpdateStatus =
@@ -376,6 +379,8 @@ export interface ReferralUpdate {
   actualEscrowCo?: string | null;
   /** @nullable */
   specialInstructions?: string | null;
+  /** @nullable */
+  tenureMonths?: number | null;
 }
 
 export type CommunicationType =
@@ -988,6 +993,82 @@ export interface AssignPlanTemplateInput {
   referralId?: number;
   /** Date from which day offsets are calculated (defaults to today) */
   startDate?: string;
+}
+
+export type AcceptanceRequestStatus =
+  (typeof AcceptanceRequestStatus)[keyof typeof AcceptanceRequestStatus];
+
+export const AcceptanceRequestStatus = {
+  pending: "pending",
+  accepted: "accepted",
+} as const;
+
+export interface AcceptanceRequest {
+  id: number;
+  referralId: number;
+  agentId: number;
+  token: string;
+  status: AcceptanceRequestStatus;
+  /** @nullable */
+  agentSignature?: string | null;
+  /** @nullable */
+  acceptedAt?: string | null;
+  /** @nullable */
+  agentName?: string | null;
+  /** @nullable */
+  referralTitle?: string | null;
+  createdAt: string;
+}
+
+export type AcceptanceRequestPublicStatus =
+  (typeof AcceptanceRequestPublicStatus)[keyof typeof AcceptanceRequestPublicStatus];
+
+export const AcceptanceRequestPublicStatus = {
+  pending: "pending",
+  accepted: "accepted",
+} as const;
+
+export interface AcceptanceRequestPublic {
+  id: number;
+  token: string;
+  status: AcceptanceRequestPublicStatus;
+  referralId: number;
+  referralTitle: string;
+  agentId: number;
+  agentName: string;
+  /** @nullable */
+  clientName?: string | null;
+  /** @nullable */
+  clientType?: string | null;
+  /** @nullable */
+  clientPhone?: string | null;
+  /** @nullable */
+  clientEmail?: string | null;
+  /** @nullable */
+  propertyAddress?: string | null;
+  /** @nullable */
+  desiredArea?: string | null;
+  /** @nullable */
+  priceRangeMin?: number | null;
+  /** @nullable */
+  priceRangeMax?: number | null;
+  /** @nullable */
+  feeAmount?: number | null;
+  /** @nullable */
+  feeType?: string | null;
+  /** @nullable */
+  tenureMonths?: number | null;
+  alreadyAccepted: boolean;
+  createdAt?: string;
+}
+
+export interface SendAcceptanceInput {
+  baseUrl?: string;
+  tenureMonths?: number;
+}
+
+export interface AcceptanceSubmission {
+  agentSignature: string;
 }
 
 export type ListContactsParams = {

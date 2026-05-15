@@ -17,6 +17,9 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AcceptanceRequest,
+  AcceptanceRequestPublic,
+  AcceptanceSubmission,
   ActivityItem,
   AgentUpdate,
   AgentUpdateSubmission,
@@ -53,6 +56,7 @@ import type {
   ReferralUpdateRequest,
   Reminder,
   ReminderInput,
+  SendAcceptanceInput,
   SendMilestoneReminderEmailResult,
   SendMilestoneReminderInput,
   SendMilestoneReminderSmsInput,
@@ -3505,6 +3509,363 @@ export const useSendMilestoneReminderSms = <
 > => {
   return useMutation(getSendMilestoneReminderSmsMutationOptions(options));
 };
+
+/**
+ * @summary Send lead acceptance request to assigned agent via SMS
+ */
+export const getSendAcceptanceRequestUrl = (id: number) => {
+  return `/api/referrals/${id}/send-acceptance`;
+};
+
+export const sendAcceptanceRequest = async (
+  id: number,
+  sendAcceptanceInput: SendAcceptanceInput,
+  options?: RequestInit,
+): Promise<AcceptanceRequest> => {
+  return customFetch<AcceptanceRequest>(getSendAcceptanceRequestUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(sendAcceptanceInput),
+  });
+};
+
+export const getSendAcceptanceRequestMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendAcceptanceRequest>>,
+    TError,
+    { id: number; data: BodyType<SendAcceptanceInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendAcceptanceRequest>>,
+  TError,
+  { id: number; data: BodyType<SendAcceptanceInput> },
+  TContext
+> => {
+  const mutationKey = ["sendAcceptanceRequest"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendAcceptanceRequest>>,
+    { id: number; data: BodyType<SendAcceptanceInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return sendAcceptanceRequest(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendAcceptanceRequestMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendAcceptanceRequest>>
+>;
+export type SendAcceptanceRequestMutationBody = BodyType<SendAcceptanceInput>;
+export type SendAcceptanceRequestMutationError = ErrorType<void>;
+
+/**
+ * @summary Send lead acceptance request to assigned agent via SMS
+ */
+export const useSendAcceptanceRequest = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendAcceptanceRequest>>,
+    TError,
+    { id: number; data: BodyType<SendAcceptanceInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendAcceptanceRequest>>,
+  TError,
+  { id: number; data: BodyType<SendAcceptanceInput> },
+  TContext
+> => {
+  return useMutation(getSendAcceptanceRequestMutationOptions(options));
+};
+
+/**
+ * @summary Get an acceptance request by token (public, for agent form)
+ */
+export const getGetAcceptanceRequestByTokenUrl = (token: string) => {
+  return `/api/acceptance-requests/${token}`;
+};
+
+export const getAcceptanceRequestByToken = async (
+  token: string,
+  options?: RequestInit,
+): Promise<AcceptanceRequestPublic> => {
+  return customFetch<AcceptanceRequestPublic>(
+    getGetAcceptanceRequestByTokenUrl(token),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetAcceptanceRequestByTokenQueryKey = (token: string) => {
+  return [`/api/acceptance-requests/${token}`] as const;
+};
+
+export const getGetAcceptanceRequestByTokenQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAcceptanceRequestByToken>>,
+  TError = ErrorType<void>,
+>(
+  token: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAcceptanceRequestByToken>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAcceptanceRequestByTokenQueryKey(token);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAcceptanceRequestByToken>>
+  > = ({ signal }) =>
+    getAcceptanceRequestByToken(token, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!token,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAcceptanceRequestByToken>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAcceptanceRequestByTokenQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAcceptanceRequestByToken>>
+>;
+export type GetAcceptanceRequestByTokenQueryError = ErrorType<void>;
+
+/**
+ * @summary Get an acceptance request by token (public, for agent form)
+ */
+
+export function useGetAcceptanceRequestByToken<
+  TData = Awaited<ReturnType<typeof getAcceptanceRequestByToken>>,
+  TError = ErrorType<void>,
+>(
+  token: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAcceptanceRequestByToken>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAcceptanceRequestByTokenQueryOptions(
+    token,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Agent accepts the referral (public, no auth required)
+ */
+export const getAcceptReferralUrl = (token: string) => {
+  return `/api/acceptance-requests/${token}/accept`;
+};
+
+export const acceptReferral = async (
+  token: string,
+  acceptanceSubmission: AcceptanceSubmission,
+  options?: RequestInit,
+): Promise<AcceptanceRequest> => {
+  return customFetch<AcceptanceRequest>(getAcceptReferralUrl(token), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(acceptanceSubmission),
+  });
+};
+
+export const getAcceptReferralMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof acceptReferral>>,
+    TError,
+    { token: string; data: BodyType<AcceptanceSubmission> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof acceptReferral>>,
+  TError,
+  { token: string; data: BodyType<AcceptanceSubmission> },
+  TContext
+> => {
+  const mutationKey = ["acceptReferral"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof acceptReferral>>,
+    { token: string; data: BodyType<AcceptanceSubmission> }
+  > = (props) => {
+    const { token, data } = props ?? {};
+
+    return acceptReferral(token, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AcceptReferralMutationResult = NonNullable<
+  Awaited<ReturnType<typeof acceptReferral>>
+>;
+export type AcceptReferralMutationBody = BodyType<AcceptanceSubmission>;
+export type AcceptReferralMutationError = ErrorType<void>;
+
+/**
+ * @summary Agent accepts the referral (public, no auth required)
+ */
+export const useAcceptReferral = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof acceptReferral>>,
+    TError,
+    { token: string; data: BodyType<AcceptanceSubmission> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof acceptReferral>>,
+  TError,
+  { token: string; data: BodyType<AcceptanceSubmission> },
+  TContext
+> => {
+  return useMutation(getAcceptReferralMutationOptions(options));
+};
+
+/**
+ * @summary List acceptance requests for a referral
+ */
+export const getListAcceptanceRequestsUrl = (id: number) => {
+  return `/api/referrals/${id}/acceptance-requests`;
+};
+
+export const listAcceptanceRequests = async (
+  id: number,
+  options?: RequestInit,
+): Promise<AcceptanceRequest[]> => {
+  return customFetch<AcceptanceRequest[]>(getListAcceptanceRequestsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAcceptanceRequestsQueryKey = (id: number) => {
+  return [`/api/referrals/${id}/acceptance-requests`] as const;
+};
+
+export const getListAcceptanceRequestsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAcceptanceRequests>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAcceptanceRequests>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListAcceptanceRequestsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listAcceptanceRequests>>
+  > = ({ signal }) => listAcceptanceRequests(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAcceptanceRequests>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAcceptanceRequestsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAcceptanceRequests>>
+>;
+export type ListAcceptanceRequestsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List acceptance requests for a referral
+ */
+
+export function useListAcceptanceRequests<
+  TData = Awaited<ReturnType<typeof listAcceptanceRequests>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAcceptanceRequests>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAcceptanceRequestsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary List follow-up plans

@@ -21,6 +21,8 @@ tags:
     description: Dashboard aggregates
   - name: agent-updates
     description: Agent update requests and submissions
+  - name: acceptance
+    description: Lead acceptance requests and agent agreement flow
   - name: reminders
     description: Reminders and follow-up tasks
   - name: follow-up-plans
@@ -816,6 +818,107 @@ paths:
               schema:
                 $ref: "#/components/schemas/SendMilestoneReminderSmsResult"
 
+  # ---- ACCEPTANCE REQUESTS ----
+  /referrals/{id}/send-acceptance:
+    post:
+      operationId: sendAcceptanceRequest
+      tags: [acceptance]
+      summary: Send lead acceptance request to assigned agent via SMS
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendAcceptanceInput"
+      responses:
+        "201":
+          description: Acceptance request created and SMS sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AcceptanceRequest"
+        "400":
+          description: Bad request (no agent, no phone)
+        "404":
+          description: Referral not found
+
+  /acceptance-requests/{token}:
+    get:
+      operationId: getAcceptanceRequestByToken
+      tags: [acceptance]
+      summary: Get an acceptance request by token (public, for agent form)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Acceptance request with referral context
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AcceptanceRequestPublic"
+        "404":
+          description: Not found
+
+  /acceptance-requests/{token}/accept:
+    post:
+      operationId: acceptReferral
+      tags: [acceptance]
+      summary: Agent accepts the referral (public, no auth required)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptanceSubmission"
+      responses:
+        "200":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AcceptanceRequest"
+        "404":
+          description: Token not found
+        "409":
+          description: Already accepted
+
+  /referrals/{id}/acceptance-requests:
+    get:
+      operationId: listAcceptanceRequests
+      tags: [acceptance]
+      summary: List acceptance requests for a referral
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of acceptance requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AcceptanceRequest"
+
   /follow-up-plans:
     get:
       operationId: listFollowUpPlans
@@ -1264,6 +1367,8 @@ components:
           type: ["string", "null"]
         specialInstructions:
           type: ["string", "null"]
+        tenureMonths:
+          type: ["integer", "null"]
         createdAt:
           type: string
           format: date-time
@@ -1347,6 +1452,8 @@ components:
           type: string
         specialInstructions:
           type: string
+        tenureMonths:
+          type: integer
 
     ReferralUpdate:
       type: object
@@ -1419,6 +1526,8 @@ components:
           type: ["string", "null"]
         specialInstructions:
           type: ["string", "null"]
+        tenureMonths:
+          type: ["integer", "null"]
 
     # --- Communication ---
     Communication:
@@ -2073,3 +2182,94 @@ components:
           type: string
           format: date-time
           description: Date from which day offsets are calculated (defaults to today)
+
+    # --- Acceptance Requests ---
+    AcceptanceRequest:
+      type: object
+      required: [id, referralId, agentId, token, status, createdAt]
+      properties:
+        id:
+          type: integer
+        referralId:
+          type: integer
+        agentId:
+          type: integer
+        token:
+          type: string
+        status:
+          type: string
+          enum: [pending, accepted]
+        agentSignature:
+          type: ["string", "null"]
+        acceptedAt:
+          type: ["string", "null"]
+          format: date-time
+        agentName:
+          type: ["string", "null"]
+        referralTitle:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    AcceptanceRequestPublic:
+      type: object
+      required: [id, token, status, referralId, agentId, agentName, referralTitle, alreadyAccepted]
+      properties:
+        id:
+          type: integer
+        token:
+          type: string
+        status:
+          type: string
+          enum: [pending, accepted]
+        referralId:
+          type: integer
+        referralTitle:
+          type: string
+        agentId:
+          type: integer
+        agentName:
+          type: string
+        clientName:
+          type: ["string", "null"]
+        clientType:
+          type: ["string", "null"]
+        clientPhone:
+          type: ["string", "null"]
+        clientEmail:
+          type: ["string", "null"]
+        propertyAddress:
+          type: ["string", "null"]
+        desiredArea:
+          type: ["string", "null"]
+        priceRangeMin:
+          type: ["number", "null"]
+        priceRangeMax:
+          type: ["number", "null"]
+        feeAmount:
+          type: ["number", "null"]
+        feeType:
+          type: ["string", "null"]
+        tenureMonths:
+          type: ["integer", "null"]
+        alreadyAccepted:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    SendAcceptanceInput:
+      type: object
+      properties:
+        baseUrl:
+          type: string
+        tenureMonths:
+          type: integer
+
+    AcceptanceSubmission:
+      type: object
+      required: [agentSignature]
+      properties:
+        agentSignature:
+          type: string

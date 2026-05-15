@@ -72,4 +72,6 @@ export interface ReferralUpdate {
   actualEscrowCo?: string | null;
   /** @nullable */
   specialInstructions?: string | null;
+  /** @nullable */
+  tenureMonths?: number | null;
 }

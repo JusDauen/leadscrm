@@ -271,7 +271,6 @@ export default function Finances() {
         <h1 className="text-xl font-bold text-foreground">Finances</h1>
         <p className="text-sm text-muted-foreground mt-0.5">Referral fee & commission tracking</p>
       </div>
-
       {/* Summary cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
@@ -299,7 +298,6 @@ export default function Finances() {
           </Card>
         ))}
       </div>
-
       {/* Filter */}
       <div className="flex items-center gap-3">
         <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -316,7 +314,6 @@ export default function Finances() {
         </Select>
         <p className="text-sm text-muted-foreground">{fees?.length ?? 0} records</p>
       </div>
-
       {/* Fees list */}
       {isLoading ? (
         <div className="space-y-3">{[1, 2, 3].map(i => <Skeleton key={i} className="h-24 w-full rounded-lg" />)}</div>
@@ -485,7 +482,6 @@ export default function Finances() {
           })}
         </div>
       )}
-
       {/* Edit Fee — Accounting Sheet Dialog */}
       <Dialog open={!!editFee} onOpenChange={open => { if (!open) setEditFee(null); }}>
         <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -555,7 +551,7 @@ export default function Finances() {
                 <div className="grid grid-cols-2 gap-2 text-xs rounded border border-border overflow-hidden">
                   <div className="px-3 py-2 bg-muted/50 font-medium text-muted-foreground">Commission Item</div>
                   <div className="px-3 py-2 bg-muted/50 font-medium text-muted-foreground text-right">% → Calculated</div>
-                  <div className="px-3 py-2 border-t border-border text-foreground">Gross Commission</div>
+                  <div className="px-3 py-2 border-t border-border text-foreground">Gross Commission (%)</div>
                   <div className="px-3 py-1 border-t border-border flex items-center gap-2 justify-end">
                     <Input type="number" step="0.001" min="0" max="100" className="h-7 text-right w-24 text-xs"
                       {...editForm.register("grossCommissionPercent", { setValueAs: v => (v === "" || v == null) ? null : Number(v) })} />

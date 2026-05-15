@@ -13,6 +13,7 @@ import Communications from "@/pages/Communications";
 import Finances from "@/pages/Finances";
 import Settings from "@/pages/Settings";
 import AgentUpdateForm from "@/pages/AgentUpdateForm";
+import AgentAcceptanceForm from "@/pages/AgentAcceptanceForm";
 import Reminders from "@/pages/Reminders";
 import FollowUpPlans from "@/pages/FollowUpPlans";
 
@@ -29,6 +30,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/update/:token" component={AgentUpdateForm} />
+      <Route path="/accept/:token" component={AgentAcceptanceForm} />
       <Route>
         <AppLayout>
           <Switch>
