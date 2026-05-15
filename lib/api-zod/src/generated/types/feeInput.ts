@@ -22,18 +22,15 @@ export interface FeeInput {
   grossCommissionPercent?: number;
   transactionCommissionPercent?: number;
   referralFeePercent?: number;
-  checkNumber?: string;
-  checkDate?: string;
+  payToAddress?: string;
   referralFeePercent2?: number;
   amount2?: number;
   payableTo2?: string;
-  checkNumber2?: string;
-  checkDate2?: string;
+  payToAddress2?: string;
   referralFeePercent3?: number;
   amount3?: number;
   payableTo3?: string;
-  checkNumber3?: string;
-  checkDate3?: string;
+  payToAddress3?: string;
   companyAmount?: number;
   purpose?: string;
 }

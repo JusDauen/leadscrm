@@ -46,20 +46,17 @@ const feeEditSchema = z.object({
   referralFeePercent: z.coerce.number().optional().nullable(),
   amount: z.coerce.number().min(0),
   payableTo: z.string().min(1, "Required"),
-  checkNumber: z.string().optional().nullable(),
-  checkDate: z.string().optional().nullable(),
+  payToAddress: z.string().optional().nullable(),
   // Referral Fee 2
   referralFeePercent2: z.coerce.number().optional().nullable(),
   amount2: z.coerce.number().optional().nullable(),
   payableTo2: z.string().optional().nullable(),
-  checkNumber2: z.string().optional().nullable(),
-  checkDate2: z.string().optional().nullable(),
+  payToAddress2: z.string().optional().nullable(),
   // Referral Fee 3
   referralFeePercent3: z.coerce.number().optional().nullable(),
   amount3: z.coerce.number().optional().nullable(),
   payableTo3: z.string().optional().nullable(),
-  checkNumber3: z.string().optional().nullable(),
-  checkDate3: z.string().optional().nullable(),
+  payToAddress3: z.string().optional().nullable(),
   // AGCI
   companyAmount: z.coerce.number().optional().nullable(),
   // Payment
@@ -160,18 +157,15 @@ export default function Finances() {
       referralFeePercent: fee.referralFeePercent ?? undefined,
       amount: fee.amount,
       payableTo: fee.payableTo,
-      checkNumber: fee.checkNumber ?? "",
-      checkDate: toDateInput(fee.checkDate),
+      payToAddress: fee.payToAddress ?? "",
       referralFeePercent2: fee.referralFeePercent2 ?? undefined,
       amount2: fee.amount2 ?? undefined,
       payableTo2: fee.payableTo2 ?? "",
-      checkNumber2: fee.checkNumber2 ?? "",
-      checkDate2: toDateInput(fee.checkDate2),
+      payToAddress2: fee.payToAddress2 ?? "",
       referralFeePercent3: fee.referralFeePercent3 ?? undefined,
       amount3: fee.amount3 ?? undefined,
       payableTo3: fee.payableTo3 ?? "",
-      checkNumber3: fee.checkNumber3 ?? "",
-      checkDate3: toDateInput(fee.checkDate3),
+      payToAddress3: fee.payToAddress3 ?? "",
       companyAmount: fee.companyAmount ?? undefined,
       dueDate: toDateInput(fee.dueDate),
       paidAt: toDateInput(fee.paidAt),
@@ -184,8 +178,7 @@ export default function Finances() {
     editForm.setValue("referralFeePercent2", null);
     editForm.setValue("amount2", null);
     editForm.setValue("payableTo2", null);
-    editForm.setValue("checkNumber2", null);
-    editForm.setValue("checkDate2", null);
+    editForm.setValue("payToAddress2", null);
   }
 
   function clearFee3() {
@@ -193,8 +186,7 @@ export default function Finances() {
     editForm.setValue("referralFeePercent3", null);
     editForm.setValue("amount3", null);
     editForm.setValue("payableTo3", null);
-    editForm.setValue("checkNumber3", null);
-    editForm.setValue("checkDate3", null);
+    editForm.setValue("payToAddress3", null);
   }
 
   function onSaveEdit(data: FeeEditData) {
@@ -205,15 +197,12 @@ export default function Finances() {
         ...data,
         dueDate: data.dueDate ? new Date(data.dueDate).toISOString() : null,
         paidAt: data.paidAt ? new Date(data.paidAt).toISOString() : null,
-        checkDate: data.checkDate ? new Date(data.checkDate).toISOString() : null,
-        checkDate2: data.checkDate2 ? new Date(data.checkDate2).toISOString() : null,
-        checkDate3: data.checkDate3 ? new Date(data.checkDate3).toISOString() : null,
         notes: data.notes || null,
-        checkNumber: data.checkNumber || null,
-        checkNumber2: data.checkNumber2 || null,
-        checkNumber3: data.checkNumber3 || null,
+        payToAddress: data.payToAddress || null,
         payableTo2: data.payableTo2 || null,
+        payToAddress2: data.payToAddress2 || null,
         payableTo3: data.payableTo3 || null,
+        payToAddress3: data.payToAddress3 || null,
         purpose: data.purpose || null,
         salePrice: data.salePrice ?? null,
         grossCommissionPercent: data.grossCommissionPercent ?? null,
@@ -258,7 +247,8 @@ export default function Finances() {
   const hasDetail = (fee: Fee) =>
     fee.salePrice != null || fee.grossCommissionPercent != null ||
     fee.referralFeePercent != null || fee.companyAmount != null ||
-    fee.amount2 != null || fee.amount3 != null;
+    fee.amount2 != null || fee.amount3 != null ||
+    fee.payToAddress != null;
 
   // Per-fee commission calculations
   function feeCalc(fee: Fee) {
@@ -375,8 +365,7 @@ export default function Finances() {
                     <p className="text-xs text-muted-foreground mt-0.5">
                       {feeTypeLabels[fee.type] ?? fee.type}
                       {" · "}<span className="font-medium">{fee.payableTo}</span>
-                      {fee.checkNumber ? ` · Check #${fee.checkNumber}` : ""}
-                      {fee.checkDate ? ` · ${fmtDate(fee.checkDate)}` : ""}
+                      {fee.payToAddress ? ` · ${fee.payToAddress}` : ""}
                     </p>
                     {fee.purpose && <p className="text-xs text-muted-foreground mt-0.5 italic">{fee.purpose}</p>}
                   </div>
@@ -449,9 +438,8 @@ export default function Finances() {
                           <td className="px-3 py-2 text-right">{fmtPct(fee.referralFeePercent)}</td>
                           <td className="px-3 py-2 text-right font-bold text-primary">{fmt(refAmt ?? fee.amount)}</td>
                           <td className="px-3 py-2 text-xs text-muted-foreground">
-                            {fee.payableTo}
-                            {fee.checkNumber ? <span className="ml-1 font-medium">· #{fee.checkNumber}</span> : ""}
-                            {fee.checkDate ? <span className="ml-1">· {fmtDate(fee.checkDate)}</span> : ""}
+                            <div className="font-medium">{fee.payableTo}</div>
+                            {fee.payToAddress && <div className="text-muted-foreground">{fee.payToAddress}</div>}
                           </td>
                         </tr>
                         {/* Fee 2 */}
@@ -461,9 +449,8 @@ export default function Finances() {
                             <td className="px-3 py-2 text-right">{fmtPct(fee.referralFeePercent2)}</td>
                             <td className="px-3 py-2 text-right font-bold text-primary">{fmt(ref2Amt ?? fee.amount2)}</td>
                             <td className="px-3 py-2 text-xs text-muted-foreground">
-                              {fee.payableTo2 ?? ""}
-                              {fee.checkNumber2 ? <span className="ml-1 font-medium">· #{fee.checkNumber2}</span> : ""}
-                              {fee.checkDate2 ? <span className="ml-1">· {fmtDate(fee.checkDate2)}</span> : ""}
+                              <div className="font-medium">{fee.payableTo2 ?? ""}</div>
+                              {fee.payToAddress2 && <div className="text-muted-foreground">{fee.payToAddress2}</div>}
                             </td>
                           </tr>
                         )}
@@ -474,9 +461,8 @@ export default function Finances() {
                             <td className="px-3 py-2 text-right">{fmtPct(fee.referralFeePercent3)}</td>
                             <td className="px-3 py-2 text-right font-bold text-primary">{fmt(ref3Amt ?? fee.amount3)}</td>
                             <td className="px-3 py-2 text-xs text-muted-foreground">
-                              {fee.payableTo3 ?? ""}
-                              {fee.checkNumber3 ? <span className="ml-1 font-medium">· #{fee.checkNumber3}</span> : ""}
-                              {fee.checkDate3 ? <span className="ml-1">· {fmtDate(fee.checkDate3)}</span> : ""}
+                              <div className="font-medium">{fee.payableTo3 ?? ""}</div>
+                              {fee.payToAddress3 && <div className="text-muted-foreground">{fee.payToAddress3}</div>}
                             </td>
                           </tr>
                         )}
@@ -592,8 +578,7 @@ export default function Finances() {
                   amtError={editForm.formState.errors.amount?.message}
                   payableToProps={editForm.register("payableTo")}
                   payableToError={editForm.formState.errors.payableTo?.message}
-                  checkNumProps={editForm.register("checkNumber")}
-                  checkDateProps={editForm.register("checkDate")}
+                  addressProps={editForm.register("payToAddress")}
                 />
 
                 {/* Referral Fee 2 */}
@@ -610,8 +595,7 @@ export default function Finances() {
                       pctProps={editForm.register("referralFeePercent2", { setValueAs: v => (v === "" || v == null) ? null : Number(v) })}
                       amtProps={editForm.register("amount2", { setValueAs: v => (v === "" || v == null) ? null : Number(v) })}
                       payableToProps={editForm.register("payableTo2")}
-                      checkNumProps={editForm.register("checkNumber2")}
-                      checkDateProps={editForm.register("checkDate2")}
+                      addressProps={editForm.register("payToAddress2")}
                     />
                   </div>
                 ) : (
@@ -635,8 +619,7 @@ export default function Finances() {
                         pctProps={editForm.register("referralFeePercent3", { setValueAs: v => (v === "" || v == null) ? null : Number(v) })}
                         amtProps={editForm.register("amount3", { setValueAs: v => (v === "" || v == null) ? null : Number(v) })}
                         payableToProps={editForm.register("payableTo3")}
-                        checkNumProps={editForm.register("checkNumber3")}
-                        checkDateProps={editForm.register("checkDate3")}
+                        addressProps={editForm.register("payToAddress3")}
                       />
                     </div>
                   ) : (
@@ -703,8 +686,7 @@ export default function Finances() {
 // Reusable referral fee row component for the edit form
 function FeeRow({
   label, calcAmt,
-  pctProps, amtProps, amtError, payableToProps, payableToError,
-  checkNumProps, checkDateProps,
+  pctProps, amtProps, amtError, payableToProps, payableToError, addressProps,
 }: {
   label: string;
   calcAmt: number | null;
@@ -713,38 +695,33 @@ function FeeRow({
   amtError?: string;
   payableToProps: object;
   payableToError?: string;
-  checkNumProps: object;
-  checkDateProps: object;
+  addressProps: object;
 }) {
-  const fmt = (n: number | null | undefined) =>
+  const fmtAmt = (n: number | null | undefined) =>
     n != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n) : "";
 
   return (
     <div className="rounded border border-primary/20 bg-primary/5 p-3 space-y-2">
       <p className="text-xs font-semibold text-foreground">{label} <span className="text-muted-foreground font-normal">(% of Trans Commission)</span></p>
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-4 gap-2">
         <div>
           <label className="text-xs text-muted-foreground">%</label>
           <Input type="number" step="0.001" min="0" max="100" className="mt-0.5 h-8 text-xs text-right" placeholder="0.000" {...pctProps} />
-          {calcAmt != null && <p className="text-xs text-muted-foreground mt-0.5">= {fmt(calcAmt)}</p>}
+          {calcAmt != null && <p className="text-xs text-muted-foreground mt-0.5">= {fmtAmt(calcAmt)}</p>}
         </div>
         <div>
           <label className="text-xs text-muted-foreground">Amount ($)</label>
           <Input type="number" step="0.01" min="0" className="mt-0.5 h-8 text-xs" {...amtProps} />
           {amtError && <p className="text-xs text-destructive mt-0.5">{amtError}</p>}
         </div>
-        <div className="col-span-1">
+        <div>
           <label className="text-xs text-muted-foreground">Written To</label>
-          <Input className="mt-0.5 h-8 text-xs" placeholder="Payee" {...payableToProps} />
+          <Input className="mt-0.5 h-8 text-xs" placeholder="Payee name" {...payableToProps} />
           {payableToError && <p className="text-xs text-destructive mt-0.5">{payableToError}</p>}
         </div>
         <div>
-          <label className="text-xs text-muted-foreground">Check #</label>
-          <Input className="mt-0.5 h-8 text-xs" placeholder="12345" {...checkNumProps} />
-        </div>
-        <div>
-          <label className="text-xs text-muted-foreground">Check Date</label>
-          <Input type="date" className="mt-0.5 h-8 text-xs" {...checkDateProps} />
+          <label className="text-xs text-muted-foreground">Pay To Address</label>
+          <Input className="mt-0.5 h-8 text-xs" placeholder="123 Main St, City, ST 00000" {...addressProps} />
         </div>
       </div>
     </div>

@@ -28,6 +28,9 @@ function serializeFee(f: typeof feesTable.$inferSelect, referralTitle: string | 
     amount3: f.amount3 != null ? parseFloat(f.amount3) : null,
     referralFeePercent3: f.referralFeePercent3 != null ? parseFloat(f.referralFeePercent3) : null,
     companyAmount: f.companyAmount != null ? parseFloat(f.companyAmount) : null,
+    payToAddress: f.payToAddress,
+    payToAddress2: f.payToAddress2,
+    payToAddress3: f.payToAddress3,
     referralTitle,
   };
 }
@@ -43,7 +46,7 @@ function toDbValues(data: Record<string, unknown>): Record<string, unknown> {
   for (const field of numericFields) {
     if (field in out && out[field] != null) out[field] = String(out[field]);
   }
-  const dateFields = ["dueDate", "paidAt", "checkDate", "checkDate2", "checkDate3"];
+  const dateFields = ["dueDate", "paidAt"];
   for (const field of dateFields) {
     if (field in out) out[field] = out[field] ? new Date(out[field] as string) : null;
   }

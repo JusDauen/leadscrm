@@ -422,9 +422,7 @@ export interface Fee {
   /** @nullable */
   referralFeePercent?: number | null;
   /** @nullable */
-  checkNumber?: string | null;
-  /** @nullable */
-  checkDate?: string | null;
+  payToAddress?: string | null;
   /** @nullable */
   referralFeePercent2?: number | null;
   /** @nullable */
@@ -432,9 +430,7 @@ export interface Fee {
   /** @nullable */
   payableTo2?: string | null;
   /** @nullable */
-  checkNumber2?: string | null;
-  /** @nullable */
-  checkDate2?: string | null;
+  payToAddress2?: string | null;
   /** @nullable */
   referralFeePercent3?: number | null;
   /** @nullable */
@@ -442,9 +438,7 @@ export interface Fee {
   /** @nullable */
   payableTo3?: string | null;
   /** @nullable */
-  checkNumber3?: string | null;
-  /** @nullable */
-  checkDate3?: string | null;
+  payToAddress3?: string | null;
   /**
    * AGCI — company amount after referral fees
    * @nullable
@@ -490,18 +484,15 @@ export interface FeeInput {
   grossCommissionPercent?: number;
   transactionCommissionPercent?: number;
   referralFeePercent?: number;
-  checkNumber?: string;
-  checkDate?: string;
+  payToAddress?: string;
   referralFeePercent2?: number;
   amount2?: number;
   payableTo2?: string;
-  checkNumber2?: string;
-  checkDate2?: string;
+  payToAddress2?: string;
   referralFeePercent3?: number;
   amount3?: number;
   payableTo3?: string;
-  checkNumber3?: string;
-  checkDate3?: string;
+  payToAddress3?: string;
   companyAmount?: number;
   purpose?: string;
 }
@@ -547,9 +538,7 @@ export interface FeeUpdate {
   /** @nullable */
   referralFeePercent?: number | null;
   /** @nullable */
-  checkNumber?: string | null;
-  /** @nullable */
-  checkDate?: string | null;
+  payToAddress?: string | null;
   /** @nullable */
   referralFeePercent2?: number | null;
   /** @nullable */
@@ -557,9 +546,7 @@ export interface FeeUpdate {
   /** @nullable */
   payableTo2?: string | null;
   /** @nullable */
-  checkNumber2?: string | null;
-  /** @nullable */
-  checkDate2?: string | null;
+  payToAddress2?: string | null;
   /** @nullable */
   referralFeePercent3?: number | null;
   /** @nullable */
@@ -567,9 +554,7 @@ export interface FeeUpdate {
   /** @nullable */
   payableTo3?: string | null;
   /** @nullable */
-  checkNumber3?: string | null;
-  /** @nullable */
-  checkDate3?: string | null;
+  payToAddress3?: string | null;
   /** @nullable */
   companyAmount?: number | null;
   /** @nullable */

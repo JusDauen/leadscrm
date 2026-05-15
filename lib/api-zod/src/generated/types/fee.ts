@@ -34,9 +34,7 @@ export interface Fee {
   /** @nullable */
   referralFeePercent?: number | null;
   /** @nullable */
-  checkNumber?: string | null;
-  /** @nullable */
-  checkDate?: Date | null;
+  payToAddress?: string | null;
   /** @nullable */
   referralFeePercent2?: number | null;
   /** @nullable */
@@ -44,9 +42,7 @@ export interface Fee {
   /** @nullable */
   payableTo2?: string | null;
   /** @nullable */
-  checkNumber2?: string | null;
-  /** @nullable */
-  checkDate2?: Date | null;
+  payToAddress2?: string | null;
   /** @nullable */
   referralFeePercent3?: number | null;
   /** @nullable */
@@ -54,9 +50,7 @@ export interface Fee {
   /** @nullable */
   payableTo3?: string | null;
   /** @nullable */
-  checkNumber3?: string | null;
-  /** @nullable */
-  checkDate3?: Date | null;
+  payToAddress3?: string | null;
   /**
    * AGCI — company amount after referral fees
    * @nullable

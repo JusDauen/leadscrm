@@ -1403,33 +1403,24 @@ components:
           type: ["number", "null"]
         referralFeePercent:
           type: ["number", "null"]
-        checkNumber:
+        payToAddress:
           type: ["string", "null"]
-        checkDate:
-          type: ["string", "null"]
-          format: date-time
         referralFeePercent2:
           type: ["number", "null"]
         amount2:
           type: ["number", "null"]
         payableTo2:
           type: ["string", "null"]
-        checkNumber2:
+        payToAddress2:
           type: ["string", "null"]
-        checkDate2:
-          type: ["string", "null"]
-          format: date-time
         referralFeePercent3:
           type: ["number", "null"]
         amount3:
           type: ["number", "null"]
         payableTo3:
           type: ["string", "null"]
-        checkNumber3:
+        payToAddress3:
           type: ["string", "null"]
-        checkDate3:
-          type: ["string", "null"]
-          format: date-time
         companyAmount:
           type: ["number", "null"]
           description: AGCI — company amount after referral fees
@@ -1473,9 +1464,7 @@ components:
           type: number
         referralFeePercent:
           type: number
-        checkNumber:
-          type: string
-        checkDate:
+        payToAddress:
           type: string
         referralFeePercent2:
           type: number
@@ -1483,9 +1472,7 @@ components:
           type: number
         payableTo2:
           type: string
-        checkNumber2:
-          type: string
-        checkDate2:
+        payToAddress2:
           type: string
         referralFeePercent3:
           type: number
@@ -1493,9 +1480,7 @@ components:
           type: number
         payableTo3:
           type: string
-        checkNumber3:
-          type: string
-        checkDate3:
+        payToAddress3:
           type: string
         companyAmount:
           type: number
@@ -1531,9 +1516,7 @@ components:
           type: ["number", "null"]
         referralFeePercent:
           type: ["number", "null"]
-        checkNumber:
-          type: ["string", "null"]
-        checkDate:
+        payToAddress:
           type: ["string", "null"]
         referralFeePercent2:
           type: ["number", "null"]
@@ -1541,9 +1524,7 @@ components:
           type: ["number", "null"]
         payableTo2:
           type: ["string", "null"]
-        checkNumber2:
-          type: ["string", "null"]
-        checkDate2:
+        payToAddress2:
           type: ["string", "null"]
         referralFeePercent3:
           type: ["number", "null"]
@@ -1551,9 +1532,7 @@ components:
           type: ["number", "null"]
         payableTo3:
           type: ["string", "null"]
-        checkNumber3:
-          type: ["string", "null"]
-        checkDate3:
+        payToAddress3:
           type: ["string", "null"]
         companyAmount:
           type: ["number", "null"]
