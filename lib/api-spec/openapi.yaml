@@ -898,6 +898,30 @@ paths:
         "409":
           description: Already accepted
 
+  /acceptance-requests/{token}/pdf:
+    get:
+      operationId: downloadAcceptanceAgreementPdf
+      tags: [acceptance]
+      summary: Download the signed acceptance agreement as a PDF
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: PDF file of the signed agreement
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Agreement not yet accepted
+        "404":
+          description: Token not found
+
   /referrals/{id}/acceptance-requests:
     get:
       operationId: listAcceptanceRequests

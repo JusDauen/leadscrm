@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
 import { randomUUID } from "crypto";
+import PDFDocument from "pdfkit";
 import {
   db,
   referralAcceptanceRequestsTable,
@@ -238,6 +239,106 @@ router.post("/acceptance-requests/:token/accept", async (req, res): Promise<void
     agentName: agent ? formatName(agent) : null,
     referralTitle: referral?.title ?? null,
   });
+});
+
+router.get("/acceptance-requests/:token/pdf", async (req, res): Promise<void> => {
+  const { token } = req.params;
+
+  const [request] = await db
+    .select()
+    .from(referralAcceptanceRequestsTable)
+    .where(eq(referralAcceptanceRequestsTable.token, token));
+
+  if (!request) { res.status(404).json({ error: "Acceptance request not found" }); return; }
+  if (request.status !== "accepted") { res.status(400).json({ error: "This acceptance request has not been accepted yet" }); return; }
+
+  const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, request.referralId));
+  const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, request.agentId));
+
+  const fees = referral ? await db.select().from(feesTable).where(eq(feesTable.referralId, referral.id)) : [];
+  const primaryFee = fees.find(f => f.type === "referral_fee") ?? fees[0] ?? null;
+
+  const acceptedAt = request.acceptedAt ? new Date(request.acceptedAt) : new Date();
+  const tenureMonths = referral?.tenureMonths ?? 24;
+  const expiryDate = addMonths(acceptedAt, tenureMonths);
+
+  const clientName = referral
+    ? [referral.clientFirstName, referral.clientLastName].filter(Boolean).join(" ") || "Unknown Client"
+    : "Unknown Client";
+  const agentName = agent ? formatName(agent) : "Unknown Agent";
+
+  const doc = new PDFDocument({ margin: 60, size: "LETTER" });
+
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `attachment; filename="acceptance-agreement-${token.slice(0, 8)}.pdf"`);
+  doc.pipe(res);
+
+  const pageWidth = doc.page.width - 120;
+
+  doc.fontSize(22).font("Helvetica-Bold").text("Referral Acceptance Agreement", { align: "center" });
+  doc.moveDown(0.5);
+  doc.moveTo(60, doc.y).lineTo(doc.page.width - 60, doc.y).strokeColor("#cccccc").lineWidth(1).stroke();
+  doc.moveDown(1);
+
+  doc.fontSize(11).font("Helvetica").fillColor("#555555")
+    .text("This document confirms that the agent identified below has accepted the referral described herein and agrees to all terms of tenure and fee arrangements.", { width: pageWidth });
+  doc.moveDown(1.5);
+
+  const drawSection = (title: string, rows: Array<[string, string | null | undefined]>) => {
+    doc.fontSize(12).font("Helvetica-Bold").fillColor("#111111").text(title);
+    doc.moveDown(0.3);
+    doc.moveTo(60, doc.y).lineTo(doc.page.width - 60, doc.y).strokeColor("#dddddd").lineWidth(0.5).stroke();
+    doc.moveDown(0.4);
+    for (const [label, value] of rows) {
+      if (!value) continue;
+      const labelWidth = 170;
+      const valueX = 60 + labelWidth + 10;
+      const startY = doc.y;
+      doc.fontSize(10).font("Helvetica-Bold").fillColor("#444444").text(label, 60, startY, { width: labelWidth, continued: false });
+      doc.fontSize(10).font("Helvetica").fillColor("#111111").text(value, valueX, startY, { width: pageWidth - labelWidth - 10 });
+      doc.moveDown(0.15);
+    }
+    doc.moveDown(0.8);
+  };
+
+  drawSection("Client Information", [
+    ["Client Name", clientName],
+    ["Client Type", referral?.clientType ? (referral.clientType === "buyer" ? "Buyer" : "Seller") : null],
+    ["Phone", referral?.clientPhone ?? null],
+    ["Email", referral?.clientEmail ?? null],
+    ["Property Address", referral?.propertyAddress ?? null],
+    ["Desired Area", referral?.desiredArea ?? null],
+    ["Price Range", (referral?.priceRangeMin || referral?.priceRangeMax)
+      ? `${fmtCurrency(referral?.priceRangeMin)} – ${fmtCurrency(referral?.priceRangeMax)}`
+      : null],
+  ]);
+
+  drawSection("Fee Arrangement", [
+    ["Fee Type", primaryFee?.type?.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()) ?? null],
+    ["Fee Amount", primaryFee?.amount ? fmtCurrency(primaryFee.amount) : null],
+    ["Payable To", primaryFee?.payableTo ?? null],
+  ]);
+
+  drawSection("Tenure Terms", [
+    ["Tenure Period", `${tenureMonths} months`],
+    ["Start Date", fmtDate(acceptedAt)],
+    ["Expiry Date", fmtDate(expiryDate)],
+  ]);
+
+  drawSection("Agent & Signature", [
+    ["Agent Name", agentName],
+    ["Electronic Signature", request.agentSignature ?? null],
+    ["Accepted On", fmtDate(acceptedAt)],
+    ["Accepted At (UTC)", acceptedAt.toISOString()],
+  ]);
+
+  doc.moveDown(1);
+  doc.moveTo(60, doc.y).lineTo(doc.page.width - 60, doc.y).strokeColor("#cccccc").lineWidth(1).stroke();
+  doc.moveDown(0.8);
+  doc.fontSize(9).font("Helvetica").fillColor("#888888")
+    .text(`Document generated on ${new Date().toISOString()} · Agreement token: ${token}`, { align: "center", width: pageWidth });
+
+  doc.end();
 });
 
 router.get("/referrals/:id/acceptance-requests", async (req, res): Promise<void> => {

@@ -3780,6 +3780,98 @@ export const useAcceptReferral = <
 };
 
 /**
+ * @summary Download the signed acceptance agreement as a PDF
+ */
+export const getDownloadAcceptanceAgreementPdfUrl = (token: string) => {
+  return `/api/acceptance-requests/${token}/pdf`;
+};
+
+export const downloadAcceptanceAgreementPdf = async (
+  token: string,
+  options?: RequestInit,
+): Promise<Blob> => {
+  return customFetch<Blob>(getDownloadAcceptanceAgreementPdfUrl(token), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getDownloadAcceptanceAgreementPdfQueryKey = (token: string) => {
+  return [`/api/acceptance-requests/${token}/pdf`] as const;
+};
+
+export const getDownloadAcceptanceAgreementPdfQueryOptions = <
+  TData = Awaited<ReturnType<typeof downloadAcceptanceAgreementPdf>>,
+  TError = ErrorType<void>,
+>(
+  token: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof downloadAcceptanceAgreementPdf>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getDownloadAcceptanceAgreementPdfQueryKey(token);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof downloadAcceptanceAgreementPdf>>
+  > = ({ signal }) =>
+    downloadAcceptanceAgreementPdf(token, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!token,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof downloadAcceptanceAgreementPdf>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type DownloadAcceptanceAgreementPdfQueryResult = NonNullable<
+  Awaited<ReturnType<typeof downloadAcceptanceAgreementPdf>>
+>;
+export type DownloadAcceptanceAgreementPdfQueryError = ErrorType<void>;
+
+/**
+ * @summary Download the signed acceptance agreement as a PDF
+ */
+
+export function useDownloadAcceptanceAgreementPdf<
+  TData = Awaited<ReturnType<typeof downloadAcceptanceAgreementPdf>>,
+  TError = ErrorType<void>,
+>(
+  token: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof downloadAcceptanceAgreementPdf>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getDownloadAcceptanceAgreementPdfQueryOptions(
+    token,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
  * @summary List acceptance requests for a referral
  */
 export const getListAcceptanceRequestsUrl = (id: number) => {

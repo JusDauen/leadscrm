@@ -1,6 +1,6 @@
 import { useParams, useLocation } from "wouter";
 import { useState } from "react";
-import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell, MessageCircle, Building2, Phone, Mail, MapPin, Home, Search, FileSignature } from "lucide-react";
+import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell, MessageCircle, Building2, Phone, Mail, MapPin, Home, Search, FileSignature, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -719,7 +719,7 @@ export default function ReferralDetail() {
                 </div>
               ) : acceptedReq ? (
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <CheckCircle className="w-4 h-4 text-green-500 shrink-0" />
                     <p className="text-sm font-medium text-foreground">
                       Accepted by {acceptedReq.agentName}
@@ -737,6 +737,18 @@ export default function ReferralDetail() {
                       <span className="text-sm font-medium text-foreground italic">{acceptedReq.agentSignature}</span>
                     </div>
                   )}
+                  <div className="pl-6 pt-1">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 text-xs gap-1.5"
+                      data-testid="button-download-agreement"
+                      onClick={() => window.open(`/api/acceptance-requests/${acceptedReq.token}/pdf`, "_blank")}
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Download Agreement
+                    </Button>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-1.5">

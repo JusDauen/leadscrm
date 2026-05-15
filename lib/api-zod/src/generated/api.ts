@@ -1073,6 +1073,13 @@ export const AcceptReferralResponse = zod.object({
 });
 
 /**
+ * @summary Download the signed acceptance agreement as a PDF
+ */
+export const DownloadAcceptanceAgreementPdfParams = zod.object({
+  token: zod.coerce.string(),
+});
+
+/**
  * @summary List acceptance requests for a referral
  */
 export const ListAcceptanceRequestsParams = zod.object({
