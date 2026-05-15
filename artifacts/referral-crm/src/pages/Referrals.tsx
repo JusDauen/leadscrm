@@ -52,6 +52,11 @@ const referralSchema = z.object({
   destinationMarket: z.string().optional(),
   timeline: z.string().optional(),
   receivedAt: z.string().optional(),
+  assignedAt: z.string().optional(),
+  firstContactAt: z.string().optional(),
+  acceptedAt: z.string().optional(),
+  projectedCloseDate: z.string().optional(),
+  deadDate: z.string().optional(),
 });
 
 type ReferralFormData = z.infer<typeof referralSchema>;
@@ -98,6 +103,11 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
       destinationMarket: "",
       timeline: "",
       receivedAt: "",
+      assignedAt: "",
+      firstContactAt: "",
+      acceptedAt: "",
+      projectedCloseDate: "",
+      deadDate: "",
     },
   });
 
@@ -133,6 +143,11 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
       destinationMarket: data.destinationMarket || undefined,
       timeline: data.timeline || undefined,
       receivedAt: data.receivedAt ? new Date(data.receivedAt).toISOString() : undefined,
+      assignedAt: data.assignedAt ? new Date(data.assignedAt).toISOString() : undefined,
+      firstContactAt: data.firstContactAt ? new Date(data.firstContactAt).toISOString() : undefined,
+      acceptedAt: data.acceptedAt ? new Date(data.acceptedAt).toISOString() : undefined,
+      projectedCloseDate: data.projectedCloseDate ? new Date(data.projectedCloseDate).toISOString() : undefined,
+      deadDate: data.deadDate ? new Date(data.deadDate).toISOString() : undefined,
     };
     createReferral.mutate({ data: payload }, {
       onSuccess: () => {
@@ -341,9 +356,30 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
                   <FormField control={form.control} name="timeline" render={({ field }) => (
                     <FormItem><FormLabel>Timeline <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input placeholder="e.g. 3–6 months" {...field} /></FormControl><FormMessage /></FormItem>
                   )} />
-                  <FormField control={form.control} name="receivedAt" render={({ field }) => (
-                    <FormItem><FormLabel>Date Received <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
-                  )} />
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField control={form.control} name="receivedAt" render={({ field }) => (
+                      <FormItem><FormLabel>Date Received <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form.control} name="assignedAt" render={({ field }) => (
+                      <FormItem><FormLabel>Date Assigned <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField control={form.control} name="firstContactAt" render={({ field }) => (
+                      <FormItem><FormLabel>First Contact Date <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form.control} name="acceptedAt" render={({ field }) => (
+                      <FormItem><FormLabel>Date Accepted <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField control={form.control} name="projectedCloseDate" render={({ field }) => (
+                      <FormItem><FormLabel>Projected Close <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form.control} name="deadDate" render={({ field }) => (
+                      <FormItem><FormLabel>Dead Date <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                  </div>
                   <FormField control={form.control} name="notes" render={({ field }) => (
                     <FormItem><FormLabel>Notes <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Textarea rows={2} {...field} /></FormControl><FormMessage /></FormItem>
                   )} />

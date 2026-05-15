@@ -49,7 +49,7 @@ const commSchema = z.object({
   direction: z.enum(["inbound", "outbound"]),
   duration: z.coerce.number().optional(),
   status: z.enum(["sent", "received", "missed", "draft"]).default("sent"),
-  outcome: z.string().default(""),
+  outcome: z.string().min(1, "Required"),
 });
 
 type CommFormData = z.infer<typeof commSchema>;
@@ -64,6 +64,7 @@ function LogCommunicationDialog({ open, onOpenChange }: { open: boolean; onOpenC
   const form = useForm<CommFormData>({
     resolver: zodResolver(commSchema),
     defaultValues: { type: "email", contactId: 0, subject: "", body: "", direction: "outbound", status: "sent", outcome: "" },
+    mode: "onSubmit",
   });
 
   const commType = form.watch("type");
@@ -155,7 +156,7 @@ function LogCommunicationDialog({ open, onOpenChange }: { open: boolean; onOpenC
                 <FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="outcome" render={({ field }) => (
-              <FormItem><FormLabel>Outcome <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+              <FormItem><FormLabel>Outcome</FormLabel>
                 <FormControl><Input placeholder="e.g. Left voicemail, scheduled follow-up" {...field} /></FormControl>
                 <FormMessage /></FormItem>
             )} />
