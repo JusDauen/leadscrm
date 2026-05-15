@@ -15,6 +15,18 @@ export const referralsTable = pgTable("referrals", {
   dealValue: numeric("deal_value", { precision: 12, scale: 2 }),
   closedAt: timestamp("closed_at"),
   notes: text("notes"),
+  // Client info
+  clientType: text("client_type"),
+  clientFirstName: text("client_first_name"),
+  clientLastName: text("client_last_name"),
+  partnerName: text("partner_name"),
+  clientPhone: text("client_phone"),
+  clientEmail: text("client_email"),
+  propertyAddress: text("property_address"),
+  priceRangeMin: numeric("price_range_min", { precision: 12, scale: 2 }),
+  priceRangeMax: numeric("price_range_max", { precision: 12, scale: 2 }),
+  desiredArea: text("desired_area"),
+  // Transaction info
   transactionAddress: text("transaction_address"),
   fileNumber: text("file_number"),
   referralType: text("referral_type"),

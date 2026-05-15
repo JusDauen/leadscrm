@@ -5,6 +5,7 @@
  * Referral CRM API
  * OpenAPI spec version: 0.1.0
  */
+import type { ReferralInputClientType } from "./referralInputClientType";
 import type { ReferralInputStatus } from "./referralInputStatus";
 
 export interface ReferralInput {
@@ -16,6 +17,16 @@ export interface ReferralInput {
   agentId?: number;
   dealValue?: number;
   notes?: string;
+  clientType?: ReferralInputClientType;
+  clientFirstName?: string;
+  clientLastName?: string;
+  partnerName?: string;
+  clientPhone?: string;
+  clientEmail?: string;
+  propertyAddress?: string;
+  priceRangeMin?: number;
+  priceRangeMax?: number;
+  desiredArea?: string;
   transactionAddress?: string;
   fileNumber?: string;
   referralType?: string;

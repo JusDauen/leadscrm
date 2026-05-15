@@ -1,6 +1,6 @@
 import { useParams, useLocation } from "wouter";
 import { useState } from "react";
-import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell, MessageCircle, Building2 } from "lucide-react";
+import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell, MessageCircle, Building2, Phone, Mail, MapPin, Home, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -79,6 +79,20 @@ const requestUpdateSchema = z.object({
   message: z.string().optional(),
 });
 
+const clientInfoSchema = z.object({
+  clientFirstName: z.string().optional().nullable(),
+  clientLastName: z.string().optional().nullable(),
+  partnerName: z.string().optional().nullable(),
+  clientPhone: z.string().optional().nullable(),
+  clientEmail: z.string().email("Invalid email").optional().nullable().or(z.literal("")),
+  clientType: z.enum(["buyer", "seller"]).optional().nullable(),
+  propertyAddress: z.string().optional().nullable(),
+  desiredArea: z.string().optional().nullable(),
+  priceRangeMin: z.coerce.number().optional().nullable(),
+  priceRangeMax: z.coerce.number().optional().nullable(),
+});
+type ClientInfoData = z.infer<typeof clientInfoSchema>;
+
 const transactionSchema = z.object({
   transactionAddress: z.string().optional().nullable(),
   fileNumber: z.string().optional().nullable(),
@@ -123,6 +137,7 @@ export default function ReferralDetail() {
   const [reminderDueDate, setReminderDueDate] = useState("");
   const [reminderType, setReminderType] = useState("follow_up");
   const [transactionEditOpen, setTransactionEditOpen] = useState(false);
+  const [clientInfoEditOpen, setClientInfoEditOpen] = useState(false);
 
   const { data: referral, isLoading } = useGetReferral(id, {
     query: { enabled: !!id, queryKey: getGetReferralQueryKey(id) },
@@ -173,6 +188,22 @@ export default function ReferralDetail() {
     defaultValues: {},
   });
 
+  const clientInfoForm = useForm<ClientInfoData>({
+    resolver: zodResolver(clientInfoSchema),
+    values: referral ? {
+      clientFirstName: referral.clientFirstName ?? "",
+      clientLastName: referral.clientLastName ?? "",
+      partnerName: referral.partnerName ?? "",
+      clientPhone: referral.clientPhone ?? "",
+      clientEmail: referral.clientEmail ?? "",
+      clientType: (referral.clientType as "buyer" | "seller" | null | undefined) ?? null,
+      propertyAddress: referral.propertyAddress ?? "",
+      desiredArea: referral.desiredArea ?? "",
+      priceRangeMin: referral.priceRangeMin ?? null,
+      priceRangeMax: referral.priceRangeMax ?? null,
+    } : {},
+  });
+
   function onEdit(data: EditFormData) {
     updateReferral.mutate({ id, data: { ...data, agentId: data.agentId || undefined } }, {
       onSuccess: () => {
@@ -180,6 +211,33 @@ export default function ReferralDetail() {
         queryClient.invalidateQueries({ queryKey: getListReferralsQueryKey() });
         toast({ title: "Referral updated" });
         setEditOpen(false);
+      },
+      onError: () => toast({ title: "Failed to update", variant: "destructive" }),
+    });
+  }
+
+  function onClientInfoEdit(data: ClientInfoData) {
+    const payload = {
+      clientFirstName: data.clientFirstName || null,
+      clientLastName: data.clientLastName || null,
+      partnerName: data.partnerName || null,
+      clientPhone: data.clientPhone || null,
+      clientEmail: data.clientEmail || null,
+      clientType: data.clientType || null,
+      propertyAddress: data.propertyAddress || null,
+      desiredArea: data.desiredArea || null,
+      priceRangeMin: data.priceRangeMin ?? null,
+      priceRangeMax: data.priceRangeMax ?? null,
+    };
+    const newTitle = data.clientFirstName && data.clientLastName
+      ? `${data.clientFirstName} ${data.clientLastName}${data.clientType ? ` (${data.clientType === "buyer" ? "Buyer" : "Seller"})` : ""}`
+      : undefined;
+    updateReferral.mutate({ id, data: { ...payload, ...(newTitle ? { title: newTitle } : {}) } }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getGetReferralQueryKey(id) });
+        queryClient.invalidateQueries({ queryKey: getListReferralsQueryKey() });
+        toast({ title: "Client info updated" });
+        setClientInfoEditOpen(false);
       },
       onError: () => toast({ title: "Failed to update", variant: "destructive" }),
     });
@@ -366,6 +424,80 @@ export default function ReferralDetail() {
           </Button>
         </div>
       </div>
+
+      {/* Client Info card */}
+      <Card>
+        <CardHeader className="pb-2 pt-4">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-sm font-semibold">Client Information</CardTitle>
+            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setClientInfoEditOpen(true)}>
+              <Edit className="w-3 h-3 mr-1" /> Edit
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="pb-4">
+          {referral.clientFirstName || referral.clientLastName ? (
+            <div className="space-y-2">
+              <div className="flex items-start gap-4 flex-wrap">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-sm font-semibold text-foreground">
+                      {[referral.clientFirstName, referral.clientLastName].filter(Boolean).join(" ")}
+                    </p>
+                    {referral.clientType && (
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border capitalize ${referral.clientType === "buyer" ? "bg-purple-50 text-purple-700 border-purple-200" : "bg-orange-50 text-orange-700 border-orange-200"}`}>
+                        {referral.clientType === "buyer" ? <Search className="w-3 h-3 mr-1" /> : <Home className="w-3 h-3 mr-1" />}
+                        {referral.clientType}
+                      </span>
+                    )}
+                  </div>
+                  {referral.partnerName && (
+                    <p className="text-xs text-muted-foreground mt-0.5">Partner: {referral.partnerName}</p>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-x-5 gap-y-1.5 mt-2">
+                {referral.clientPhone && (
+                  <div className="flex items-center gap-1.5 text-xs text-foreground">
+                    <Phone className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                    <a href={`tel:${referral.clientPhone}`} className="hover:underline">{referral.clientPhone}</a>
+                  </div>
+                )}
+                {referral.clientEmail && (
+                  <div className="flex items-center gap-1.5 text-xs text-foreground">
+                    <Mail className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                    <a href={`mailto:${referral.clientEmail}`} className="hover:underline">{referral.clientEmail}</a>
+                  </div>
+                )}
+              </div>
+              {(referral.priceRangeMin || referral.priceRangeMax) && (
+                <div className="flex items-center gap-1.5 text-xs text-foreground">
+                  <DollarSign className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                  <span>
+                    Price range:{" "}
+                    {referral.priceRangeMin ? fmt(referral.priceRangeMin) : "?"}{" – "}
+                    {referral.priceRangeMax ? fmt(referral.priceRangeMax) : "?"}
+                  </span>
+                </div>
+              )}
+              {referral.propertyAddress && (
+                <div className="flex items-center gap-1.5 text-xs text-foreground">
+                  <MapPin className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                  <span>{referral.propertyAddress}</span>
+                </div>
+              )}
+              {referral.desiredArea && (
+                <div className="flex items-center gap-1.5 text-xs text-foreground">
+                  <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                  <span>Looking in: {referral.desiredArea}</span>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">No client info yet — click Edit to add details.</p>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Agent banner */}
       {referral.agentId ? (
@@ -762,6 +894,73 @@ export default function ReferralDetail() {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Client Info edit dialog */}
+      <Dialog open={clientInfoEditOpen} onOpenChange={setClientInfoEditOpen}>
+        <DialogContent className="sm:max-w-lg max-h-[88vh] flex flex-col">
+          <DialogHeader className="shrink-0"><DialogTitle>Edit Client Information</DialogTitle></DialogHeader>
+          <div className="overflow-y-auto flex-1 pr-1">
+            <Form {...clientInfoForm}>
+              <form onSubmit={clientInfoForm.handleSubmit(onClientInfoEdit)} className="space-y-3 pb-2">
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField control={clientInfoForm.control} name="clientFirstName" render={({ field }) => (
+                    <FormItem><FormLabel>First Name</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                  <FormField control={clientInfoForm.control} name="clientLastName" render={({ field }) => (
+                    <FormItem><FormLabel>Last Name</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                </div>
+                <FormField control={clientInfoForm.control} name="partnerName" render={({ field }) => (
+                  <FormItem><FormLabel>Partner / Co-Buyer Name <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input placeholder="Partner's full name" {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
+                )} />
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField control={clientInfoForm.control} name="clientPhone" render={({ field }) => (
+                    <FormItem><FormLabel>Phone</FormLabel><FormControl><Input type="tel" {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                  <FormField control={clientInfoForm.control} name="clientEmail" render={({ field }) => (
+                    <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                </div>
+                <FormField control={clientInfoForm.control} name="clientType" render={({ field }) => (
+                  <FormItem><FormLabel>Buyer or Seller</FormLabel>
+                    <Select onValueChange={v => field.onChange(v === "none" ? null : v)} value={field.value ?? "none"}>
+                      <FormControl><SelectTrigger><SelectValue placeholder="Select type" /></SelectTrigger></FormControl>
+                      <SelectContent>
+                        <SelectItem value="none">Not specified</SelectItem>
+                        <SelectItem value="buyer">Buyer</SelectItem>
+                        <SelectItem value="seller">Seller</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                {clientInfoForm.watch("clientType") === "seller" && (
+                  <FormField control={clientInfoForm.control} name="propertyAddress" render={({ field }) => (
+                    <FormItem><FormLabel>Property Address</FormLabel><FormControl><Input placeholder="123 Main St, City, State 00000" {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                )}
+                {clientInfoForm.watch("clientType") === "buyer" && (
+                  <FormField control={clientInfoForm.control} name="desiredArea" render={({ field }) => (
+                    <FormItem><FormLabel>Desired Area / Neighborhood</FormLabel><FormControl><Input placeholder="e.g. Downtown, Eastside, zip code..." {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                )}
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField control={clientInfoForm.control} name="priceRangeMin" render={({ field }) => (
+                    <FormItem><FormLabel>Price Range Min ($)</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ""} onChange={e => field.onChange(e.target.value === "" ? null : Number(e.target.value))} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                  <FormField control={clientInfoForm.control} name="priceRangeMax" render={({ field }) => (
+                    <FormItem><FormLabel>Price Range Max ($)</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ""} onChange={e => field.onChange(e.target.value === "" ? null : Number(e.target.value))} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                </div>
+                <DialogFooter className="pt-1">
+                  <Button type="button" variant="outline" onClick={() => setClientInfoEditOpen(false)}>Cancel</Button>
+                  <Button type="submit" disabled={updateReferral.isPending}>{updateReferral.isPending ? "Saving..." : "Save"}</Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          </div>
         </DialogContent>
       </Dialog>
 

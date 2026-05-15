@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
@@ -29,17 +29,32 @@ const statusColors: Record<string, string> = {
 };
 
 const referralSchema = z.object({
-  title: z.string().min(1, "Required"),
-  description: z.string().optional(),
-  status: z.enum(["pending", "active", "closed", "lost"]).default("pending"),
+  clientFirstName: z.string().min(1, "Required"),
+  clientLastName: z.string().min(1, "Required"),
+  partnerName: z.string().optional(),
+  clientPhone: z.string().optional(),
+  clientEmail: z.string().email("Invalid email").optional().or(z.literal("")),
+  clientType: z.enum(["buyer", "seller"]).optional(),
+  propertyAddress: z.string().optional(),
+  desiredArea: z.string().optional(),
+  priceRangeMin: z.coerce.number().optional(),
+  priceRangeMax: z.coerce.number().optional(),
   referralSourceId: z.coerce.number().min(1, "Required"),
-  prospectId: z.coerce.number().optional(),
   agentId: z.coerce.number().optional(),
+  status: z.enum(["pending", "active", "closed", "lost"]).default("pending"),
   dealValue: z.coerce.number().optional(),
   notes: z.string().optional(),
 });
 
 type ReferralFormData = z.infer<typeof referralSchema>;
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground border-b border-border pb-1 mb-3">
+      {children}
+    </p>
+  );
+}
 
 function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { toast } = useToast();
@@ -51,14 +66,46 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
 
   const form = useForm<ReferralFormData>({
     resolver: zodResolver(referralSchema),
-    defaultValues: { title: "", description: "", status: "pending", referralSourceId: 0, agentId: undefined, dealValue: undefined, notes: "" },
+    defaultValues: {
+      clientFirstName: "",
+      clientLastName: "",
+      partnerName: "",
+      clientPhone: "",
+      clientEmail: "",
+      clientType: undefined,
+      propertyAddress: "",
+      desiredArea: "",
+      priceRangeMin: undefined,
+      priceRangeMax: undefined,
+      referralSourceId: 0,
+      agentId: undefined,
+      status: "pending",
+      dealValue: undefined,
+      notes: "",
+    },
   });
 
+  const clientType = useWatch({ control: form.control, name: "clientType" });
+
   function onSubmit(data: ReferralFormData) {
+    const autoTitle = `${data.clientFirstName} ${data.clientLastName}${data.clientType ? ` (${data.clientType === "buyer" ? "Buyer" : "Seller"})` : ""}`;
     const payload = {
-      ...data,
+      title: autoTitle,
+      clientFirstName: data.clientFirstName || undefined,
+      clientLastName: data.clientLastName || undefined,
+      partnerName: data.partnerName || undefined,
+      clientPhone: data.clientPhone || undefined,
+      clientEmail: data.clientEmail || undefined,
+      clientType: data.clientType,
+      propertyAddress: data.propertyAddress || undefined,
+      desiredArea: data.desiredArea || undefined,
+      priceRangeMin: data.priceRangeMin,
+      priceRangeMax: data.priceRangeMax,
       referralSourceId: Number(data.referralSourceId),
       agentId: data.agentId ? Number(data.agentId) : undefined,
+      status: data.status,
+      dealValue: data.dealValue,
+      notes: data.notes || undefined,
     };
     createReferral.mutate({ data: payload }, {
       onSuccess: () => {
@@ -73,75 +120,150 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader><DialogTitle>New Referral</DialogTitle></DialogHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField control={form.control} name="title" render={({ field }) => (
-              <FormItem><FormLabel>Title</FormLabel><FormControl><Input data-testid="input-referral-title" {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <FormField control={form.control} name="referralSourceId" render={({ field }) => (
-              <FormItem><FormLabel>Referral Source</FormLabel>
-                <Select onValueChange={v => field.onChange(Number(v))} value={field.value ? String(field.value) : ""}>
-                  <FormControl><SelectTrigger data-testid="select-referral-source"><SelectValue placeholder="Select referral source" /></SelectTrigger></FormControl>
-                  <SelectContent>
-                    {referralSources.length > 0 ? (
-                      referralSources.map(c => (
-                        <SelectItem key={c.id} value={String(c.id)}>{c.firstName} {c.lastName}</SelectItem>
-                      ))
-                    ) : (
-                      (contacts ?? []).map(c => (
-                        <SelectItem key={c.id} value={String(c.id)}>{c.firstName} {c.lastName}</SelectItem>
-                      ))
-                    )}
-                  </SelectContent>
-                </Select>
-                <FormMessage /></FormItem>
-            )} />
-            <FormField control={form.control} name="agentId" render={({ field }) => (
-              <FormItem><FormLabel>Assign agent <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
-                <Select onValueChange={v => field.onChange(v === "none" ? undefined : Number(v))} value={field.value ? String(field.value) : "none"}>
-                  <FormControl><SelectTrigger><SelectValue placeholder="No agent" /></SelectTrigger></FormControl>
-                  <SelectContent>
-                    <SelectItem value="none">No agent</SelectItem>
-                    {agents.map(a => (
-                      <SelectItem key={a.id} value={String(a.id)}>{a.firstName} {a.lastName}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage /></FormItem>
-            )} />
-            <div className="grid grid-cols-2 gap-3">
-              <FormField control={form.control} name="status" render={({ field }) => (
-                <FormItem><FormLabel>Status</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                    <SelectContent>
-                      <SelectItem value="pending">Pending</SelectItem>
-                      <SelectItem value="active">Active</SelectItem>
-                      <SelectItem value="closed">Closed</SelectItem>
-                      <SelectItem value="lost">Lost</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage /></FormItem>
-              )} />
-              <FormField control={form.control} name="dealValue" render={({ field }) => (
-                <FormItem><FormLabel>Deal value ($)</FormLabel>
-                  <FormControl><Input data-testid="input-deal-value" type="number" {...field} value={field.value ?? ""} onChange={e => field.onChange(e.target.value === "" ? undefined : Number(e.target.value))} /></FormControl>
-                  <FormMessage /></FormItem>
-              )} />
-            </div>
-            <FormField control={form.control} name="description" render={({ field }) => (
-              <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea rows={2} {...field} /></FormControl><FormMessage /></FormItem>
-            )} />
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-              <Button data-testid="button-submit-referral" type="submit" disabled={createReferral.isPending}>
-                {createReferral.isPending ? "Creating..." : "Create Referral"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
+      <DialogContent className="sm:max-w-2xl max-h-[88vh] flex flex-col">
+        <DialogHeader className="shrink-0">
+          <DialogTitle>New Referral</DialogTitle>
+        </DialogHeader>
+        <div className="overflow-y-auto flex-1 pr-1">
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5 pb-2">
+
+              <div>
+                <SectionLabel>Client Information</SectionLabel>
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField control={form.control} name="clientFirstName" render={({ field }) => (
+                      <FormItem><FormLabel>First Name</FormLabel><FormControl><Input data-testid="input-client-first-name" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form.control} name="clientLastName" render={({ field }) => (
+                      <FormItem><FormLabel>Last Name</FormLabel><FormControl><Input data-testid="input-client-last-name" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                  </div>
+                  <FormField control={form.control} name="partnerName" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Partner / Co-Buyer Name <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                      <FormControl><Input placeholder="Partner's full name" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField control={form.control} name="clientPhone" render={({ field }) => (
+                      <FormItem><FormLabel>Phone <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input type="tel" placeholder="(555) 000-0000" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form.control} name="clientEmail" render={({ field }) => (
+                      <FormItem><FormLabel>Email <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input type="email" placeholder="client@email.com" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                  </div>
+                  <FormField control={form.control} name="clientType" render={({ field }) => (
+                    <FormItem><FormLabel>Buyer or Seller</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value ?? ""}>
+                        <FormControl><SelectTrigger data-testid="select-client-type"><SelectValue placeholder="Select type" /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          <SelectItem value="buyer">Buyer</SelectItem>
+                          <SelectItem value="seller">Seller</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  {clientType === "seller" && (
+                    <FormField control={form.control} name="propertyAddress" render={({ field }) => (
+                      <FormItem><FormLabel>Property Address</FormLabel><FormControl><Input placeholder="123 Main St, City, State 00000" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                  )}
+                  {clientType === "buyer" && (
+                    <FormField control={form.control} name="desiredArea" render={({ field }) => (
+                      <FormItem><FormLabel>Desired Area / Neighborhood</FormLabel><FormControl><Input placeholder="e.g. Downtown, Eastside, zip code..." {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                  )}
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField control={form.control} name="priceRangeMin" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Price Range Min ($) <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                        <FormControl><Input type="number" placeholder="0" {...field} value={field.value ?? ""} onChange={e => field.onChange(e.target.value === "" ? undefined : Number(e.target.value))} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="priceRangeMax" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Price Range Max ($) <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                        <FormControl><Input type="number" placeholder="0" {...field} value={field.value ?? ""} onChange={e => field.onChange(e.target.value === "" ? undefined : Number(e.target.value))} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <SectionLabel>Referral Details</SectionLabel>
+                <div className="space-y-3">
+                  <FormField control={form.control} name="referralSourceId" render={({ field }) => (
+                    <FormItem><FormLabel>Referral Source</FormLabel>
+                      <Select onValueChange={v => field.onChange(Number(v))} value={field.value ? String(field.value) : ""}>
+                        <FormControl><SelectTrigger data-testid="select-referral-source"><SelectValue placeholder="Select referral source" /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          {referralSources.length > 0 ? (
+                            referralSources.map(c => (
+                              <SelectItem key={c.id} value={String(c.id)}>{c.firstName} {c.lastName}</SelectItem>
+                            ))
+                          ) : (
+                            (contacts ?? []).map(c => (
+                              <SelectItem key={c.id} value={String(c.id)}>{c.firstName} {c.lastName}</SelectItem>
+                            ))
+                          )}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage /></FormItem>
+                  )} />
+                  <FormField control={form.control} name="agentId" render={({ field }) => (
+                    <FormItem><FormLabel>Assign Agent <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                      <Select onValueChange={v => field.onChange(v === "none" ? undefined : Number(v))} value={field.value ? String(field.value) : "none"}>
+                        <FormControl><SelectTrigger><SelectValue placeholder="No agent" /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          <SelectItem value="none">No agent</SelectItem>
+                          {agents.map(a => (
+                            <SelectItem key={a.id} value={String(a.id)}>{a.firstName} {a.lastName}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage /></FormItem>
+                  )} />
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField control={form.control} name="status" render={({ field }) => (
+                      <FormItem><FormLabel>Status</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                          <SelectContent>
+                            <SelectItem value="pending">Pending</SelectItem>
+                            <SelectItem value="active">Active</SelectItem>
+                            <SelectItem value="closed">Closed</SelectItem>
+                            <SelectItem value="lost">Lost</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form.control} name="dealValue" render={({ field }) => (
+                      <FormItem><FormLabel>Deal Value ($) <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                        <FormControl><Input data-testid="input-deal-value" type="number" {...field} value={field.value ?? ""} onChange={e => field.onChange(e.target.value === "" ? undefined : Number(e.target.value))} /></FormControl>
+                        <FormMessage /></FormItem>
+                    )} />
+                  </div>
+                  <FormField control={form.control} name="notes" render={({ field }) => (
+                    <FormItem><FormLabel>Notes <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Textarea rows={2} {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                </div>
+              </div>
+
+              <DialogFooter className="pt-1">
+                <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+                <Button data-testid="button-submit-referral" type="submit" disabled={createReferral.isPending}>
+                  {createReferral.isPending ? "Creating..." : "Create Referral"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -213,15 +335,24 @@ export default function Referrals() {
                     <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${statusColors[ref.status] ?? ""}`}>
                       {ref.status}
                     </span>
+                    {ref.clientType && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border border-purple-200 bg-purple-50 text-purple-700 capitalize">
+                        {ref.clientType}
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Referral Source: {ref.referralSourceName ?? "Unknown"}
-                    {ref.prospectName ? ` · Prospect: ${ref.prospectName}` : ""}
+                    Source: {ref.referralSourceName ?? "Unknown"}
+                    {ref.clientPhone ? ` · ${ref.clientPhone}` : ""}
                   </p>
                 </div>
                 <div className="text-right shrink-0">
                   {ref.dealValue ? (
                     <p className="text-sm font-bold text-foreground">{fmt(ref.dealValue)}</p>
+                  ) : ref.priceRangeMin || ref.priceRangeMax ? (
+                    <p className="text-sm font-semibold text-foreground">
+                      {ref.priceRangeMin ? fmt(ref.priceRangeMin) : "?"} – {ref.priceRangeMax ? fmt(ref.priceRangeMax) : "?"}
+                    </p>
                   ) : (
                     <p className="text-xs text-muted-foreground">No value set</p>
                   )}

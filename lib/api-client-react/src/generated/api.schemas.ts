@@ -150,6 +150,18 @@ export const ReferralStatus = {
   lost: "lost",
 } as const;
 
+/**
+ * @nullable
+ */
+export type ReferralClientType =
+  | (typeof ReferralClientType)[keyof typeof ReferralClientType]
+  | null;
+
+export const ReferralClientType = {
+  buyer: "buyer",
+  seller: "seller",
+} as const;
+
 export interface Referral {
   id: number;
   title: string;
@@ -167,6 +179,26 @@ export interface Referral {
   closedAt?: string | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  clientType?: ReferralClientType;
+  /** @nullable */
+  clientFirstName?: string | null;
+  /** @nullable */
+  clientLastName?: string | null;
+  /** @nullable */
+  partnerName?: string | null;
+  /** @nullable */
+  clientPhone?: string | null;
+  /** @nullable */
+  clientEmail?: string | null;
+  /** @nullable */
+  propertyAddress?: string | null;
+  /** @nullable */
+  priceRangeMin?: number | null;
+  /** @nullable */
+  priceRangeMax?: number | null;
+  /** @nullable */
+  desiredArea?: string | null;
   /** @nullable */
   transactionAddress?: string | null;
   /** @nullable */
@@ -215,6 +247,14 @@ export const ReferralInputStatus = {
   lost: "lost",
 } as const;
 
+export type ReferralInputClientType =
+  (typeof ReferralInputClientType)[keyof typeof ReferralInputClientType];
+
+export const ReferralInputClientType = {
+  buyer: "buyer",
+  seller: "seller",
+} as const;
+
 export interface ReferralInput {
   title: string;
   description?: string;
@@ -224,6 +264,16 @@ export interface ReferralInput {
   agentId?: number;
   dealValue?: number;
   notes?: string;
+  clientType?: ReferralInputClientType;
+  clientFirstName?: string;
+  clientLastName?: string;
+  partnerName?: string;
+  clientPhone?: string;
+  clientEmail?: string;
+  propertyAddress?: string;
+  priceRangeMin?: number;
+  priceRangeMax?: number;
+  desiredArea?: string;
   transactionAddress?: string;
   fileNumber?: string;
   referralType?: string;
@@ -250,6 +300,18 @@ export const ReferralUpdateStatus = {
   lost: "lost",
 } as const;
 
+/**
+ * @nullable
+ */
+export type ReferralUpdateClientType =
+  | (typeof ReferralUpdateClientType)[keyof typeof ReferralUpdateClientType]
+  | null;
+
+export const ReferralUpdateClientType = {
+  buyer: "buyer",
+  seller: "seller",
+} as const;
+
 export interface ReferralUpdate {
   title?: string;
   /** @nullable */
@@ -266,6 +328,26 @@ export interface ReferralUpdate {
   closedAt?: string | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  clientType?: ReferralUpdateClientType;
+  /** @nullable */
+  clientFirstName?: string | null;
+  /** @nullable */
+  clientLastName?: string | null;
+  /** @nullable */
+  partnerName?: string | null;
+  /** @nullable */
+  clientPhone?: string | null;
+  /** @nullable */
+  clientEmail?: string | null;
+  /** @nullable */
+  propertyAddress?: string | null;
+  /** @nullable */
+  priceRangeMin?: number | null;
+  /** @nullable */
+  priceRangeMax?: number | null;
+  /** @nullable */
+  desiredArea?: string | null;
   /** @nullable */
   transactionAddress?: string | null;
   /** @nullable */

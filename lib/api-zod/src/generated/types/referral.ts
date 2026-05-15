@@ -5,6 +5,7 @@
  * Referral CRM API
  * OpenAPI spec version: 0.1.0
  */
+import type { ReferralClientType } from "./referralClientType";
 import type { ReferralStatus } from "./referralStatus";
 
 export interface Referral {
@@ -24,6 +25,26 @@ export interface Referral {
   closedAt?: Date | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  clientType?: ReferralClientType;
+  /** @nullable */
+  clientFirstName?: string | null;
+  /** @nullable */
+  clientLastName?: string | null;
+  /** @nullable */
+  partnerName?: string | null;
+  /** @nullable */
+  clientPhone?: string | null;
+  /** @nullable */
+  clientEmail?: string | null;
+  /** @nullable */
+  propertyAddress?: string | null;
+  /** @nullable */
+  priceRangeMin?: number | null;
+  /** @nullable */
+  priceRangeMax?: number | null;
+  /** @nullable */
+  desiredArea?: string | null;
   /** @nullable */
   transactionAddress?: string | null;
   /** @nullable */
