@@ -831,7 +831,7 @@ export const CreateCommunicationBody = zod.object({
   direction: zod.enum(["inbound", "outbound"]),
   duration: zod.number().optional(),
   status: zod.enum(["sent", "received", "missed", "draft"]).optional(),
-  outcome: zod.string().optional(),
+  outcome: zod.string(),
 });
 
 /**

@@ -16,7 +16,7 @@ export const communicationsTable = pgTable("communications", {
   direction: text("direction").notNull(),
   duration: integer("duration"),
   status: text("status").notNull().default("sent"),
-  outcome: text("outcome"),
+  outcome: text("outcome").notNull().default(""),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

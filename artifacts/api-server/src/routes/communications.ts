@@ -97,9 +97,14 @@ router.patch("/communications/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  const { outcome, duration, ...rest } = parsed.data;
+  const setData: Record<string, unknown> = { ...rest };
+  if (duration !== undefined) setData.duration = duration;
+  if (outcome !== null && outcome !== undefined) setData.outcome = outcome;
+
   const [comm] = await db
     .update(communicationsTable)
-    .set(parsed.data)
+    .set(setData as Parameters<ReturnType<typeof db.update>["set"]>[0])
     .where(eq(communicationsTable.id, params.data.id))
     .returning();
 

@@ -1860,7 +1860,7 @@ components:
 
     CommunicationInput:
       type: object
-      required: [type, contactId, subject, body, direction]
+      required: [type, contactId, subject, body, direction, outcome]
       properties:
         type:
           type: string

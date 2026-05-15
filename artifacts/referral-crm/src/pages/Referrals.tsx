@@ -44,6 +44,13 @@ const referralSchema = z.object({
   status: z.enum(["pending", "active", "closed", "lost"]).default("pending"),
   dealValue: z.coerce.number().optional(),
   notes: z.string().optional(),
+  leadSource: z.enum(["brand website", "corporate relocation/RMC", "affinity partner", "broker-to-broker referral", "internet/e-commerce"]).optional(),
+  leadType: z.enum(["buyer", "seller", "renter", "relocation"]).optional(),
+  stage: z.enum(["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead"]).optional(),
+  feePercent: z.coerce.number().min(0).max(100).optional(),
+  originMarket: z.string().optional(),
+  destinationMarket: z.string().optional(),
+  timeline: z.string().optional(),
 });
 
 type ReferralFormData = z.infer<typeof referralSchema>;
@@ -82,6 +89,13 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
       status: "pending",
       dealValue: undefined,
       notes: "",
+      leadSource: undefined,
+      leadType: undefined,
+      stage: undefined,
+      feePercent: undefined,
+      originMarket: "",
+      destinationMarket: "",
+      timeline: "",
     },
   });
 
@@ -89,6 +103,9 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
 
   function onSubmit(data: ReferralFormData) {
     const autoTitle = `${data.clientFirstName} ${data.clientLastName}${data.clientType ? ` (${data.clientType === "buyer" ? "Buyer" : "Seller"})` : ""}`;
+    type LS = "brand website" | "corporate relocation/RMC" | "affinity partner" | "broker-to-broker referral" | "internet/e-commerce" | undefined;
+    type LT = "buyer" | "seller" | "renter" | "relocation" | undefined;
+    type ST = "initial contact" | "needs assessment" | "showing/meeting scheduled" | "under contract" | "closed won" | "closed dead" | undefined;
     const payload = {
       title: autoTitle,
       clientFirstName: data.clientFirstName || undefined,
@@ -106,6 +123,13 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
       status: data.status,
       dealValue: data.dealValue,
       notes: data.notes || undefined,
+      leadSource: data.leadSource as LS,
+      leadType: data.leadType as LT,
+      stage: data.stage as ST,
+      feePercent: data.feePercent,
+      originMarket: data.originMarket || undefined,
+      destinationMarket: data.destinationMarket || undefined,
+      timeline: data.timeline || undefined,
     };
     createReferral.mutate({ data: payload }, {
       onSuccess: () => {
@@ -249,6 +273,71 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
                         <FormMessage /></FormItem>
                     )} />
                   </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField control={form.control} name="leadSource" render={({ field }) => (
+                      <FormItem><FormLabel>Lead Source <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                        <Select onValueChange={v => field.onChange(v === "none" ? undefined : v)} value={field.value ?? "none"}>
+                          <FormControl><SelectTrigger><SelectValue placeholder="Select source" /></SelectTrigger></FormControl>
+                          <SelectContent>
+                            <SelectItem value="none">None</SelectItem>
+                            <SelectItem value="brand website">Brand Website</SelectItem>
+                            <SelectItem value="corporate relocation/RMC">Corporate Relocation / RMC</SelectItem>
+                            <SelectItem value="affinity partner">Affinity Partner</SelectItem>
+                            <SelectItem value="broker-to-broker referral">Broker-to-Broker</SelectItem>
+                            <SelectItem value="internet/e-commerce">Internet / E-Commerce</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form.control} name="leadType" render={({ field }) => (
+                      <FormItem><FormLabel>Lead Type <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                        <Select onValueChange={v => field.onChange(v === "none" ? undefined : v)} value={field.value ?? "none"}>
+                          <FormControl><SelectTrigger><SelectValue placeholder="Select type" /></SelectTrigger></FormControl>
+                          <SelectContent>
+                            <SelectItem value="none">None</SelectItem>
+                            <SelectItem value="buyer">Buyer</SelectItem>
+                            <SelectItem value="seller">Seller</SelectItem>
+                            <SelectItem value="renter">Renter</SelectItem>
+                            <SelectItem value="relocation">Relocation</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage /></FormItem>
+                    )} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField control={form.control} name="stage" render={({ field }) => (
+                      <FormItem><FormLabel>Stage <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                        <Select onValueChange={v => field.onChange(v === "none" ? undefined : v)} value={field.value ?? "none"}>
+                          <FormControl><SelectTrigger><SelectValue placeholder="Select stage" /></SelectTrigger></FormControl>
+                          <SelectContent>
+                            <SelectItem value="none">None</SelectItem>
+                            <SelectItem value="initial contact">Initial Contact</SelectItem>
+                            <SelectItem value="needs assessment">Needs Assessment</SelectItem>
+                            <SelectItem value="showing/meeting scheduled">Showing / Meeting Scheduled</SelectItem>
+                            <SelectItem value="under contract">Under Contract</SelectItem>
+                            <SelectItem value="closed won">Closed Won</SelectItem>
+                            <SelectItem value="closed dead">Closed Dead</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form.control} name="feePercent" render={({ field }) => (
+                      <FormItem><FormLabel>Fee % <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                        <FormControl><Input type="number" step="0.01" placeholder="e.g. 25" {...field} value={field.value ?? ""} onChange={e => field.onChange(e.target.value === "" ? undefined : Number(e.target.value))} /></FormControl>
+                        <FormMessage /></FormItem>
+                    )} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField control={form.control} name="originMarket" render={({ field }) => (
+                      <FormItem><FormLabel>Origin Market <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input placeholder="e.g. Boise, ID" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form.control} name="destinationMarket" render={({ field }) => (
+                      <FormItem><FormLabel>Destination Market <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input placeholder="e.g. Seattle, WA" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                  </div>
+                  <FormField control={form.control} name="timeline" render={({ field }) => (
+                    <FormItem><FormLabel>Timeline <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input placeholder="e.g. 3–6 months" {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
                   <FormField control={form.control} name="notes" render={({ field }) => (
                     <FormItem><FormLabel>Notes <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Textarea rows={2} {...field} /></FormControl><FormMessage /></FormItem>
                   )} />

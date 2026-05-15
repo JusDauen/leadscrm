@@ -50,11 +50,11 @@ async function enrichReferral(r: typeof referralsTable.$inferSelect) {
     agentName,
     agentOfficeName,
     agentBrand,
-    dealValue: r.dealValue ? parseFloat(r.dealValue) : null,
-    listPrice: r.listPrice ? parseFloat(r.listPrice) : null,
-    priceRangeMin: r.priceRangeMin ? parseFloat(r.priceRangeMin) : null,
-    priceRangeMax: r.priceRangeMax ? parseFloat(r.priceRangeMax) : null,
-    feePercent: r.feePercent ? parseFloat(r.feePercent) : null,
+    dealValue: r.dealValue != null ? parseFloat(r.dealValue) : null,
+    listPrice: r.listPrice != null ? parseFloat(r.listPrice) : null,
+    priceRangeMin: r.priceRangeMin != null ? parseFloat(r.priceRangeMin) : null,
+    priceRangeMax: r.priceRangeMax != null ? parseFloat(r.priceRangeMax) : null,
+    feePercent: r.feePercent != null ? parseFloat(r.feePercent) : null,
     acceptanceStatus: latestAcceptance?.status ?? null,
   };
 }
