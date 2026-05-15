@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { Plus, Bell, CheckCircle2, Clock, Phone, CalendarDays, ClipboardList, AlertTriangle, Trash2 } from "lucide-react";
+import { Plus, Bell, CheckCircle2, Clock, Phone, CalendarDays, ClipboardList, AlertTriangle, Trash2, ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,6 +21,7 @@ import {
   useDeleteReminder,
   useListContacts,
   useListReferrals,
+  useListFollowUpPlans,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -193,8 +194,23 @@ export default function Reminders() {
   };
 
   const { data: reminders, isLoading } = useListReminders(params);
+  const { data: followUpPlans } = useListFollowUpPlans();
   const completeReminder = useCompleteReminder();
   const deleteReminder = useDeleteReminder();
+
+  const pendingFollowUpSteps = (followUpPlans ?? [])
+    .filter(p => p.status === "active")
+    .flatMap(p =>
+      (p.steps ?? []).map(step => ({
+        ...step,
+        planId: p.id,
+        referralId: p.referralId,
+        referralTitle: p.referralTitle,
+        contactName: p.contactName,
+      }))
+    )
+    .filter(s => s.completedAt == null && s.dueDate != null)
+    .sort((a, b) => new Date(a.dueDate!).getTime() - new Date(b.dueDate!).getTime());
 
   function handleComplete(id: number) {
     completeReminder.mutate({ id }, {
@@ -350,6 +366,61 @@ export default function Reminders() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {pendingFollowUpSteps.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <ListChecks className="w-4 h-4 text-muted-foreground" />
+            <h2 className="text-sm font-semibold text-foreground">Follow-up Plan Steps</h2>
+            <Badge variant="secondary" className="text-xs">{pendingFollowUpSteps.length} pending</Badge>
+          </div>
+          <div className="space-y-2">
+            {pendingFollowUpSteps.map(step => {
+              const overdue = isOverdue(step.dueDate!);
+              return (
+                <div
+                  key={step.id}
+                  className={`flex items-start gap-4 px-5 py-4 bg-card border rounded-lg ${
+                    overdue ? "border-red-200 bg-red-50/30" : "border-card-border"
+                  }`}
+                >
+                  <div className={`flex items-center justify-center w-9 h-9 rounded-lg shrink-0 ${overdue ? "bg-red-100 text-red-600" : "bg-amber-100 text-amber-700"}`}>
+                    <CalendarDays className="w-4 h-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-sm font-semibold text-foreground">{step.title}</p>
+                      {overdue && (
+                        <span className="flex items-center gap-1 text-xs text-red-600 font-medium">
+                          <AlertTriangle className="w-3 h-3" />
+                          Overdue
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                      <span className={`flex items-center gap-1 text-xs font-medium ${overdue ? "text-red-600" : "text-muted-foreground"}`}>
+                        <Clock className="w-3 h-3" />
+                        {formatDue(step.dueDate!)}
+                      </span>
+                      {step.contactName && (
+                        <span className="text-xs text-muted-foreground">· {step.contactName}</span>
+                      )}
+                      {step.referralTitle && (
+                        <>
+                          <span className="text-xs text-muted-foreground">·</span>
+                          <Link href={`/referrals/${step.referralId}`}>
+                            <span className="text-xs text-primary hover:underline cursor-pointer">{step.referralTitle}</span>
+                          </Link>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 

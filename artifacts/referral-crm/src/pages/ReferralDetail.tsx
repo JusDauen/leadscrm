@@ -115,7 +115,6 @@ const editSchema = z.object({
 const referralMetaSchema = z.object({
   leadSource: z.string().optional().nullable(),
   leadType: z.enum(["buyer", "seller", "renter", "relocation"]).optional().nullable(),
-  stage: z.enum(["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead"]).optional().nullable(),
   feePercent: z.coerce.number().min(0).max(100).optional().nullable(),
   originMarket: z.string().optional().nullable(),
   destinationMarket: z.string().optional().nullable(),
@@ -494,41 +493,49 @@ export default function ReferralDetail() {
         },
       },
       {
-        onSuccess: (log) => {
+        onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListActivityLogsQueryKey(id) });
-          if (data.nextStage && data.nextStage !== referral?.stage) {
-            advanceStage.mutate(
-              {
-                id,
-                data: {
-                  nextStage: data.nextStage as Stage,
-                  activityLogId: log.id,
-                  ...(data.nextStage === "closed dead" && data.deadReason
-                    ? {
-                        deadReason: data.deadReason as "unresponsive" | "timeline too long" | "price mismatch" | "chose another agent" | "other",
-                        ...(data.deadReason === "other" ? { deadReasonNote: data.deadReasonNote ?? undefined } : {}),
-                      }
-                    : {}),
-                },
-              },
-              {
-                onSuccess: () => {
-                  queryClient.invalidateQueries({ queryKey: getGetReferralQueryKey(id) });
-                  queryClient.invalidateQueries({ queryKey: getListReferralsQueryKey() });
-                  toast({ title: `Activity logged · Stage advanced to "${data.nextStage}"` });
-                  setLogActivityOpen(false);
-                },
-                onError: (err: Error) => {
-                  toast({ title: err.message || "Failed to advance stage", variant: "destructive" });
-                },
-              }
-            );
-          } else {
-            toast({ title: "Activity logged" });
-            setLogActivityOpen(false);
-          }
+          toast({ title: "Activity logged" });
+          setLogActivityOpen(false);
         },
         onError: () => toast({ title: "Failed to log activity", variant: "destructive" }),
+      }
+    );
+  }
+
+  function onLogActivityAndAdvance(data: LogActivityData) {
+    if (!data.nextStage || data.nextStage === referral?.stage) {
+      onLogActivity(data);
+      return;
+    }
+    advanceStage.mutate(
+      {
+        id,
+        data: {
+          nextStage: data.nextStage as Stage,
+          contactType: data.contactType,
+          loggedAt: new Date(data.loggedAt).toISOString(),
+          note: data.note,
+          outcome: data.outcome,
+          ...(data.nextStage === "closed dead" && data.deadReason
+            ? {
+                deadReason: data.deadReason as "unresponsive" | "timeline too long" | "price mismatch" | "chose another agent" | "other",
+                ...(data.deadReason === "other" ? { deadReasonNote: data.deadReasonNote ?? undefined } : {}),
+              }
+            : {}),
+        },
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetReferralQueryKey(id) });
+          queryClient.invalidateQueries({ queryKey: getListReferralsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getListActivityLogsQueryKey(id) });
+          toast({ title: `Activity logged · Stage advanced to "${data.nextStage}"` });
+          setLogActivityOpen(false);
+        },
+        onError: (err: Error) => {
+          toast({ title: err.message || "Failed to advance stage", variant: "destructive" });
+        },
       }
     );
   }
@@ -637,7 +644,6 @@ export default function ReferralDetail() {
     referralMetaForm.reset({
       leadSource: referral.leadSource ?? null,
       leadType: (referral.leadType as ReferralMetaData["leadType"]) ?? null,
-      stage: (referral.stage as ReferralMetaData["stage"]) ?? null,
       feePercent: referral.feePercent ?? null,
       originMarket: referral.originMarket ?? "",
       destinationMarket: referral.destinationMarket ?? "",
@@ -655,11 +661,9 @@ export default function ReferralDetail() {
   function onSaveReferralMeta(data: ReferralMetaData) {
     type LS = "brand website" | "corporate relocation/RMC" | "affinity partner" | "broker-to-broker referral" | "internet/e-commerce" | null | undefined;
     type LT = "buyer" | "seller" | "renter" | "relocation" | null | undefined;
-    type ST = "initial contact" | "needs assessment" | "showing/meeting scheduled" | "under contract" | "closed won" | "closed dead" | null | undefined;
     updateReferral.mutate({ id, data: {
       leadSource: (data.leadSource ?? null) as LS,
       leadType: (data.leadType ?? null) as LT,
-      stage: (data.stage ?? null) as ST,
       feePercent: data.feePercent ?? null,
       originMarket: data.originMarket || null,
       destinationMarket: data.destinationMarket || null,
@@ -1674,7 +1678,7 @@ export default function ReferralDetail() {
           </DialogHeader>
           <div className="overflow-y-auto flex-1 pr-1">
             <Form {...logActivityForm}>
-              <form onSubmit={logActivityForm.handleSubmit(onLogActivity)} className="space-y-4 pb-2">
+              <form onSubmit={logActivityForm.handleSubmit(onLogActivityAndAdvance)} className="space-y-4 pb-2">
                 <div className="grid grid-cols-2 gap-3">
                   <FormField control={logActivityForm.control} name="contactType" render={({ field }) => (
                     <FormItem>
@@ -2065,17 +2069,6 @@ export default function ReferralDetail() {
                     <FormMessage /></FormItem>
                 )} />
               </div>
-              <FormField control={referralMetaForm.control} name="stage" render={({ field }) => (
-                <FormItem><FormLabel>Stage</FormLabel>
-                  <Select onValueChange={v => field.onChange(v === "none" ? null : v)} value={field.value ?? "none"}>
-                    <FormControl><SelectTrigger><SelectValue placeholder="Select stage" /></SelectTrigger></FormControl>
-                    <SelectContent>
-                      <SelectItem value="none">Not specified</SelectItem>
-                      {STAGES.map(s => <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage /></FormItem>
-              )} />
               <FormField control={referralMetaForm.control} name="feePercent" render={({ field }) => (
                 <FormItem><FormLabel>Referral Fee %</FormLabel>
                   <FormControl>

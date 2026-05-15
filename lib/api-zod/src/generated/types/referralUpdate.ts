@@ -8,7 +8,6 @@
 import type { ReferralUpdateClientType } from "./referralUpdateClientType";
 import type { ReferralUpdateLeadSource } from "./referralUpdateLeadSource";
 import type { ReferralUpdateLeadType } from "./referralUpdateLeadType";
-import type { ReferralUpdateStage } from "./referralUpdateStage";
 import type { ReferralUpdateStatus } from "./referralUpdateStatus";
 
 export interface ReferralUpdate {
@@ -20,8 +19,6 @@ export interface ReferralUpdate {
   leadSource?: ReferralUpdateLeadSource;
   /** @nullable */
   leadType?: ReferralUpdateLeadType;
-  /** @nullable */
-  stage?: ReferralUpdateStage;
   /** @nullable */
   feePercent?: number | null;
   /** @nullable */

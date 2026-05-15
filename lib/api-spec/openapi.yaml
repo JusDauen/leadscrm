@@ -1924,14 +1924,28 @@ components:
 
     AdvanceStageInput:
       type: object
-      required: [nextStage, activityLogId]
+      required: [nextStage, contactType, loggedAt, note, outcome]
+      description: Atomically creates an activity log entry and advances the referral to the next pipeline stage
       properties:
         nextStage:
           type: string
           enum: ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead"]
-        activityLogId:
-          type: integer
-          description: ID of the activity log entry that justifies this stage advance; loggedAt must be on or after the most recent stage change
+        contactType:
+          type: string
+          enum: [call, email, text, in-person]
+          description: How contact was made for this activity
+        loggedAt:
+          type: string
+          format: date-time
+          description: When this activity occurred; must be on or after the most recent stage change
+        note:
+          type: string
+          minLength: 1
+          description: Summary of what happened in this interaction
+        outcome:
+          type: string
+          minLength: 1
+          description: Next step or outcome from this interaction
         deadReason:
           type: string
           enum: ["unresponsive", "timeline too long", "price mismatch", "chose another agent", "other"]
@@ -2086,9 +2100,6 @@ components:
         leadType:
           type: ["string", "null"]
           enum: [buyer, seller, renter, relocation, null]
-        stage:
-          type: ["string", "null"]
-          enum: ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead", null]
         feePercent:
           type: ["number", "null"]
         originMarket:

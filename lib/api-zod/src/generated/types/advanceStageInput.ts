@@ -5,13 +5,29 @@
  * Referral CRM API
  * OpenAPI spec version: 0.1.0
  */
+import type { AdvanceStageInputContactType } from "./advanceStageInputContactType";
 import type { AdvanceStageInputDeadReason } from "./advanceStageInputDeadReason";
 import type { AdvanceStageInputNextStage } from "./advanceStageInputNextStage";
 
+/**
+ * Atomically creates an activity log entry and advances the referral to the next pipeline stage
+ */
 export interface AdvanceStageInput {
   nextStage: AdvanceStageInputNextStage;
-  /** ID of the activity log entry that justifies this stage advance; loggedAt must be on or after the most recent stage change */
-  activityLogId: number;
+  /** How contact was made for this activity */
+  contactType: AdvanceStageInputContactType;
+  /** When this activity occurred; must be on or after the most recent stage change */
+  loggedAt: Date;
+  /**
+   * Summary of what happened in this interaction
+   * @minLength 1
+   */
+  note: string;
+  /**
+   * Next step or outcome from this interaction
+   * @minLength 1
+   */
+  outcome: string;
   /** Required when nextStage is "closed dead" */
   deadReason?: AdvanceStageInputDeadReason;
   /** Required when deadReason is "other" — provide additional context */

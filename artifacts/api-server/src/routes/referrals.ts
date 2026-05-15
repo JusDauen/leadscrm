@@ -210,6 +210,12 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  // Stage can only be changed via POST /referrals/:id/advance-stage
+  if ("stage" in parsed.data && parsed.data.stage != null) {
+    res.status(400).json({ error: "Stage transitions must be performed via POST /referrals/:id/advance-stage, not PATCH." });
+    return;
+  }
+
   const [existing] = await db.select().from(referralsTable).where(eq(referralsTable.id, params.data.id));
   if (!existing) {
     res.status(404).json({ error: "Referral not found" });
@@ -303,10 +309,10 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
           })
           .returning();
         await db.insert(followUpStepsTable).values([
-          { planId: plan.id, title: "Initial outreach — introduce yourself and confirm client details", sortOrder: 1, dueDate: new Date(baseDate.getTime() + ms(1)) },
-          { planId: plan.id, title: "Follow-up contact — check if client has questions or needs", sortOrder: 2, dueDate: new Date(baseDate.getTime() + ms(3)) },
-          { planId: plan.id, title: "Check-in call — confirm showing/meeting scheduled or next steps", sortOrder: 3, dueDate: new Date(baseDate.getTime() + ms(7)) },
-          { planId: plan.id, title: "Status update — confirm progress and report back to office", sortOrder: 4, dueDate: new Date(baseDate.getTime() + ms(14)) },
+          { planId: plan.id, title: "Day 1 — Initial outreach: introduce yourself and confirm client details", sortOrder: 1, dueDate: new Date(baseDate.getTime() + ms(1)) },
+          { planId: plan.id, title: "Day 3 — Follow-up contact: check if client has questions or needs", sortOrder: 2, dueDate: new Date(baseDate.getTime() + ms(3)) },
+          { planId: plan.id, title: "Day 7 — Check-in call: confirm showing/meeting scheduled or next steps", sortOrder: 3, dueDate: new Date(baseDate.getTime() + ms(7)) },
+          { planId: plan.id, title: "Day 14 — Status update: confirm progress and report back to the office", sortOrder: 4, dueDate: new Date(baseDate.getTime() + ms(14)) },
         ]);
       }
     }

@@ -570,17 +570,6 @@ export const UpdateReferralBody = zod.object({
       zod.literal(null),
     ])
     .nullish(),
-  stage: zod
-    .union([
-      zod.literal("initial contact"),
-      zod.literal("needs assessment"),
-      zod.literal("showing/meeting scheduled"),
-      zod.literal("under contract"),
-      zod.literal("closed won"),
-      zod.literal("closed dead"),
-      zod.literal(null),
-    ])
-    .nullish(),
   feePercent: zod.number().nullish(),
   originMarket: zod.string().nullish(),
   destinationMarket: zod.string().nullish(),
@@ -1062,37 +1051,52 @@ export const AdvanceStageParams = zod.object({
   id: zod.coerce.number(),
 });
 
-export const AdvanceStageBody = zod.object({
-  nextStage: zod.enum([
-    "initial contact",
-    "needs assessment",
-    "showing/meeting scheduled",
-    "under contract",
-    "closed won",
-    "closed dead",
-  ]),
-  activityLogId: zod
-    .number()
-    .describe(
-      "ID of the activity log entry that justifies this stage advance; loggedAt must be on or after the most recent stage change",
-    ),
-  deadReason: zod
-    .enum([
-      "unresponsive",
-      "timeline too long",
-      "price mismatch",
-      "chose another agent",
-      "other",
-    ])
-    .optional()
-    .describe('Required when nextStage is \"closed dead\"'),
-  deadReasonNote: zod
-    .string()
-    .optional()
-    .describe(
-      'Required when deadReason is \"other\" — provide additional context',
-    ),
-});
+export const AdvanceStageBody = zod
+  .object({
+    nextStage: zod.enum([
+      "initial contact",
+      "needs assessment",
+      "showing/meeting scheduled",
+      "under contract",
+      "closed won",
+      "closed dead",
+    ]),
+    contactType: zod
+      .enum(["call", "email", "text", "in-person"])
+      .describe("How contact was made for this activity"),
+    loggedAt: zod.coerce
+      .date()
+      .describe(
+        "When this activity occurred; must be on or after the most recent stage change",
+      ),
+    note: zod
+      .string()
+      .min(1)
+      .describe("Summary of what happened in this interaction"),
+    outcome: zod
+      .string()
+      .min(1)
+      .describe("Next step or outcome from this interaction"),
+    deadReason: zod
+      .enum([
+        "unresponsive",
+        "timeline too long",
+        "price mismatch",
+        "chose another agent",
+        "other",
+      ])
+      .optional()
+      .describe('Required when nextStage is \"closed dead\"'),
+    deadReasonNote: zod
+      .string()
+      .optional()
+      .describe(
+        'Required when deadReason is \"other\" — provide additional context',
+      ),
+  })
+  .describe(
+    "Atomically creates an activity log entry and advances the referral to the next pipeline stage",
+  );
 
 export const AdvanceStageResponse = zod.object({
   id: zod.number(),

@@ -42,13 +42,13 @@ router.post("/referrals/:id/activity-logs", async (req, res): Promise<void> => {
   }
   const { contactType, loggedAt, note, outcome, stageAtTime } = body.data;
 
-  // Auto-populate loggedByName from the referral's assigned agent
-  let loggedByName: string | null = null;
   const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, params.data.id));
   if (!referral) {
     res.status(404).json({ error: "Referral not found" });
     return;
   }
+
+  let loggedByName: string | null = null;
   if (referral.agentId) {
     const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
     if (agent) loggedByName = `${agent.firstName} ${agent.lastName}`;
@@ -81,12 +81,9 @@ router.post("/referrals/:id/advance-stage", async (req, res): Promise<void> => {
     return;
   }
 
-  const { nextStage, activityLogId, deadReason, deadReasonNote } = body.data as {
-    nextStage: string;
-    activityLogId: number;
-    deadReason?: DeadReason | null;
-    deadReasonNote?: string | null;
-  };
+  const { nextStage, contactType, loggedAt, note, outcome } = body.data;
+  const deadReason = (body.data as { deadReason?: DeadReason | null }).deadReason ?? null;
+  const deadReasonNote = (body.data as { deadReasonNote?: string | null }).deadReasonNote ?? null;
 
   if (nextStage === "closed dead") {
     if (!deadReason || !DEAD_REASON_ENUM.includes(deadReason)) {
@@ -105,26 +102,39 @@ router.post("/referrals/:id/advance-stage", async (req, res): Promise<void> => {
     return;
   }
 
-  const [activityLog] = await db
-    .select()
-    .from(activityLogsTable)
-    .where(eq(activityLogsTable.id, activityLogId));
-  if (!activityLog || activityLog.referralId !== params.data.id) {
-    res.status(400).json({ error: "Activity log not found for this referral" });
-    return;
-  }
-
-  // Enforce qualifying-timestamp rule: the activity log's loggedAt must be
-  // on or after the time of the most recent stage change (or assignment if no stage change yet).
+  // Validate qualifying-timestamp: the activity loggedAt must be on or after the most recent stage change
+  const activityTime = new Date(loggedAt);
   const stageBaseline: Date | null = referral.stageChangedAt ?? referral.assignedAt ?? referral.createdAt;
-  if (stageBaseline && activityLog.loggedAt < stageBaseline) {
+  if (stageBaseline && activityTime < stageBaseline) {
     res.status(400).json({
-      error: "The selected activity log was recorded before the most recent stage change. Please log a new activity to advance the stage.",
+      error: "The activity date must be on or after the most recent stage change. Please provide a more recent date.",
     });
     return;
   }
 
+  // Resolve agent name for the activity log
+  let loggedByName: string | null = null;
+  if (referral.agentId) {
+    const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
+    if (agent) loggedByName = `${agent.firstName} ${agent.lastName}`;
+  }
+
+  // Atomically create the activity log and advance the stage
   const now = new Date();
+
+  const [log] = await db
+    .insert(activityLogsTable)
+    .values({
+      referralId: params.data.id,
+      contactType,
+      loggedAt: activityTime,
+      note,
+      outcome,
+      stageAtTime: referral.stage ?? null,
+      loggedByName,
+    })
+    .returning();
+
   const updateData: Record<string, unknown> = {
     stage: nextStage,
     stageChangedAt: now,
@@ -137,8 +147,8 @@ router.post("/referrals/:id/advance-stage", async (req, res): Promise<void> => {
 
   if (nextStage === "closed dead") {
     if (!referral.deadDate) updateData.deadDate = now;
-    updateData.deadReason = deadReason ?? null;
-    updateData.deadReasonNote = deadReason === "other" ? (deadReasonNote ?? null) : null;
+    updateData.deadReason = deadReason;
+    updateData.deadReasonNote = deadReason === "other" ? deadReasonNote : null;
   }
 
   if ((nextStage === "closed won" || nextStage === "closed dead") && !referral.closedAt) {
@@ -151,6 +161,7 @@ router.post("/referrals/:id/advance-stage", async (req, res): Promise<void> => {
     .where(eq(referralsTable.id, params.data.id))
     .returning();
 
+  req.log.info({ activityLogId: log.id, newStage: nextStage }, "Stage advanced atomically");
   res.json(await enrichReferral(updated));
 });
 

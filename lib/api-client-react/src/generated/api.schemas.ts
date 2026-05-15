@@ -532,6 +532,19 @@ export const AdvanceStageInputNextStage = {
 } as const;
 
 /**
+ * How contact was made for this activity
+ */
+export type AdvanceStageInputContactType =
+  (typeof AdvanceStageInputContactType)[keyof typeof AdvanceStageInputContactType];
+
+export const AdvanceStageInputContactType = {
+  call: "call",
+  email: "email",
+  text: "text",
+  "in-person": "in-person",
+} as const;
+
+/**
  * Required when nextStage is "closed dead"
  */
 export type AdvanceStageInputDeadReason =
@@ -545,10 +558,25 @@ export const AdvanceStageInputDeadReason = {
   other: "other",
 } as const;
 
+/**
+ * Atomically creates an activity log entry and advances the referral to the next pipeline stage
+ */
 export interface AdvanceStageInput {
   nextStage: AdvanceStageInputNextStage;
-  /** ID of the activity log entry that justifies this stage advance; loggedAt must be on or after the most recent stage change */
-  activityLogId: number;
+  /** How contact was made for this activity */
+  contactType: AdvanceStageInputContactType;
+  /** When this activity occurred; must be on or after the most recent stage change */
+  loggedAt: string;
+  /**
+   * Summary of what happened in this interaction
+   * @minLength 1
+   */
+  note: string;
+  /**
+   * Next step or outcome from this interaction
+   * @minLength 1
+   */
+  outcome: string;
   /** Required when nextStage is "closed dead" */
   deadReason?: AdvanceStageInputDeadReason;
   /** Required when deadReason is "other" — provide additional context */
@@ -714,22 +742,6 @@ export const ReferralUpdateLeadType = {
 /**
  * @nullable
  */
-export type ReferralUpdateStage =
-  | (typeof ReferralUpdateStage)[keyof typeof ReferralUpdateStage]
-  | null;
-
-export const ReferralUpdateStage = {
-  initial_contact: "initial contact",
-  needs_assessment: "needs assessment",
-  "showing/meeting_scheduled": "showing/meeting scheduled",
-  under_contract: "under contract",
-  closed_won: "closed won",
-  closed_dead: "closed dead",
-} as const;
-
-/**
- * @nullable
- */
 export type ReferralUpdateClientType =
   | (typeof ReferralUpdateClientType)[keyof typeof ReferralUpdateClientType]
   | null;
@@ -748,8 +760,6 @@ export interface ReferralUpdate {
   leadSource?: ReferralUpdateLeadSource;
   /** @nullable */
   leadType?: ReferralUpdateLeadType;
-  /** @nullable */
-  stage?: ReferralUpdateStage;
   /** @nullable */
   feePercent?: number | null;
   /** @nullable */
