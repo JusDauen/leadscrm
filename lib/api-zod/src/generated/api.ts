@@ -889,6 +889,38 @@ export const SendMilestoneReminderEmailResponse = zod.object({
 });
 
 /**
+ * @summary Send update request link to agent via SMS
+ */
+export const SendUpdateRequestSmsBody = zod.object({
+  referralId: zod.number(),
+  baseUrl: zod.string().optional(),
+});
+
+export const SendUpdateRequestSmsResponse = zod.object({
+  success: zod.boolean().optional(),
+  agentPhone: zod.string().optional(),
+  token: zod.string().optional(),
+  sid: zod.string().optional(),
+});
+
+/**
+ * @summary Send milestone reminder via SMS for a follow-up plan
+ */
+export const SendMilestoneReminderSmsBody = zod.object({
+  planId: zod.number(),
+  agentPhone: zod.string().optional(),
+  agentName: zod.string().optional(),
+  baseUrl: zod.string().optional(),
+});
+
+export const SendMilestoneReminderSmsResponse = zod.object({
+  success: zod.boolean().optional(),
+  toPhone: zod.string().optional(),
+  pendingCount: zod.number().optional(),
+  sid: zod.string().optional(),
+});
+
+/**
  * @summary List follow-up plans
  */
 export const ListFollowUpPlansQueryParams = zod.object({

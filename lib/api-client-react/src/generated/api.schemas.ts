@@ -29,6 +29,27 @@ export interface SendMilestoneReminderEmailResult {
   pendingCount?: number;
 }
 
+export interface SendUpdateRequestSmsResult {
+  success?: boolean;
+  agentPhone?: string;
+  token?: string;
+  sid?: string;
+}
+
+export interface SendMilestoneReminderSmsInput {
+  planId: number;
+  agentPhone?: string;
+  agentName?: string;
+  baseUrl?: string;
+}
+
+export interface SendMilestoneReminderSmsResult {
+  success?: boolean;
+  toPhone?: string;
+  pendingCount?: number;
+  sid?: string;
+}
+
 export interface HealthStatus {
   status: string;
 }

@@ -1,0 +1,102 @@
+import { and, eq, isNull, lte, isNotNull } from "drizzle-orm";
+import {
+  db,
+  followUpPlansTable,
+  followUpStepsTable,
+  referralsTable,
+  contactsTable,
+} from "@workspace/db";
+import { sendSms } from "./sms";
+import { logger } from "./lib/logger";
+
+export async function processScheduledSms(): Promise<void> {
+  const now = new Date();
+
+  // Find pending steps with a scheduled send date that has arrived and SMS not yet sent
+  const dueSteps = await db
+    .select()
+    .from(followUpStepsTable)
+    .where(
+      and(
+        isNotNull(followUpStepsTable.scheduledSendDate),
+        lte(followUpStepsTable.scheduledSendDate, now),
+        isNull(followUpStepsTable.emailSentAt),   // reuse same sent-at flag to avoid double-sending
+        eq(followUpStepsTable.status, "pending")
+      )
+    );
+
+  if (dueSteps.length === 0) return;
+
+  logger.info({ count: dueSteps.length }, "Processing scheduled follow-up SMS");
+
+  // Group by planId — one SMS per plan
+  const byPlan = new Map<number, typeof dueSteps>();
+  for (const step of dueSteps) {
+    const existing = byPlan.get(step.planId) ?? [];
+    existing.push(step);
+    byPlan.set(step.planId, existing);
+  }
+
+  for (const [planId, steps] of byPlan) {
+    const [plan] = await db.select().from(followUpPlansTable).where(eq(followUpPlansTable.id, planId));
+    if (!plan || plan.status !== "active") continue;
+
+    let toPhone: string | null = null;
+    let toName = "Agent";
+    let contextLabel = "";
+
+    if (plan.referralId) {
+      const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, plan.referralId));
+      if (referral?.agentId) {
+        const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
+        if (agent?.phone) {
+          toPhone = agent.phone;
+          toName = `${agent.firstName} ${agent.lastName}`;
+          contextLabel = referral.title;
+        }
+      }
+    } else if (plan.contactId) {
+      const [contact] = await db.select().from(contactsTable).where(eq(contactsTable.id, plan.contactId));
+      if (contact?.phone) {
+        toPhone = contact.phone;
+        toName = `${contact.firstName} ${contact.lastName}`;
+        contextLabel = `${contact.firstName} ${contact.lastName}`;
+      }
+    }
+
+    if (!toPhone) {
+      logger.warn({ planId }, "Scheduled SMS skipped — no agent phone number found");
+      continue;
+    }
+
+    const stepLines = steps.slice(0, 5).map((s, i) => `${i + 1}. ${s.title}`).join("\n");
+    const moreCount = steps.length > 5 ? ` (+${steps.length - 5} more)` : "";
+    const body = `Hi ${toName}, follow-up reminder: ${plan.title}${contextLabel ? ` (${contextLabel})` : ""}\n\nDue today:\n${stepLines}${moreCount}`;
+
+    try {
+      const sid = await sendSms(toPhone, body);
+
+      // Mark all steps in this batch as sent
+      for (const step of steps) {
+        await db
+          .update(followUpStepsTable)
+          .set({ emailSentAt: now, updatedAt: now })
+          .where(eq(followUpStepsTable.id, step.id));
+      }
+
+      logger.info({ planId, toPhone, sid, stepCount: steps.length }, "Scheduled SMS sent");
+    } catch (err) {
+      logger.error({ err, planId }, "Failed to send scheduled SMS");
+    }
+  }
+}
+
+export function startSmsScheduler(): void {
+  processScheduledSms().catch(err => logger.error({ err }, "SMS scheduler startup run failed"));
+
+  setInterval(() => {
+    processScheduledSms().catch(err => logger.error({ err }, "SMS scheduler interval run failed"));
+  }, 60 * 60 * 1000);
+
+  logger.info("SMS scheduler started (hourly)");
+}

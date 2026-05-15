@@ -759,6 +759,7 @@ paths:
                   success: { type: boolean }
 
   /emails/send-milestone-reminder:
+
     post:
       operationId: sendMilestoneReminderEmail
       tags: [emails]
@@ -776,6 +777,44 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SendMilestoneReminderEmailResult"
+
+  /sms/send-update-request:
+    post:
+      operationId: sendUpdateRequestSms
+      tags: [sms]
+      summary: Send update request link to agent via SMS
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendUpdateRequestInput"
+      responses:
+        "200":
+          description: SMS sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SendUpdateRequestSmsResult"
+
+  /sms/send-milestone-reminder:
+    post:
+      operationId: sendMilestoneReminderSms
+      tags: [sms]
+      summary: Send milestone reminder via SMS for a follow-up plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMilestoneReminderSmsInput"
+      responses:
+        "200":
+          description: SMS sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SendMilestoneReminderSmsResult"
 
   /follow-up-plans:
     get:
@@ -1028,6 +1067,31 @@ components:
         success: { type: boolean }
         toEmail: { type: string }
         pendingCount: { type: integer }
+
+    SendUpdateRequestSmsResult:
+      type: object
+      properties:
+        success: { type: boolean }
+        agentPhone: { type: string }
+        token: { type: string }
+        sid: { type: string }
+
+    SendMilestoneReminderSmsInput:
+      type: object
+      required: [planId]
+      properties:
+        planId: { type: integer }
+        agentPhone: { type: string }
+        agentName: { type: string }
+        baseUrl: { type: string }
+
+    SendMilestoneReminderSmsResult:
+      type: object
+      properties:
+        success: { type: boolean }
+        toPhone: { type: string }
+        pendingCount: { type: integer }
+        sid: { type: string }
 
     HealthStatus:
       type: object

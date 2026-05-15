@@ -55,8 +55,11 @@ import type {
   ReminderInput,
   SendMilestoneReminderEmailResult,
   SendMilestoneReminderInput,
+  SendMilestoneReminderSmsInput,
+  SendMilestoneReminderSmsResult,
   SendUpdateRequestEmailResult,
   SendUpdateRequestInput,
+  SendUpdateRequestSmsResult,
   UpdateRequestInput,
   UpdateRequestPublic,
 } from "./api.schemas";
@@ -3325,6 +3328,182 @@ export const useSendMilestoneReminderEmail = <
   TContext
 > => {
   return useMutation(getSendMilestoneReminderEmailMutationOptions(options));
+};
+
+/**
+ * @summary Send update request link to agent via SMS
+ */
+export const getSendUpdateRequestSmsUrl = () => {
+  return `/api/sms/send-update-request`;
+};
+
+export const sendUpdateRequestSms = async (
+  sendUpdateRequestInput: SendUpdateRequestInput,
+  options?: RequestInit,
+): Promise<SendUpdateRequestSmsResult> => {
+  return customFetch<SendUpdateRequestSmsResult>(getSendUpdateRequestSmsUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(sendUpdateRequestInput),
+  });
+};
+
+export const getSendUpdateRequestSmsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendUpdateRequestSms>>,
+    TError,
+    { data: BodyType<SendUpdateRequestInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendUpdateRequestSms>>,
+  TError,
+  { data: BodyType<SendUpdateRequestInput> },
+  TContext
+> => {
+  const mutationKey = ["sendUpdateRequestSms"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendUpdateRequestSms>>,
+    { data: BodyType<SendUpdateRequestInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendUpdateRequestSms(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendUpdateRequestSmsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendUpdateRequestSms>>
+>;
+export type SendUpdateRequestSmsMutationBody = BodyType<SendUpdateRequestInput>;
+export type SendUpdateRequestSmsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Send update request link to agent via SMS
+ */
+export const useSendUpdateRequestSms = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendUpdateRequestSms>>,
+    TError,
+    { data: BodyType<SendUpdateRequestInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendUpdateRequestSms>>,
+  TError,
+  { data: BodyType<SendUpdateRequestInput> },
+  TContext
+> => {
+  return useMutation(getSendUpdateRequestSmsMutationOptions(options));
+};
+
+/**
+ * @summary Send milestone reminder via SMS for a follow-up plan
+ */
+export const getSendMilestoneReminderSmsUrl = () => {
+  return `/api/sms/send-milestone-reminder`;
+};
+
+export const sendMilestoneReminderSms = async (
+  sendMilestoneReminderSmsInput: SendMilestoneReminderSmsInput,
+  options?: RequestInit,
+): Promise<SendMilestoneReminderSmsResult> => {
+  return customFetch<SendMilestoneReminderSmsResult>(
+    getSendMilestoneReminderSmsUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(sendMilestoneReminderSmsInput),
+    },
+  );
+};
+
+export const getSendMilestoneReminderSmsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendMilestoneReminderSms>>,
+    TError,
+    { data: BodyType<SendMilestoneReminderSmsInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendMilestoneReminderSms>>,
+  TError,
+  { data: BodyType<SendMilestoneReminderSmsInput> },
+  TContext
+> => {
+  const mutationKey = ["sendMilestoneReminderSms"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendMilestoneReminderSms>>,
+    { data: BodyType<SendMilestoneReminderSmsInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendMilestoneReminderSms(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendMilestoneReminderSmsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendMilestoneReminderSms>>
+>;
+export type SendMilestoneReminderSmsMutationBody =
+  BodyType<SendMilestoneReminderSmsInput>;
+export type SendMilestoneReminderSmsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Send milestone reminder via SMS for a follow-up plan
+ */
+export const useSendMilestoneReminderSms = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendMilestoneReminderSms>>,
+    TError,
+    { data: BodyType<SendMilestoneReminderSmsInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendMilestoneReminderSms>>,
+  TError,
+  { data: BodyType<SendMilestoneReminderSmsInput> },
+  TContext
+> => {
+  return useMutation(getSendMilestoneReminderSmsMutationOptions(options));
 };
 
 /**

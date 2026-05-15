@@ -1,0 +1,113 @@
+import { Router, type IRouter } from "express";
+import { eq } from "drizzle-orm";
+import { randomUUID } from "crypto";
+import {
+  db,
+  referralUpdateRequestsTable,
+  referralsTable,
+  contactsTable,
+  followUpPlansTable,
+  followUpStepsTable,
+} from "@workspace/db";
+import { sendSms } from "../sms";
+
+const router: IRouter = Router();
+
+// Send update-request link to agent via SMS
+router.post("/sms/send-update-request", async (req, res): Promise<void> => {
+  const { referralId, baseUrl } = req.body ?? {};
+  if (!referralId) { res.status(400).json({ error: "referralId required" }); return; }
+
+  const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, parseInt(referralId, 10)));
+  if (!referral) { res.status(404).json({ error: "Referral not found" }); return; }
+  if (!referral.agentId) { res.status(400).json({ error: "No agent assigned to this referral" }); return; }
+
+  const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
+  if (!agent) { res.status(404).json({ error: "Agent contact not found" }); return; }
+  if (!agent.phone) { res.status(400).json({ error: "Agent has no phone number on file" }); return; }
+
+  const token = randomUUID();
+  await db.insert(referralUpdateRequestsTable).values({
+    referralId: referral.id,
+    agentId: referral.agentId,
+    token,
+    status: "pending",
+  });
+
+  const updateUrl = `${baseUrl ?? ""}/update/${token}`;
+  const body = `Hi ${agent.firstName}, a progress update is requested for: ${referral.title}\n\nSubmit your update here: ${updateUrl}`;
+
+  req.log.info({ referralId: referral.id, agentPhone: agent.phone }, "Sending update request SMS");
+
+  try {
+    const sid = await sendSms(agent.phone, body);
+    req.log.info({ sid, agentPhone: agent.phone }, "Update request SMS sent");
+    res.json({ success: true, agentPhone: agent.phone, token, sid });
+  } catch (err: any) {
+    req.log.error({ err }, "Failed to send update request SMS");
+    res.status(500).json({ error: err?.message ?? "Failed to send SMS" });
+  }
+});
+
+// Send milestone reminder via SMS for a follow-up plan
+router.post("/sms/send-milestone-reminder", async (req, res): Promise<void> => {
+  const { planId, agentPhone: explicitPhone, agentName, baseUrl } = req.body ?? {};
+  if (!planId) { res.status(400).json({ error: "planId required" }); return; }
+
+  const [plan] = await db.select().from(followUpPlansTable).where(eq(followUpPlansTable.id, parseInt(planId, 10)));
+  if (!plan) { res.status(404).json({ error: "Plan not found" }); return; }
+
+  const steps = await db
+    .select()
+    .from(followUpStepsTable)
+    .where(eq(followUpStepsTable.planId, plan.id))
+    .orderBy(followUpStepsTable.sortOrder);
+
+  const pendingSteps = steps.filter(s => s.status === "pending");
+
+  let toPhone = explicitPhone as string | undefined;
+  let toName = (agentName as string | undefined) ?? "Agent";
+
+  if (!toPhone && plan.referralId) {
+    const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, plan.referralId));
+    if (referral?.agentId) {
+      const [ag] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
+      if (ag?.phone) { toPhone = ag.phone; toName = `${ag.firstName} ${ag.lastName}`; }
+    }
+  }
+
+  if (!toPhone) {
+    res.status(400).json({ error: "No agent phone number found. Assign an agent with a phone number or pass agentPhone." });
+    return;
+  }
+
+  let contextLabel = "";
+  if (plan.referralId) {
+    const [ref] = await db.select().from(referralsTable).where(eq(referralsTable.id, plan.referralId));
+    if (ref) contextLabel = ref.title;
+  } else if (plan.contactId) {
+    const [contact] = await db.select().from(contactsTable).where(eq(contactsTable.id, plan.contactId));
+    if (contact) contextLabel = `${contact.firstName} ${contact.lastName}`;
+  }
+
+  const stepLines = pendingSteps.slice(0, 5).map((s, i) => `${i + 1}. ${s.title}`).join("\n");
+  const moreCount = pendingSteps.length > 5 ? ` (+${pendingSteps.length - 5} more)` : "";
+  const dashboardUrl = baseUrl ? `${baseUrl}/follow-up-plans` : "";
+
+  const body = pendingSteps.length > 0
+    ? `Hi ${toName}, reminder for follow-up plan: ${plan.title}${contextLabel ? ` (${contextLabel})` : ""}\n\nPending:\n${stepLines}${moreCount}${dashboardUrl ? `\n\nView: ${dashboardUrl}` : ""}`
+    : `Hi ${toName}, all milestones in "${plan.title}" are complete!`;
+
+  req.log.info({ planId: plan.id, toPhone }, "Sending milestone reminder SMS");
+
+  try {
+    const sid = await sendSms(toPhone, body);
+    req.log.info({ sid, toPhone }, "Milestone reminder SMS sent");
+    res.json({ success: true, toPhone, pendingCount: pendingSteps.length, sid });
+  } catch (err: any) {
+    req.log.error({ err }, "Failed to send milestone reminder SMS");
+    res.status(500).json({ error: err?.message ?? "Failed to send SMS" });
+  }
+});
+
+export default router;

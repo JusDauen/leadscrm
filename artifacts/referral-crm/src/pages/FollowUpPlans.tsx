@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import {
   ListChecks, Plus, ChevronDown, ChevronUp, CheckCircle2, Circle,
-  Trash2, ExternalLink, X, Mail, LayoutTemplate, ClipboardList, CalendarClock,
+  Trash2, ExternalLink, X, MessageCircle, LayoutTemplate, ClipboardList, CalendarClock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -24,7 +24,7 @@ import {
   useUncompleteFollowUpStep,
   useListReferrals,
   useListContacts,
-  useSendMilestoneReminderEmail,
+  useSendMilestoneReminderSms,
   useListPlanTemplates,
   getListPlanTemplatesQueryKey,
   useCreatePlanTemplate,
@@ -93,7 +93,7 @@ export default function FollowUpPlans() {
   const deletePlan = useDeleteFollowUpPlan();
   const completeStep = useCompleteFollowUpStep();
   const uncompleteStep = useUncompleteFollowUpStep();
-  const sendReminder = useSendMilestoneReminderEmail();
+  const sendReminder = useSendMilestoneReminderSms();
   const createTemplate = useCreatePlanTemplate();
   const deleteTemplate = useDeletePlanTemplate();
   const assignTemplate = useAssignPlanTemplate();
@@ -194,10 +194,10 @@ export default function FollowUpPlans() {
     const baseUrl = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
     sendReminder.mutate({ data: { planId, baseUrl } }, {
       onSuccess: (result) => {
-        toast({ title: `Reminder sent to ${result.toEmail}` });
+        toast({ title: `Reminder texted to ${result.toPhone}` });
       },
       onError: (err: Error) => {
-        const msg = err.message?.includes("No agent email")
+        const msg = err.message?.includes("No agent phone")
           ? "No agent email found — assign an agent to the linked referral first"
           : "Failed to send reminder";
         toast({ title: msg, variant: "destructive" });
@@ -512,9 +512,9 @@ export default function FollowUpPlans() {
                           className="h-7 w-7 p-0 text-muted-foreground hover:text-primary shrink-0"
                           onClick={() => handleSendReminder(plan.id)}
                           disabled={sendReminder.isPending}
-                          title="Email milestone reminder to agent"
+                          title="Text milestone reminder to agent"
                         >
-                          <Mail className="w-3.5 h-3.5" />
+                          <MessageCircle className="w-3.5 h-3.5" />
                         </Button>
                         <Button
                           size="sm" variant="ghost"
@@ -587,9 +587,9 @@ export default function FollowUpPlans() {
                                         </>
                                       ) : (
                                         <>
-                                          <Mail className="w-3 h-3 text-muted-foreground/60 shrink-0" />
+                                          <MessageCircle className="w-3 h-3 text-muted-foreground/60 shrink-0" />
                                           <span className={`text-xs ${new Date(step.scheduledSendDate) <= new Date() ? "text-amber-600 font-medium" : "text-muted-foreground/60"}`}>
-                                            Email scheduled {new Date(step.scheduledSendDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                                            Text scheduled {new Date(step.scheduledSendDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
                                             {new Date(step.scheduledSendDate) <= new Date() ? " (due)" : ""}
                                           </span>
                                         </>
@@ -720,15 +720,15 @@ export default function FollowUpPlans() {
                         )}
                       </div>
                       <div className="flex items-center gap-2 pl-7">
-                        <Mail className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        <MessageCircle className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                         <Input
                           type="date"
                           value={step.scheduledSendDate}
                           onChange={e => updateStep(i, "scheduledSendDate", e.target.value)}
                           className="h-7 text-xs flex-1"
-                          title="Date to auto-email this milestone reminder to the agent"
+                          title="Date to auto-text this milestone reminder to the agent"
                         />
-                        <span className="text-xs text-muted-foreground whitespace-nowrap">Send email on</span>
+                        <span className="text-xs text-muted-foreground whitespace-nowrap">Send text on</span>
                       </div>
                     </div>
                   ))}

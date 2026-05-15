@@ -1,6 +1,6 @@
 import { useParams, useLocation } from "wouter";
 import { useState } from "react";
-import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell, Mail, Building2 } from "lucide-react";
+import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell, MessageCircle, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,7 +25,7 @@ import {
   useCreateUpdateRequest,
   useListReferralUpdates, getListReferralUpdatesQueryKey,
   useCreateReminder, getListRemindersQueryKey,
-  useSendUpdateRequestEmail,
+  useSendUpdateRequestSms,
 } from "@workspace/api-client-react";
 import { FollowUpPlanPanel } from "@/components/FollowUpPlanPanel";
 import { useQueryClient } from "@tanstack/react-query";
@@ -143,7 +143,7 @@ export default function ReferralDetail() {
   const updateFee = useUpdateFee();
   const createUpdateRequest = useCreateUpdateRequest();
   const createReminder = useCreateReminder();
-  const sendUpdateEmail = useSendUpdateRequestEmail();
+  const sendUpdateSms = useSendUpdateRequestSms();
 
   const agents = contacts?.filter(c => c.type === "agent") ?? [];
 
@@ -292,14 +292,14 @@ export default function ReferralDetail() {
     });
   }
 
-  function onEmailUpdateLink() {
+  function onTextUpdateLink() {
     const baseUrl = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
-    sendUpdateEmail.mutate({ data: { referralId: id, baseUrl } }, {
+    sendUpdateSms.mutate({ data: { referralId: id, baseUrl } }, {
       onSuccess: (result) => {
-        toast({ title: `Update link emailed to ${result.agentEmail}` });
+        toast({ title: `Update link texted to ${result.agentPhone}` });
       },
       onError: (err: Error) => {
-        const msg = err.message?.includes("No agent") ? "Assign an agent first" : "Failed to send email";
+        const msg = err.message?.includes("No agent") ? "Assign an agent with a phone number first" : "Failed to send text";
         toast({ title: msg, variant: "destructive" });
       },
     });
@@ -347,12 +347,12 @@ export default function ReferralDetail() {
           <Button
             variant="outline"
             size="sm"
-            onClick={onEmailUpdateLink}
-            disabled={!referral.agentId || sendUpdateEmail.isPending}
-            title={!referral.agentId ? "Assign an agent first" : "Email the update link directly to the agent"}
+            onClick={onTextUpdateLink}
+            disabled={!referral.agentId || sendUpdateSms.isPending}
+            title={!referral.agentId ? "Assign an agent first" : "Text the update link directly to the agent"}
           >
-            <Mail className="w-4 h-4 mr-1.5" />
-            {sendUpdateEmail.isPending ? "Sending…" : "Email Agent"}
+            <MessageCircle className="w-4 h-4 mr-1.5" />
+            {sendUpdateSms.isPending ? "Sending…" : "Text Agent"}
           </Button>
           <Button variant="outline" size="sm" onClick={() => setEditOpen(true)} data-testid="button-edit-referral">
             <Edit className="w-4 h-4 mr-1.5" /> Edit
