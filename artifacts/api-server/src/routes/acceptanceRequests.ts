@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import {
   db,
@@ -92,8 +92,15 @@ router.get("/acceptance-requests/:token", async (req, res): Promise<void> => {
   const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, request.referralId));
   const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, request.agentId));
 
-  const fees = referral ? await db.select().from(feesTable).where(eq(feesTable.referralId, referral.id)) : [];
-  const primaryFee = fees.find(f => f.type === "referral_fee") ?? fees[0] ?? null;
+  const rawFees = referral ? await db.select().from(feesTable).where(eq(feesTable.referralId, referral.id)) : [];
+  const primaryFee = rawFees.find(f => f.type === "referral_fee") ?? rawFees[0] ?? null;
+  const feesFormatted = rawFees.map(f => ({
+    id: f.id,
+    type: f.type ?? "other",
+    amount: f.amount ? parseFloat(f.amount) : 0,
+    payableTo: f.payableTo ?? null,
+  }));
+  const feeTotal = feesFormatted.reduce((sum, f) => sum + f.amount, 0) || null;
 
   const clientName = referral
     ? [referral.clientFirstName, referral.clientLastName].filter(Boolean).join(" ") || null
@@ -117,6 +124,8 @@ router.get("/acceptance-requests/:token", async (req, res): Promise<void> => {
     priceRangeMax: referral?.priceRangeMax ? parseFloat(referral.priceRangeMax) : null,
     feeAmount: primaryFee?.amount ? parseFloat(primaryFee.amount) : null,
     feeType: primaryFee?.type ?? null,
+    fees: feesFormatted,
+    feeTotal,
     tenureMonths: referral?.tenureMonths ?? 24,
     alreadyAccepted: request.status === "accepted",
     createdAt: request.createdAt,
@@ -143,8 +152,16 @@ router.post("/acceptance-requests/:token/accept", async (req, res): Promise<void
   const [updated] = await db
     .update(referralAcceptanceRequestsTable)
     .set({ status: "accepted", agentSignature: agentSignature.trim(), acceptedAt })
-    .where(eq(referralAcceptanceRequestsTable.id, request.id))
+    .where(and(
+      eq(referralAcceptanceRequestsTable.id, request.id),
+      eq(referralAcceptanceRequestsTable.status, "pending"),
+    ))
     .returning();
+
+  if (!updated) {
+    res.status(409).json({ error: "This referral has already been accepted" });
+    return;
+  }
 
   const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, request.referralId));
   const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, request.agentId));

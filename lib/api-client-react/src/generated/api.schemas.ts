@@ -1028,6 +1028,14 @@ export const AcceptanceRequestPublicStatus = {
   accepted: "accepted",
 } as const;
 
+export type AcceptanceRequestPublicFeesItem = {
+  id: number;
+  type: string;
+  amount: number;
+  /** @nullable */
+  payableTo?: string | null;
+};
+
 export interface AcceptanceRequestPublic {
   id: number;
   token: string;
@@ -1056,6 +1064,9 @@ export interface AcceptanceRequestPublic {
   feeAmount?: number | null;
   /** @nullable */
   feeType?: string | null;
+  fees?: AcceptanceRequestPublicFeesItem[];
+  /** @nullable */
+  feeTotal?: number | null;
   /** @nullable */
   tenureMonths?: number | null;
   alreadyAccepted: boolean;

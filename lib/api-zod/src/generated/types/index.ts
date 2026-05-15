@@ -8,6 +8,7 @@
 
 export * from "./acceptanceRequest";
 export * from "./acceptanceRequestPublic";
+export * from "./acceptanceRequestPublicFeesItem";
 export * from "./acceptanceRequestPublicStatus";
 export * from "./acceptanceRequestStatus";
 export * from "./acceptanceSubmission";

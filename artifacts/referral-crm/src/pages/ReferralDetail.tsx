@@ -176,6 +176,8 @@ export default function ReferralDetail() {
   });
 
   const agents = contacts?.filter(c => c.type === "agent") ?? [];
+  const assignedAgent = referral?.agentId ? (contacts?.find(c => c.id === referral.agentId) ?? null) : null;
+  const agentHasPhone = !!(assignedAgent?.phone);
 
   const editForm = useForm<EditFormData>({
     resolver: zodResolver(editSchema),
@@ -453,8 +455,8 @@ export default function ReferralDetail() {
             variant="outline"
             size="sm"
             onClick={() => { setAcceptanceTenure(referral.tenureMonths ?? 24); setSendAcceptanceOpen(true); }}
-            disabled={!referral.agentId}
-            title={!referral.agentId ? "Assign an agent first" : "Send referral acceptance request to agent via SMS"}
+            disabled={!referral.agentId || !agentHasPhone}
+            title={!referral.agentId ? "Assign an agent first" : !agentHasPhone ? "Agent has no phone number on file" : "Send referral acceptance request to agent via SMS"}
             data-testid="button-send-acceptance"
           >
             <FileSignature className="w-4 h-4 mr-1.5" />
@@ -696,66 +698,103 @@ export default function ReferralDetail() {
         </Card>
       )}
 
-      {/* Acceptance Request History */}
-      {(acceptanceRequests?.length ?? 0) > 0 && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold flex items-center gap-2">
-              <FileSignature className="w-4 h-4" />
-              Acceptance Requests
-              <span className="text-xs font-normal text-muted-foreground">
-                ({acceptanceRequests?.length ?? 0})
-              </span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            <ul className="divide-y divide-border">
-              {[...(acceptanceRequests ?? [])].reverse().map(req => (
-                <li key={req.id} className="px-5 py-3 flex items-center gap-3">
-                  {req.status === "accepted" ? (
+      {/* Acceptance Status Card — always visible */}
+      {(() => {
+        const sorted = [...(acceptanceRequests ?? [])].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        const latest = sorted[0] ?? null;
+        const acceptedReq = sorted.find(r => r.status === "accepted") ?? null;
+        return (
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <FileSignature className="w-4 h-4" />
+                Acceptance Status
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pb-4 space-y-3">
+              {!latest ? (
+                <div className="flex items-center gap-2 py-1">
+                  <Clock className="w-4 h-4 text-muted-foreground shrink-0" />
+                  <p className="text-sm text-muted-foreground">No acceptance request sent yet. Use the "Send Acceptance" button above to request agent sign-off.</p>
+                </div>
+              ) : acceptedReq ? (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
                     <CheckCircle className="w-4 h-4 text-green-500 shrink-0" />
-                  ) : (
-                    <Clock className="w-4 h-4 text-amber-500 shrink-0" />
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-medium text-foreground">
-                      {req.status === "accepted" ? "Accepted" : "Pending acceptance"} by {req.agentName}
+                    <p className="text-sm font-medium text-foreground">
+                      Accepted by {acceptedReq.agentName}
                     </p>
-                    <p className="text-xs text-muted-foreground">
-                      Sent {new Date(req.createdAt).toLocaleDateString()}
-                      {req.acceptedAt && ` · Accepted ${new Date(req.acceptedAt).toLocaleDateString()}`}
-                    </p>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-medium">Accepted</span>
                   </div>
-                  {req.status === "pending" && (
-                    <div className="flex gap-1.5 shrink-0">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs"
-                        onClick={() => copyAcceptLink(req.token)}
-                      >
-                        {copiedAcceptToken === req.token ? <CheckCircle className="w-3 h-3 mr-1 text-green-600" /> : <Copy className="w-3 h-3 mr-1" />}
-                        {copiedAcceptToken === req.token ? "Copied!" : "Copy Link"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs"
-                        onClick={() => window.open(getAcceptanceFormUrl(req.token), "_blank")}
-                      >
-                        <ExternalLink className="w-3 h-3" />
-                      </Button>
+                  {acceptedReq.acceptedAt && (
+                    <p className="text-xs text-muted-foreground pl-6">
+                      on {new Date(acceptedReq.acceptedAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
+                    </p>
+                  )}
+                  {acceptedReq.agentSignature && (
+                    <div className="ml-6 inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-muted/60 border border-border">
+                      <span className="text-xs text-muted-foreground">Signed as:</span>
+                      <span className="text-sm font-medium text-foreground italic">{acceptedReq.agentSignature}</span>
                     </div>
                   )}
-                  {req.status === "accepted" && (
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-medium shrink-0">Accepted</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      )}
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-amber-500 shrink-0" />
+                    <p className="text-sm font-medium text-foreground">Awaiting acceptance from {latest.agentName}</p>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">Pending</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground pl-6">
+                    Sent {new Date(latest.createdAt).toLocaleDateString()}
+                  </p>
+                  <div className="flex gap-1.5 pl-6">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs"
+                      onClick={() => copyAcceptLink(latest.token)}
+                    >
+                      {copiedAcceptToken === latest.token ? <CheckCircle className="w-3 h-3 mr-1 text-green-600" /> : <Copy className="w-3 h-3 mr-1" />}
+                      {copiedAcceptToken === latest.token ? "Copied!" : "Copy Link"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs"
+                      onClick={() => window.open(getAcceptanceFormUrl(latest.token), "_blank")}
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* History — show older requests if more than one */}
+              {sorted.length > 1 && (
+                <div className="border-t border-border pt-3">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">History</p>
+                  <ul className="space-y-1.5">
+                    {sorted.slice(1).map(req => (
+                      <li key={req.id} className="flex items-center gap-2 text-xs text-muted-foreground">
+                        {req.status === "accepted"
+                          ? <CheckCircle className="w-3 h-3 text-green-500 shrink-0" />
+                          : <Clock className="w-3 h-3 text-amber-400 shrink-0" />
+                        }
+                        <span>
+                          {req.status === "accepted" ? "Accepted" : "Pending"} · Sent {new Date(req.createdAt).toLocaleDateString()}
+                          {req.acceptedAt && ` · Accepted ${new Date(req.acceptedAt).toLocaleDateString()}`}
+                          {req.agentSignature && ` · Signed as "${req.agentSignature}"`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        );
+      })()}
 
       {/* Transaction Details */}
       <Card>

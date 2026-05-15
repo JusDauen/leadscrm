@@ -5,6 +5,7 @@
  * Referral CRM API
  * OpenAPI spec version: 0.1.0
  */
+import type { AcceptanceRequestPublicFeesItem } from "./acceptanceRequestPublicFeesItem";
 import type { AcceptanceRequestPublicStatus } from "./acceptanceRequestPublicStatus";
 
 export interface AcceptanceRequestPublic {
@@ -35,6 +36,9 @@ export interface AcceptanceRequestPublic {
   feeAmount?: number | null;
   /** @nullable */
   feeType?: string | null;
+  fees?: AcceptanceRequestPublicFeesItem[];
+  /** @nullable */
+  feeTotal?: number | null;
   /** @nullable */
   tenureMonths?: number | null;
   alreadyAccepted: boolean;

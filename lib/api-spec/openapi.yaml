@@ -2251,6 +2251,22 @@ components:
           type: ["number", "null"]
         feeType:
           type: ["string", "null"]
+        fees:
+          type: array
+          items:
+            type: object
+            required: [id, type, amount]
+            properties:
+              id:
+                type: integer
+              type:
+                type: string
+              amount:
+                type: number
+              payableTo:
+                type: ["string", "null"]
+        feeTotal:
+          type: ["number", "null"]
         tenureMonths:
           type: ["integer", "null"]
         alreadyAccepted:

@@ -1020,6 +1020,17 @@ export const GetAcceptanceRequestByTokenResponse = zod.object({
   priceRangeMax: zod.number().nullish(),
   feeAmount: zod.number().nullish(),
   feeType: zod.string().nullish(),
+  fees: zod
+    .array(
+      zod.object({
+        id: zod.number(),
+        type: zod.string(),
+        amount: zod.number(),
+        payableTo: zod.string().nullish(),
+      }),
+    )
+    .optional(),
+  feeTotal: zod.number().nullish(),
   tenureMonths: zod.number().nullish(),
   alreadyAccepted: zod.boolean(),
   createdAt: zod.coerce.date().optional(),
