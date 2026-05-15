@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { db, referralsTable, contactsTable, referralAssignmentHistoryTable } from "@workspace/db";
-import { GetReferralParams, DeclineAssignmentBody } from "@workspace/api-zod";
+import { GetReferralParams, AcceptAssignmentBody, DeclineAssignmentBody } from "@workspace/api-zod";
 import { enrichReferral } from "./referrals";
 
 const router: IRouter = Router();
@@ -53,9 +53,20 @@ router.post("/referrals/:id/accept-assignment", async (req, res): Promise<void> 
     return;
   }
 
+  const bodyParsed = AcceptAssignmentBody.safeParse(req.body);
+  if (!bodyParsed.success) {
+    res.status(400).json({ error: "agentId is required" });
+    return;
+  }
+
   const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, params.data.id));
   if (!referral || !referral.agentId) {
     res.status(404).json({ error: "Referral not found or not assigned" });
+    return;
+  }
+
+  if (bodyParsed.data.agentId !== referral.agentId) {
+    res.status(403).json({ error: "agentId does not match the assigned agent" });
     return;
   }
 
@@ -83,7 +94,7 @@ router.post("/referrals/:id/decline-assignment", async (req, res): Promise<void>
 
   const bodyParsed = DeclineAssignmentBody.safeParse(req.body);
   if (!bodyParsed.success) {
-    res.status(400).json({ error: "reason is required" });
+    res.status(400).json({ error: "agentId and reason are required" });
     return;
   }
 
@@ -94,6 +105,11 @@ router.post("/referrals/:id/decline-assignment", async (req, res): Promise<void>
   }
   if (!referral.agentId) {
     res.status(400).json({ error: "No agent currently assigned" });
+    return;
+  }
+
+  if (bodyParsed.data.agentId !== referral.agentId) {
+    res.status(403).json({ error: "agentId does not match the assigned agent" });
     return;
   }
 

@@ -7,6 +7,8 @@
  */
 
 export interface DeclineAssignmentInput {
+  /** Must match the referral's currently assigned agent — confirms identity of the declining party */
+  agentId: number;
   /** Why the agent is declining this assignment */
   reason: string;
 }

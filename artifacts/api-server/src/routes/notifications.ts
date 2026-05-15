@@ -1,25 +1,34 @@
 import { Router, type IRouter } from "express";
-import { isNotNull, eq } from "drizzle-orm";
+import { isNotNull, eq, and } from "drizzle-orm";
 import { db, referralsTable, contactsTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
-async function getPendingAssignments() {
-  const rows = await db
-    .select()
-    .from(referralsTable)
-    .where(isNotNull(referralsTable.agentId));
+function parseAgentIdQuery(query: Record<string, unknown>): number | undefined {
+  const raw = query["agentId"];
+  if (raw === undefined || raw === null || raw === "") return undefined;
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : undefined;
+}
 
+async function getPendingAssignments(agentId?: number) {
+  const condition = agentId
+    ? and(isNotNull(referralsTable.agentId), eq(referralsTable.agentId, agentId))
+    : isNotNull(referralsTable.agentId);
+
+  const rows = await db.select().from(referralsTable).where(condition);
   return rows.filter(r => r.acceptedAt === null);
 }
 
-router.get("/notifications/unread-count", async (_req, res): Promise<void> => {
-  const pending = await getPendingAssignments();
+router.get("/notifications/unread-count", async (req, res): Promise<void> => {
+  const agentId = parseAgentIdQuery(req.query as Record<string, unknown>);
+  const pending = await getPendingAssignments(agentId);
   res.json({ count: pending.length });
 });
 
-router.get("/notifications", async (_req, res): Promise<void> => {
-  const pending = await getPendingAssignments();
+router.get("/notifications", async (req, res): Promise<void> => {
+  const agentId = parseAgentIdQuery(req.query as Record<string, unknown>);
+  const pending = await getPendingAssignments(agentId);
 
   const enriched = await Promise.all(pending.map(async r => {
     let agentName = null;

@@ -20,12 +20,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 export default function PendingAssignments() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const { data: notifications, isLoading } = useListNotifications({
-    query: { queryKey: getListNotificationsQueryKey() },
-  });
+  const { data: notifications, isLoading } = useListNotifications(
+    undefined,
+    { query: { queryKey: getListNotificationsQueryKey() } },
+  );
   const acceptAssignment = useAcceptAssignment();
   const declineAssignment = useDeclineAssignment();
-  const [declineTarget, setDeclineTarget] = useState<number | null>(null);
+  const [declineTarget, setDeclineTarget] = useState<{ id: number; agentId: number } | null>(null);
   const [declineReason, setDeclineReason] = useState("");
 
   const invalidate = (id: number) => {
@@ -96,7 +97,7 @@ export default function PendingAssignments() {
                     className="h-8 text-xs border-green-400 text-green-700 hover:bg-green-50"
                     disabled={acceptAssignment.isPending}
                     onClick={() => {
-                      acceptAssignment.mutate({ id: item.id }, {
+                      acceptAssignment.mutate({ id: item.id, data: { agentId: item.agentId } }, {
                         onSuccess: () => { invalidate(item.id); toast({ title: "Assignment accepted" }); },
                         onError: () => toast({ title: "Failed to accept", variant: "destructive" }),
                       });
@@ -108,7 +109,7 @@ export default function PendingAssignments() {
                     size="sm"
                     variant="outline"
                     className="h-8 text-xs border-red-300 text-red-700 hover:bg-red-50"
-                    onClick={() => { setDeclineTarget(item.id); setDeclineReason(""); }}
+                    onClick={() => { setDeclineTarget({ id: item.id, agentId: item.agentId }); setDeclineReason(""); }}
                   >
                     <ThumbsDown className="w-3 h-3 mr-1" /> Decline
                   </Button>
@@ -124,6 +125,7 @@ export default function PendingAssignments() {
         open={declineTarget !== null}
         onOpenChange={open => { if (!open) { setDeclineTarget(null); setDeclineReason(""); } }}
       >
+
         <DialogContent className="sm:max-w-sm">
           <DialogHeader><DialogTitle>Decline Assignment</DialogTitle></DialogHeader>
           <div className="space-y-3 py-2">
@@ -150,9 +152,9 @@ export default function PendingAssignments() {
               disabled={!declineReason.trim() || declineAssignment.isPending}
               onClick={() => {
                 if (declineTarget === null) return;
-                declineAssignment.mutate({ id: declineTarget, data: { reason: declineReason.trim() } }, {
+                declineAssignment.mutate({ id: declineTarget.id, data: { agentId: declineTarget.agentId, reason: declineReason.trim() } }, {
                   onSuccess: () => {
-                    invalidate(declineTarget);
+                    invalidate(declineTarget.id);
                     setDeclineTarget(null);
                     setDeclineReason("");
                     toast({ title: "Assignment declined" });

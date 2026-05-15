@@ -201,7 +201,8 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
   const agentChanging = "agentId" in parsed.data && parsed.data.agentId !== existing.agentId;
   const newAgentId = agentChanging ? (parsed.data.agentId ?? null) : existing.agentId;
 
-  const updateData: Record<string, unknown> = { ...parsed.data, updatedAt: new Date() };
+  const { managerId, ...restData } = parsed.data;
+  const updateData: Record<string, unknown> = { ...restData, updatedAt: new Date() };
   if (updateData.stage === null) delete updateData.stage;
   if (parsed.data.dealValue != null) updateData.dealValue = String(parsed.data.dealValue);
   if (parsed.data.listPrice != null) updateData.listPrice = String(parsed.data.listPrice);
@@ -246,16 +247,18 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
   if (agentChanging) {
     const prevAgent = existing.agentId;
     const nextAgent = newAgentId;
+    const assignedBy = managerId ?? null;
     if (prevAgent && nextAgent) {
       await db.insert(referralAssignmentHistoryTable).values([
-        { referralId: params.data.id, agentId: prevAgent, action: "reassigned" },
-        { referralId: params.data.id, agentId: nextAgent, action: "assigned" },
+        { referralId: params.data.id, agentId: prevAgent, action: "reassigned", assignedByContactId: assignedBy },
+        { referralId: params.data.id, agentId: nextAgent, action: "assigned", assignedByContactId: assignedBy },
       ]);
     } else if (!prevAgent && nextAgent) {
       await db.insert(referralAssignmentHistoryTable).values({
         referralId: params.data.id,
         agentId: nextAgent,
         action: "assigned",
+        assignedByContactId: assignedBy,
       });
     }
   }

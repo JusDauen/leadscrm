@@ -103,4 +103,9 @@ export interface ReferralUpdate {
   specialInstructions?: string | null;
   /** @nullable */
   tenureMonths?: number | null;
+  /**
+   * Contact ID of the staff member performing the assignment; stored as assignedByContactId in history
+   * @nullable
+   */
+  managerId?: number | null;
 }

@@ -17,6 +17,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AcceptAssignmentInput,
   AcceptanceRequest,
   AcceptanceRequestPublic,
   AcceptanceSubmission,
@@ -41,11 +42,13 @@ import type {
   FollowUpPlan,
   FollowUpPlanInput,
   FollowUpStep,
+  GetNotificationUnreadCountParams,
   HealthStatus,
   ListCommunicationsParams,
   ListContactsParams,
   ListFeesParams,
   ListFollowUpPlansParams,
+  ListNotificationsParams,
   ListOfficesParams,
   ListReferralsParams,
   ListRemindersParams,
@@ -1572,11 +1575,14 @@ export const getAcceptAssignmentUrl = (id: number) => {
 
 export const acceptAssignment = async (
   id: number,
+  acceptAssignmentInput: AcceptAssignmentInput,
   options?: RequestInit,
 ): Promise<Referral> => {
   return customFetch<Referral>(getAcceptAssignmentUrl(id), {
     ...options,
     method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(acceptAssignmentInput),
   });
 };
 
@@ -1587,14 +1593,14 @@ export const getAcceptAssignmentMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof acceptAssignment>>,
     TError,
-    { id: number },
+    { id: number; data: BodyType<AcceptAssignmentInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof acceptAssignment>>,
   TError,
-  { id: number },
+  { id: number; data: BodyType<AcceptAssignmentInput> },
   TContext
 > => {
   const mutationKey = ["acceptAssignment"];
@@ -1608,11 +1614,11 @@ export const getAcceptAssignmentMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof acceptAssignment>>,
-    { id: number }
+    { id: number; data: BodyType<AcceptAssignmentInput> }
   > = (props) => {
-    const { id } = props ?? {};
+    const { id, data } = props ?? {};
 
-    return acceptAssignment(id, requestOptions);
+    return acceptAssignment(id, data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -1621,7 +1627,7 @@ export const getAcceptAssignmentMutationOptions = <
 export type AcceptAssignmentMutationResult = NonNullable<
   Awaited<ReturnType<typeof acceptAssignment>>
 >;
-
+export type AcceptAssignmentMutationBody = BodyType<AcceptAssignmentInput>;
 export type AcceptAssignmentMutationError = ErrorType<void>;
 
 /**
@@ -1634,14 +1640,14 @@ export const useAcceptAssignment = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof acceptAssignment>>,
     TError,
-    { id: number },
+    { id: number; data: BodyType<AcceptAssignmentInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof acceptAssignment>>,
   TError,
-  { id: number },
+  { id: number; data: BodyType<AcceptAssignmentInput> },
   TContext
 > => {
   return useMutation(getAcceptAssignmentMutationOptions(options));
@@ -1737,42 +1743,69 @@ export const useDeclineAssignment = <
 /**
  * @summary Count of referrals assigned but not yet accepted
  */
-export const getGetNotificationUnreadCountUrl = () => {
-  return `/api/notifications/unread-count`;
+export const getGetNotificationUnreadCountUrl = (
+  params?: GetNotificationUnreadCountParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/notifications/unread-count?${stringifiedParams}`
+    : `/api/notifications/unread-count`;
 };
 
 export const getNotificationUnreadCount = async (
+  params?: GetNotificationUnreadCountParams,
   options?: RequestInit,
 ): Promise<NotificationCount> => {
-  return customFetch<NotificationCount>(getGetNotificationUnreadCountUrl(), {
-    ...options,
-    method: "GET",
-  });
+  return customFetch<NotificationCount>(
+    getGetNotificationUnreadCountUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
-export const getGetNotificationUnreadCountQueryKey = () => {
-  return [`/api/notifications/unread-count`] as const;
+export const getGetNotificationUnreadCountQueryKey = (
+  params?: GetNotificationUnreadCountParams,
+) => {
+  return [
+    `/api/notifications/unread-count`,
+    ...(params ? [params] : []),
+  ] as const;
 };
 
 export const getGetNotificationUnreadCountQueryOptions = <
   TData = Awaited<ReturnType<typeof getNotificationUnreadCount>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getNotificationUnreadCount>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: GetNotificationUnreadCountParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getNotificationUnreadCount>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
   const queryKey =
-    queryOptions?.queryKey ?? getGetNotificationUnreadCountQueryKey();
+    queryOptions?.queryKey ?? getGetNotificationUnreadCountQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof getNotificationUnreadCount>>
-  > = ({ signal }) => getNotificationUnreadCount({ signal, ...requestOptions });
+  > = ({ signal }) =>
+    getNotificationUnreadCount(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof getNotificationUnreadCount>>,
@@ -1793,15 +1826,21 @@ export type GetNotificationUnreadCountQueryError = ErrorType<unknown>;
 export function useGetNotificationUnreadCount<
   TData = Awaited<ReturnType<typeof getNotificationUnreadCount>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getNotificationUnreadCount>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetNotificationUnreadCountQueryOptions(options);
+>(
+  params?: GetNotificationUnreadCountParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getNotificationUnreadCount>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetNotificationUnreadCountQueryOptions(
+    params,
+    options,
+  );
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -1813,41 +1852,60 @@ export function useGetNotificationUnreadCount<
 /**
  * @summary List referrals assigned but not yet accepted (pending in-app acceptance)
  */
-export const getListNotificationsUrl = () => {
-  return `/api/notifications`;
+export const getListNotificationsUrl = (params?: ListNotificationsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/notifications?${stringifiedParams}`
+    : `/api/notifications`;
 };
 
 export const listNotifications = async (
+  params?: ListNotificationsParams,
   options?: RequestInit,
 ): Promise<NotificationItem[]> => {
-  return customFetch<NotificationItem[]>(getListNotificationsUrl(), {
+  return customFetch<NotificationItem[]>(getListNotificationsUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getListNotificationsQueryKey = () => {
-  return [`/api/notifications`] as const;
+export const getListNotificationsQueryKey = (
+  params?: ListNotificationsParams,
+) => {
+  return [`/api/notifications`, ...(params ? [params] : [])] as const;
 };
 
 export const getListNotificationsQueryOptions = <
   TData = Awaited<ReturnType<typeof listNotifications>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listNotifications>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: ListNotificationsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listNotifications>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getListNotificationsQueryKey();
+  const queryKey =
+    queryOptions?.queryKey ?? getListNotificationsQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof listNotifications>>
-  > = ({ signal }) => listNotifications({ signal, ...requestOptions });
+  > = ({ signal }) => listNotifications(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof listNotifications>>,
@@ -1868,15 +1926,18 @@ export type ListNotificationsQueryError = ErrorType<unknown>;
 export function useListNotifications<
   TData = Awaited<ReturnType<typeof listNotifications>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listNotifications>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getListNotificationsQueryOptions(options);
+>(
+  params?: ListNotificationsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listNotifications>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListNotificationsQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

@@ -891,7 +891,7 @@ export default function ReferralDetail() {
                     size="sm"
                     variant="outline"
                     className="h-7 text-xs border-green-400 text-green-700 hover:bg-green-50"
-                    onClick={() => acceptAssignment.mutate({ id }, {
+                    onClick={() => acceptAssignment.mutate({ id, data: { agentId: referral.agentId! } }, {
                       onSuccess: () => {
                         queryClient.invalidateQueries({ queryKey: getGetReferralQueryKey(id) });
                         queryClient.invalidateQueries({ queryKey: getListAssignmentHistoryQueryKey(id) });
@@ -1627,7 +1627,7 @@ export default function ReferralDetail() {
               variant="destructive"
               disabled={!declineReason.trim() || declineAssignment.isPending}
               onClick={() => {
-                declineAssignment.mutate({ id, data: { reason: declineReason.trim() } }, {
+                declineAssignment.mutate({ id, data: { agentId: referral.agentId!, reason: declineReason.trim() } }, {
                   onSuccess: () => {
                     queryClient.invalidateQueries({ queryKey: getGetReferralQueryKey(id) });
                     queryClient.invalidateQueries({ queryKey: getListAssignmentHistoryQueryKey(id) });

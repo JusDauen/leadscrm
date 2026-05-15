@@ -26,9 +26,10 @@ const navItems = [
 
 export function Sidebar() {
   const [location, setLocation] = useLocation();
-  const { data: notifCount } = useGetNotificationUnreadCount({
-    query: { queryKey: getGetNotificationUnreadCountQueryKey(), refetchInterval: 30_000 },
-  });
+  const { data: notifCount } = useGetNotificationUnreadCount(
+    undefined,
+    { query: { queryKey: getGetNotificationUnreadCountQueryKey(), refetchInterval: 30_000 } },
+  );
   const pendingCount = notifCount?.count ?? 0;
 
   return (

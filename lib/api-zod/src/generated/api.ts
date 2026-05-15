@@ -600,6 +600,12 @@ export const UpdateReferralBody = zod.object({
   actualEscrowCo: zod.string().nullish(),
   specialInstructions: zod.string().nullish(),
   tenureMonths: zod.number().nullish(),
+  managerId: zod
+    .number()
+    .nullish()
+    .describe(
+      "Contact ID of the staff member performing the assignment; stored as assignedByContactId in history",
+    ),
 });
 
 export const UpdateReferralResponse = zod.object({
@@ -732,6 +738,14 @@ export const AcceptAssignmentParams = zod.object({
   id: zod.coerce.number(),
 });
 
+export const AcceptAssignmentBody = zod.object({
+  agentId: zod
+    .number()
+    .describe(
+      "Must match the referral's currently assigned agent — confirms identity of the accepting party",
+    ),
+});
+
 export const AcceptAssignmentResponse = zod.object({
   id: zod.number(),
   title: zod.string(),
@@ -834,6 +848,11 @@ export const DeclineAssignmentParams = zod.object({
 });
 
 export const DeclineAssignmentBody = zod.object({
+  agentId: zod
+    .number()
+    .describe(
+      "Must match the referral's currently assigned agent — confirms identity of the declining party",
+    ),
   reason: zod.string().describe("Why the agent is declining this assignment"),
 });
 
@@ -934,6 +953,13 @@ export const DeclineAssignmentResponse = zod.object({
 /**
  * @summary Count of referrals assigned but not yet accepted
  */
+export const GetNotificationUnreadCountQueryParams = zod.object({
+  agentId: zod.coerce
+    .number()
+    .optional()
+    .describe("When provided, scopes the count to a specific agent"),
+});
+
 export const GetNotificationUnreadCountResponse = zod.object({
   count: zod.number(),
 });
@@ -941,6 +967,13 @@ export const GetNotificationUnreadCountResponse = zod.object({
 /**
  * @summary List referrals assigned but not yet accepted (pending in-app acceptance)
  */
+export const ListNotificationsQueryParams = zod.object({
+  agentId: zod.coerce
+    .number()
+    .optional()
+    .describe("When provided, scopes the list to a specific agent"),
+});
+
 export const ListNotificationsResponseItem = zod.object({
   id: zod.number(),
   title: zod.string(),

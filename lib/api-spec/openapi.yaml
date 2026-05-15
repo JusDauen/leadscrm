@@ -383,6 +383,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptAssignmentInput"
       responses:
         "200":
           description: Assignment accepted
@@ -390,6 +396,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Referral"
+        "403":
+          description: agentId does not match the assigned agent
         "404":
           description: Referral not found or not assigned
 
@@ -426,6 +434,13 @@ paths:
       operationId: getNotificationUnreadCount
       tags: [notifications]
       summary: Count of referrals assigned but not yet accepted
+      parameters:
+        - name: agentId
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: When provided, scopes the count to a specific agent
       responses:
         "200":
           description: Unread notification count
@@ -439,6 +454,13 @@ paths:
       operationId: listNotifications
       tags: [notifications]
       summary: List referrals assigned but not yet accepted (pending in-app acceptance)
+      parameters:
+        - name: agentId
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: When provided, scopes the list to a specific agent
       responses:
         "200":
           description: List of pending assignment notifications
@@ -1749,10 +1771,21 @@ components:
           type: string
           format: date-time
 
+    AcceptAssignmentInput:
+      type: object
+      required: [agentId]
+      properties:
+        agentId:
+          type: integer
+          description: Must match the referral's currently assigned agent — confirms identity of the accepting party
+
     DeclineAssignmentInput:
       type: object
-      required: [reason]
+      required: [agentId, reason]
       properties:
+        agentId:
+          type: integer
+          description: Must match the referral's currently assigned agent — confirms identity of the declining party
         reason:
           type: string
           description: Why the agent is declining this assignment
@@ -1989,6 +2022,9 @@ components:
           type: ["string", "null"]
         tenureMonths:
           type: ["integer", "null"]
+        managerId:
+          type: ["integer", "null"]
+          description: Contact ID of the staff member performing the assignment; stored as assignedByContactId in history
 
     # --- Communication ---
     Communication:

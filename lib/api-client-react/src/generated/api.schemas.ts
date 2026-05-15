@@ -451,7 +451,14 @@ export interface AssignmentHistoryRecord {
   createdAt: string;
 }
 
+export interface AcceptAssignmentInput {
+  /** Must match the referral's currently assigned agent — confirms identity of the accepting party */
+  agentId: number;
+}
+
 export interface DeclineAssignmentInput {
+  /** Must match the referral's currently assigned agent — confirms identity of the declining party */
+  agentId: number;
   /** Why the agent is declining this assignment */
   reason: string;
 }
@@ -732,6 +739,11 @@ export interface ReferralUpdate {
   specialInstructions?: string | null;
   /** @nullable */
   tenureMonths?: number | null;
+  /**
+   * Contact ID of the staff member performing the assignment; stored as assignedByContactId in history
+   * @nullable
+   */
+  managerId?: number | null;
 }
 
 export type CommunicationType =
@@ -1484,6 +1496,20 @@ export const ListReferralsStatus = {
   closed: "closed",
   lost: "lost",
 } as const;
+
+export type GetNotificationUnreadCountParams = {
+  /**
+   * When provided, scopes the count to a specific agent
+   */
+  agentId?: number;
+};
+
+export type ListNotificationsParams = {
+  /**
+   * When provided, scopes the list to a specific agent
+   */
+  agentId?: number;
+};
 
 export type ListCommunicationsParams = {
   contactId?: number;
