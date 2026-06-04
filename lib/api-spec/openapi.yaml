@@ -1531,6 +1531,29 @@ paths:
               schema:
                 $ref: "#/components/schemas/SendMilestoneReminderEmailResult"
 
+  /emails/send-accounting-sheet:
+    post:
+      operationId: sendAccountingSheetEmail
+      tags: [emails]
+      summary: Send accounting sheet email notification for a referral transaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendAccountingSheetInput"
+      responses:
+        "200":
+          description: Email sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SendAccountingSheetResult"
+        "400":
+          description: Validation error
+        "404":
+          description: Referral not found
+
   /sms/send-update-request:
     post:
       operationId: sendUpdateRequestSms
@@ -3879,4 +3902,28 @@ components:
       required: [agentSignature]
       properties:
         agentSignature:
+          type: string
+
+    SendAccountingSheetInput:
+      type: object
+      required: [referralId, recipients]
+      properties:
+        referralId:
+          type: integer
+        recipients:
+          type: array
+          items:
+            type: string
+          description: Email addresses to send the accounting sheet to
+
+    SendAccountingSheetResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        sentTo:
+          type: array
+          items:
+            type: string
+        messageId:
           type: string

@@ -173,6 +173,8 @@ export * from "./responseTimeReport";
 export * from "./responseTimeReportByAgentItem";
 export * from "./responseTimeReportByOfficeItem";
 export * from "./sendAcceptanceInput";
+export * from "./sendAccountingSheetInput";
+export * from "./sendAccountingSheetResult";
 export * from "./sendMilestoneReminderEmailResult";
 export * from "./sendMilestoneReminderInput";
 export * from "./sendMilestoneReminderSmsInput";

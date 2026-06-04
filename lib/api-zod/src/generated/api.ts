@@ -2487,6 +2487,22 @@ export const SendMilestoneReminderEmailResponse = zod.object({
 });
 
 /**
+ * @summary Send accounting sheet email notification for a referral transaction
+ */
+export const SendAccountingSheetEmailBody = zod.object({
+  referralId: zod.number(),
+  recipients: zod
+    .array(zod.string())
+    .describe("Email addresses to send the accounting sheet to"),
+});
+
+export const SendAccountingSheetEmailResponse = zod.object({
+  success: zod.boolean().optional(),
+  sentTo: zod.array(zod.string()).optional(),
+  messageId: zod.string().optional(),
+});
+
+/**
  * @summary Send update request link to agent via SMS
  */
 export const SendUpdateRequestSmsBody = zod.object({

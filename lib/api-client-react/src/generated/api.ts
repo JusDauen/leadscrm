@@ -90,6 +90,8 @@ import type {
   ReminderInput,
   ResponseTimeReport,
   SendAcceptanceInput,
+  SendAccountingSheetInput,
+  SendAccountingSheetResult,
   SendMilestoneReminderEmailResult,
   SendMilestoneReminderInput,
   SendMilestoneReminderSmsInput,
@@ -6392,6 +6394,96 @@ export const useSendMilestoneReminderEmail = <
   TContext
 > => {
   return useMutation(getSendMilestoneReminderEmailMutationOptions(options));
+};
+
+/**
+ * @summary Send accounting sheet email notification for a referral transaction
+ */
+export const getSendAccountingSheetEmailUrl = () => {
+  return `/api/emails/send-accounting-sheet`;
+};
+
+export const sendAccountingSheetEmail = async (
+  sendAccountingSheetInput: SendAccountingSheetInput,
+  options?: RequestInit,
+): Promise<SendAccountingSheetResult> => {
+  return customFetch<SendAccountingSheetResult>(
+    getSendAccountingSheetEmailUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(sendAccountingSheetInput),
+    },
+  );
+};
+
+export const getSendAccountingSheetEmailMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendAccountingSheetEmail>>,
+    TError,
+    { data: BodyType<SendAccountingSheetInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendAccountingSheetEmail>>,
+  TError,
+  { data: BodyType<SendAccountingSheetInput> },
+  TContext
+> => {
+  const mutationKey = ["sendAccountingSheetEmail"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendAccountingSheetEmail>>,
+    { data: BodyType<SendAccountingSheetInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendAccountingSheetEmail(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendAccountingSheetEmailMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendAccountingSheetEmail>>
+>;
+export type SendAccountingSheetEmailMutationBody =
+  BodyType<SendAccountingSheetInput>;
+export type SendAccountingSheetEmailMutationError = ErrorType<void>;
+
+/**
+ * @summary Send accounting sheet email notification for a referral transaction
+ */
+export const useSendAccountingSheetEmail = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendAccountingSheetEmail>>,
+    TError,
+    { data: BodyType<SendAccountingSheetInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendAccountingSheetEmail>>,
+  TError,
+  { data: BodyType<SendAccountingSheetInput> },
+  TContext
+> => {
+  return useMutation(getSendAccountingSheetEmailMutationOptions(options));
 };
 
 /**

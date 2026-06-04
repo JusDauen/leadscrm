@@ -37,6 +37,7 @@ import {
   useCreateActivityLog,
   useAdvanceStage,
   useCloseReferral,
+  useSendAccountingSheetEmail,
 } from "@workspace/api-client-react";
 import { FollowUpPlanPanel } from "@/components/FollowUpPlanPanel";
 import { useQueryClient } from "@tanstack/react-query";
@@ -364,6 +365,8 @@ export default function ReferralDetail() {
   const [overwriteConfirmOpen, setOverwriteConfirmOpen] = useState(false);
   const [pendingClosingData, setPendingClosingData] = useState<ClosingDetailsData | null>(null);
   const [existingFeeAmount, setExistingFeeAmount] = useState<number | null>(null);
+  const [accountingSheetOpen, setAccountingSheetOpen] = useState(false);
+  const [sheetRecipients, setSheetRecipients] = useState("");
 
   const { data: referral, isLoading } = useGetReferral(id, {
     query: { enabled: !!id, queryKey: getGetReferralQueryKey(id) },
@@ -398,6 +401,7 @@ export default function ReferralDetail() {
   const createActivityLog = useCreateActivityLog();
   const advanceStage = useAdvanceStage();
   const closeReferral = useCloseReferral();
+  const sendAccountingSheet = useSendAccountingSheetEmail();
   const { data: acceptanceRequests } = useListAcceptanceRequests(id, {
     query: { queryKey: getListAcceptanceRequestsQueryKey(id) },
   });
@@ -1667,10 +1671,20 @@ export default function ReferralDetail() {
                   <span className="text-xs font-normal text-green-700 bg-green-100 px-2 py-0.5 rounded-full">Recorded</span>
                 )}
               </CardTitle>
-              <Button size="sm" variant={hasSalePrice ? "outline" : "default"} className="h-7 text-xs"
-                data-testid="button-closing-details" onClick={openClosingDetails}>
-                {hasSalePrice ? <><Edit className="w-3 h-3 mr-1" /> Update</> : <><Plus className="w-3 h-3 mr-1" /> Enter Closing Details</>}
-              </Button>
+              <div className="flex items-center gap-2">
+                {hasSalePrice && (
+                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => {
+                    setSheetRecipients(assignedAgent?.email ?? "");
+                    setAccountingSheetOpen(true);
+                  }}>
+                    <Send className="w-3 h-3 mr-1" /> Send Sheet
+                  </Button>
+                )}
+                <Button size="sm" variant={hasSalePrice ? "outline" : "default"} className="h-7 text-xs"
+                  data-testid="button-closing-details" onClick={openClosingDetails}>
+                  {hasSalePrice ? <><Edit className="w-3 h-3 mr-1" /> Update</> : <><Plus className="w-3 h-3 mr-1" /> Enter Closing Details</>}
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="pb-4">
               {hasSalePrice ? (
@@ -2196,6 +2210,67 @@ export default function ReferralDetail() {
               }}
             >
               {declineAssignment.isPending ? "Declining..." : "Decline Assignment"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Accounting Sheet Email Dialog */}
+      <Dialog open={accountingSheetOpen} onOpenChange={open => { setAccountingSheetOpen(open); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Send className="w-4 h-4" /> Send Accounting Sheet
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <p className="text-sm text-muted-foreground">
+              This will email a full accounting sheet for <span className="font-medium text-foreground">{referral?.title}</span> to the specified recipients.
+            </p>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                Recipients <span className="text-red-500">*</span>
+                <span className="ml-1 font-normal text-muted-foreground">(comma-separated)</span>
+              </label>
+              <textarea
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-ring font-mono"
+                rows={3}
+                placeholder="agent@example.com, accounting@example.com"
+                value={sheetRecipients}
+                onChange={e => setSheetRecipients(e.target.value)}
+              />
+            </div>
+            <div className="bg-muted/50 rounded-md px-3 py-2 text-xs text-muted-foreground space-y-0.5">
+              <p className="font-medium text-foreground/70 mb-1">Email will include:</p>
+              <p>• Agent &amp; office information</p>
+              <p>• Client details &amp; transaction address</p>
+              <p>• Financial breakdown (sale price, commissions, referral fees)</p>
+              <p>• Closing dates &amp; service companies</p>
+              {referral?.specialInstructions && <p>• Special instructions</p>}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAccountingSheetOpen(false)}>Cancel</Button>
+            <Button
+              disabled={!sheetRecipients.trim() || sendAccountingSheet.isPending}
+              onClick={() => {
+                const recipients = sheetRecipients.split(",").map(e => e.trim()).filter(Boolean);
+                if (!recipients.length) return;
+                sendAccountingSheet.mutate(
+                  { data: { referralId: id, recipients } },
+                  {
+                    onSuccess: () => {
+                      setAccountingSheetOpen(false);
+                      toast({ title: "Accounting sheet sent", description: `Sent to ${recipients.join(", ")}` });
+                    },
+                    onError: (err: any) => {
+                      toast({ title: "Failed to send", description: err?.message ?? "An error occurred", variant: "destructive" });
+                    },
+                  }
+                );
+              }}
+            >
+              {sendAccountingSheet.isPending ? "Sending…" : "Send Email"}
             </Button>
           </DialogFooter>
         </DialogContent>

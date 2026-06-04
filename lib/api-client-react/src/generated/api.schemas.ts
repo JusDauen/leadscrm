@@ -2008,6 +2008,18 @@ export interface AcceptanceSubmission {
   agentSignature: string;
 }
 
+export interface SendAccountingSheetInput {
+  referralId: number;
+  /** Email addresses to send the accounting sheet to */
+  recipients: string[];
+}
+
+export interface SendAccountingSheetResult {
+  success?: boolean;
+  sentTo?: string[];
+  messageId?: string;
+}
+
 export type ListOfficesParams = {
   brand?: ListOfficesBrand;
   state?: string;

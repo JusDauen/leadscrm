@@ -8,6 +8,9 @@ import {
   contactsTable,
   followUpPlansTable,
   followUpStepsTable,
+  feesTable,
+  referralSourcesTable,
+  officesTable,
 } from "@workspace/db";
 import { getUncachableResendClient } from "../email";
 import { processScheduledEmails } from "../emailScheduler";
@@ -201,6 +204,265 @@ router.post("/emails/send-milestone-reminder", async (req, res): Promise<void> =
     res.json({ success: true, toEmail, pendingCount: pendingSteps.length, messageId: result.data?.id });
   } catch (err: any) {
     req.log.error({ err }, "Failed to send milestone reminder email");
+    res.status(500).json({ error: err?.message ?? "Failed to send email" });
+  }
+});
+
+// Send accounting sheet email for a referral transaction
+router.post("/emails/send-accounting-sheet", async (req, res): Promise<void> => {
+  const { referralId, recipients } = req.body ?? {};
+  if (!referralId) { res.status(400).json({ error: "referralId required" }); return; }
+  if (!Array.isArray(recipients) || recipients.length === 0) {
+    res.status(400).json({ error: "recipients must be a non-empty array of email addresses" });
+    return;
+  }
+
+  const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, parseInt(referralId, 10)));
+  if (!referral) { res.status(404).json({ error: "Referral not found" }); return; }
+
+  // Fetch agent and their office
+  let agentName = "—";
+  let agentEmail = "—";
+  let agentOfficeName = "—";
+  let office = null;
+  if (referral.agentId) {
+    const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
+    if (agent) {
+      agentName = `${agent.firstName} ${agent.lastName}`;
+      agentEmail = agent.email;
+      if (agent.officeId) {
+        const [off] = await db.select().from(officesTable).where(eq(officesTable.id, agent.officeId));
+        if (off) { agentOfficeName = off.name; office = off; }
+      }
+    }
+  }
+
+  // Fetch referral source
+  const [source] = await db.select().from(referralSourcesTable).where(eq(referralSourcesTable.id, referral.referralSourceId));
+
+  // Fetch primary fee record
+  const [fee] = await db.select().from(feesTable).where(eq(feesTable.referralId, referral.id));
+
+  const senderName = officeSenderName(office);
+  const replyTo = officeReplyTo(office);
+  const footerHtml = officeFooterHtml(office);
+
+  // Formatting helpers
+  const fmt = (n: number | string | null | undefined) => {
+    if (n == null || n === "") return "—";
+    const num = typeof n === "string" ? parseFloat(n) : n;
+    return isNaN(num) ? "—" : `$${num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+  const fmtPct = (n: number | string | null | undefined) => {
+    if (n == null || n === "") return "";
+    const num = typeof n === "string" ? parseFloat(n) : n;
+    return isNaN(num) ? "" : `${num}%`;
+  };
+  const fmtDate = (d: Date | string | null | undefined) => {
+    if (!d) return "—";
+    try { return new Date(d).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" }); }
+    catch { return "—"; }
+  };
+
+  const todayStr = new Date().toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" });
+  const clientName = [referral.clientFirstName, referral.clientLastName].filter(Boolean).join(" ") || "—";
+
+  // Derived financial values
+  const salePrice = fee?.salePrice != null ? parseFloat(fee.salePrice) : null;
+  const grossPct = fee?.grossCommissionPercent != null ? parseFloat(fee.grossCommissionPercent) : null;
+  const transPct = fee?.transactionCommissionPercent != null ? parseFloat(fee.transactionCommissionPercent) : null;
+  const grossAmt = salePrice != null && grossPct != null ? salePrice * grossPct / 100 : null;
+  const transAmt = salePrice != null && transPct != null ? salePrice * transPct / 100 : null;
+  const fee1Pct = fee?.referralFeePercent != null ? parseFloat(fee.referralFeePercent) : null;
+  const fee1Amt = fee?.amount != null ? parseFloat(fee.amount) : null;
+  const fee2Pct = fee?.referralFeePercent2 != null ? parseFloat(fee.referralFeePercent2) : null;
+  const fee2Amt = fee?.amount2 != null ? parseFloat(fee.amount2) : null;
+  const fee3Pct = fee?.referralFeePercent3 != null ? parseFloat(fee.referralFeePercent3) : null;
+  const fee3Amt = fee?.amount3 != null ? parseFloat(fee.amount3) : null;
+  const companyAmt = fee?.companyAmount != null ? parseFloat(fee.companyAmount) : null;
+
+  const row = (label: string, pct: string, amt: string, payee: string, bold = false) => `
+    <tr style="border-bottom:1px solid #e2e8f0">
+      <td style="padding:5px 8px;font-size:12px;${bold ? "font-weight:600;" : ""}">${label}</td>
+      <td style="padding:5px 8px;font-size:12px;text-align:center">${pct}</td>
+      <td style="padding:5px 8px;font-size:12px;text-align:right">${amt}</td>
+      <td style="padding:5px 8px;font-size:12px;color:#475569">${payee}</td>
+    </tr>`;
+
+  const infoRow = (label: string, value: string) => `
+    <tr>
+      <td style="padding:2px 0;color:#64748b;font-size:12px;white-space:nowrap;padding-right:12px">${label}</td>
+      <td style="padding:2px 0;font-size:12px">${value}</td>
+    </tr>`;
+
+  const vendorRow = (leftLabel: string, leftVal: string, rightLabel: string, rightVal: string) => `
+    <tr>
+      <td style="padding:4px 8px;font-size:12px;color:#64748b;width:18%">${leftLabel}</td>
+      <td style="padding:4px 8px;font-size:12px;width:32%">${leftVal || "—"}</td>
+      <td style="padding:4px 8px;font-size:12px;color:#64748b;width:18%">${rightLabel}</td>
+      <td style="padding:4px 8px;font-size:12px;width:32%">${rightVal || "—"}</td>
+    </tr>`;
+
+  const html = `
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:760px;margin:0 auto;padding:24px;color:#0f172a">
+
+  <!-- Header -->
+  <div style="text-align:center;margin-bottom:20px;border-bottom:2px solid #e2e8f0;padding-bottom:14px">
+    <h1 style="margin:0 0 4px;font-size:19px;font-weight:700;letter-spacing:-0.3px">Accounting Sheet Details</h1>
+    <p style="margin:0 0 6px;font-size:11px;color:#64748b">All figures shown in $.</p>
+    <p style="margin:0;font-size:13px">
+      Referral Status: <strong style="text-transform:capitalize">${referral.status}</strong>
+      &nbsp;&nbsp;&nbsp; Today's Date: <strong>${todayStr}</strong>
+    </p>
+  </div>
+
+  <!-- Agent + From section -->
+  <table style="width:100%;border-collapse:collapse;margin-bottom:16px">
+    <tr>
+      <td style="width:50%;vertical-align:top;padding-right:20px;border-right:1px solid #e2e8f0">
+        <table style="border-collapse:collapse">
+          ${infoRow("Assigned Agent:", agentName)}
+          ${infoRow("Agent Office:", agentOfficeName)}
+          ${infoRow("Email Addr:", agentEmail)}
+          ${infoRow("W-9 on File?:", referral.w9OnFile === true ? "Yes" : referral.w9OnFile === false ? "No" : "—")}
+          ${infoRow("Referral Source:", source?.name ?? "—")}
+          ${infoRow("Source Type:", source?.type ?? "—")}
+          ${infoRow("Referral Type:", referral.referralType ?? "—")}
+          ${infoRow("File #:", referral.fileNumber ?? "—")}
+        </table>
+      </td>
+      <td style="width:50%;vertical-align:top;padding-left:20px">
+        <p style="margin:0 0 6px;font-size:12px;font-weight:700">From:</p>
+        <table style="border-collapse:collapse">
+          ${infoRow("", office?.name ?? "Tomlinson Family of Companies")}
+          ${office?.city && office?.state ? infoRow("", `${office.city}, ${office.state}`) : ""}
+          ${office?.phone ? infoRow("Phone:", office.phone) : ""}
+          ${office?.email ? infoRow("Email:", office.email) : ""}
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  <!-- Client Info -->
+  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:12px 16px;margin-bottom:16px">
+    <p style="margin:0 0 8px;font-size:12px;font-weight:700;text-transform:uppercase;color:#475569;letter-spacing:0.5px">Client Information</p>
+    <table style="width:100%;border-collapse:collapse">
+      <tr>
+        <td style="width:50%;vertical-align:top">
+          <table style="border-collapse:collapse">
+            ${infoRow("Client Name:", clientName)}
+            ${referral.partnerName ? infoRow("Spouse/Partner:", referral.partnerName) : ""}
+            ${infoRow("Address:", referral.propertyAddress ?? referral.transactionAddress ?? "—")}
+            ${infoRow("Email:", referral.clientEmail ?? "—")}
+          </table>
+        </td>
+        <td style="width:50%;vertical-align:top;padding-left:16px">
+          <table style="border-collapse:collapse">
+            ${infoRow("Phone:", referral.clientPhone ?? "—")}
+            ${infoRow("Client Type:", referral.clientType ?? "—")}
+            ${infoRow("Lead Source:", referral.leadSource ?? "—")}
+            ${infoRow("Lead Type:", referral.leadType ?? "—")}
+          </table>
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- Transaction Dates + Financial Table side-by-side -->
+  <table style="width:100%;border-collapse:collapse;margin-bottom:16px">
+    <tr>
+      <td style="width:38%;vertical-align:top;padding-right:16px">
+        <table style="border-collapse:collapse;width:100%">
+          ${infoRow("Contract Date:", fmtDate(referral.contractDate))}
+          ${infoRow("Est. Closing:", fmtDate(referral.estClosingDate))}
+          ${infoRow("Closing Date:", fmtDate(referral.closedAt))}
+          ${infoRow("Projected Close:", fmtDate(referral.projectedCloseDate))}
+          ${infoRow("Date Received:", fmtDate(referral.receivedAt))}
+          ${infoRow("List Price:", fmt(referral.listPrice))}
+          ${referral.transactionAddress ? infoRow("Transaction Addr:", referral.transactionAddress) : ""}
+        </table>
+      </td>
+      <td style="width:62%;vertical-align:top">
+        <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:4px;overflow:hidden">
+          <thead>
+            <tr style="background:#1e293b;color:#fff">
+              <th style="padding:6px 8px;font-size:11px;text-align:left;font-weight:600">ITEM</th>
+              <th style="padding:6px 8px;font-size:11px;text-align:center;font-weight:600">PERCENT</th>
+              <th style="padding:6px 8px;font-size:11px;text-align:right;font-weight:600">AMOUNT</th>
+              <th style="padding:6px 8px;font-size:11px;text-align:left;font-weight:600">Written To</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${row("Sale Price", "", fmt(salePrice), "", true)}
+            ${row("Gross Comm", fmtPct(grossPct), fmt(grossAmt), "")}
+            ${row("Trans Comm", fmtPct(transPct), fmt(transAmt), "")}
+            ${row("Co-Broker Comm", "", "—", "")}
+            ${row("Referral Fee 1", fmtPct(fee1Pct), fmt(fee1Amt), fee?.payableTo ?? "—", true)}
+            ${fee?.purpose ? `<tr><td colspan="4" style="padding:2px 8px;font-size:11px;color:#64748b;font-style:italic">Purpose: ${fee.purpose}</td></tr>` : ""}
+            ${row("Referral Fee 2", fmtPct(fee2Pct), fmt(fee2Amt), fee?.payableTo2 ?? "—")}
+            ${row("Referral Fee 3", fmtPct(fee3Pct), fmt(fee3Amt), fee?.payableTo3 ?? "—")}
+            ${row("Company Amt (AGCI)", "", fmt(companyAmt), "", true)}
+          </tbody>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  <!-- Closing Vendors -->
+  <div style="margin-bottom:16px">
+    <p style="margin:0 0 8px;font-size:12px;font-weight:700;text-transform:uppercase;color:#475569;letter-spacing:0.5px">Service Companies</p>
+    <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:4px">
+      <thead>
+        <tr style="background:#f1f5f9">
+          <th style="padding:5px 8px;font-size:11px;text-align:left;color:#64748b;font-weight:600">Preferred</th>
+          <th style="padding:5px 8px;font-size:11px;text-align:left;color:#0f172a;font-weight:400">Company</th>
+          <th style="padding:5px 8px;font-size:11px;text-align:left;color:#64748b;font-weight:600">Actual</th>
+          <th style="padding:5px 8px;font-size:11px;text-align:left;color:#0f172a;font-weight:400">Company</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${vendorRow("Mortgage Co:", referral.preferredMortgageCo ?? "—", "Actual Mortgage:", referral.actualMortgageCo ?? "—")}
+        ${vendorRow("Title Co:", referral.preferredTitleCo ?? "—", "Actual Title:", referral.actualTitleCo ?? "—")}
+        ${vendorRow("Escrow Co:", referral.preferredEscrowCo ?? "—", "Actual Escrow:", referral.actualEscrowCo ?? "—")}
+      </tbody>
+    </table>
+  </div>
+
+  ${referral.specialInstructions ? `
+  <!-- Special Instructions -->
+  <div style="margin-bottom:16px;padding:12px 16px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px">
+    <p style="margin:0 0 6px;font-size:12px;font-weight:700;color:#92400e">Special Instructions</p>
+    <p style="margin:0;font-size:13px;color:#0f172a">${referral.specialInstructions}</p>
+  </div>` : ""}
+
+  ${footerHtml}
+</div>`;
+
+  req.log.info({ referralId: referral.id, recipients }, "Sending accounting sheet email");
+
+  try {
+    const { client, fromEmail } = await getUncachableResendClient();
+    const fromAddress = fromEmail.includes("<")
+      ? fromEmail.replace(/^.*<(.+)>.*$/, `${senderName} <$1>`)
+      : `${senderName} <${fromEmail}>`;
+
+    const result = await client.emails.send({
+      from: fromAddress,
+      to: recipients,
+      ...(replyTo ? { replyTo } : {}),
+      subject: `Accounting Sheet — ${referral.title}${referral.fileNumber ? ` (File #${referral.fileNumber})` : ""}`,
+      html,
+    });
+
+    if (result.error) {
+      req.log.error({ resendError: result.error, recipients }, "Resend rejected accounting sheet email");
+      res.status(500).json({ error: result.error.message ?? "Resend rejected the email", detail: result.error });
+      return;
+    }
+    req.log.info({ messageId: result.data?.id, recipients }, "Accounting sheet email sent");
+    res.json({ success: true, sentTo: recipients, messageId: result.data?.id });
+  } catch (err: any) {
+    req.log.error({ err }, "Failed to send accounting sheet email");
     res.status(500).json({ error: err?.message ?? "Failed to send email" });
   }
 });
