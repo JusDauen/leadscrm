@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
 import { db, feesTable, referralsTable } from "@workspace/db";
+import { requireAdmin } from "../middleware/auth";
 import {
   CreateFeeBody,
   UpdateFeeBody,
@@ -53,7 +54,7 @@ function toDbValues(data: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
-router.get("/fees", async (req, res): Promise<void> => {
+router.get("/fees", requireAdmin, async (req, res): Promise<void> => {
   const query = ListFeesQueryParams.safeParse(req.query);
   if (!query.success) {
     res.status(400).json({ error: query.error.message });
@@ -80,7 +81,7 @@ router.get("/fees", async (req, res): Promise<void> => {
   res.json(ListFeesResponse.parse(feesWithReferral));
 });
 
-router.post("/fees", async (req, res): Promise<void> => {
+router.post("/fees", requireAdmin, async (req, res): Promise<void> => {
   const parsed = CreateFeeBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -94,7 +95,7 @@ router.post("/fees", async (req, res): Promise<void> => {
   res.status(201).json(GetFeeResponse.parse(serializeFee(fee, referral?.title ?? null)));
 });
 
-router.get("/fees/:id", async (req, res): Promise<void> => {
+router.get("/fees/:id", requireAdmin, async (req, res): Promise<void> => {
   const params = GetFeeParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -111,7 +112,7 @@ router.get("/fees/:id", async (req, res): Promise<void> => {
   res.json(GetFeeResponse.parse(serializeFee(fee, referral?.title ?? null)));
 });
 
-router.patch("/fees/:id", async (req, res): Promise<void> => {
+router.patch("/fees/:id", requireAdmin, async (req, res): Promise<void> => {
   const params = UpdateFeeParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -140,7 +141,7 @@ router.patch("/fees/:id", async (req, res): Promise<void> => {
   res.json(UpdateFeeResponse.parse(serializeFee(fee, referral?.title ?? null)));
 });
 
-router.delete("/fees/:id", async (req, res): Promise<void> => {
+router.delete("/fees/:id", requireAdmin, async (req, res): Promise<void> => {
   const params = DeleteFeeParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
