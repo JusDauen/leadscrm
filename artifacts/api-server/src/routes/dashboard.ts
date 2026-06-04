@@ -201,11 +201,14 @@ router.get("/dashboard/pipeline", async (req, res): Promise<void> => {
     const daysSinceAssignment = r.assignedAt ? (now.getTime() - new Date(r.assignedAt).getTime()) / msPerDay : null;
     const daysSinceLastActivity = lastActivityAt ? (now.getTime() - lastActivityAt.getTime()) / msPerDay : (r.assignedAt ? daysSinceAssignment : null);
     const daysSinceLastStageChange = r.stageChangedAt ? (now.getTime() - new Date(r.stageChangedAt).getTime()) / msPerDay : null;
-    const isStale = daysSinceLastActivity !== null && daysSinceLastActivity > 7;
+    const isStale = daysSinceLastActivity !== null && daysSinceLastActivity >= 7;
     const isInternetLead = r.leadSource === "internet/e-commerce";
     const isOverdueAssignment = isInternetLead && !r.firstContactAt && daysSinceAssignment !== null && daysSinceAssignment >= 3;
     const isNearDeadlineAssignment = isInternetLead && !r.firstContactAt && daysSinceAssignment !== null && daysSinceAssignment > 2 && daysSinceAssignment < 3;
-    const isPastProjectedClose = r.projectedCloseDate ? now > new Date(r.projectedCloseDate) : false;
+    // Only flag past projected close if no activity in 3+ days (avoids flagging actively-worked leads)
+    const isPastProjectedClose = r.projectedCloseDate
+      ? (now > new Date(r.projectedCloseDate) && (daysSinceLastActivity === null || daysSinceLastActivity >= 3))
+      : false;
     return {
       id: r.id,
       title: r.title,

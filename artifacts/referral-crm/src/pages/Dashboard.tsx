@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import {
   Users, Share2, DollarSign, TrendingUp, AlertCircle,
-  ArrowUpRight, Mail, Phone, MessageCircle, Clock, Building2,
+  Mail, Phone, MessageCircle, Clock, Building2,
   Activity, Filter, X, Calendar
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,12 +12,13 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend
 } from "recharts";
 import {
   useGetDashboardSummary,
-  useGetRecentActivity,
   useGetFeeSummary,
   useGetReferralPipeline,
   useGetDashboardPipeline,
@@ -28,10 +29,7 @@ import {
 } from "@workspace/api-client-react";
 
 const PIPELINE_COLORS: Record<string, string> = {
-  pending: "#f59e0b",
-  active: "#3b82f6",
-  closed: "#22c55e",
-  lost: "#ef4444",
+  pending: "#f59e0b", active: "#3b82f6", closed: "#22c55e", lost: "#ef4444",
 };
 const STAGE_COLORS: Record<string, string> = {
   "initial contact": "#f59e0b",
@@ -57,9 +55,7 @@ function StatCard({ title, value, icon: Icon, sub, loading }: {
         <div className="flex items-start justify-between">
           <div>
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{title}</p>
-            {loading ? (
-              <Skeleton className="h-8 w-24 mt-1" />
-            ) : (
+            {loading ? <Skeleton className="h-8 w-24 mt-1" /> : (
               <p className="text-2xl font-bold text-foreground mt-1">{value}</p>
             )}
             {sub && <p className="text-xs text-muted-foreground mt-1">{sub}</p>}
@@ -73,20 +69,12 @@ function StatCard({ title, value, icon: Icon, sub, loading }: {
   );
 }
 
-function activityIcon(type: string) {
-  if (type === "communication_logged") return MessageCircle;
-  if (type === "referral_created" || type === "referral_updated") return Share2;
-  if (type === "fee_created" || type === "fee_paid") return DollarSign;
-  if (type === "contact_created") return Users;
-  return Clock;
-}
-
 const CONTACT_ICONS: Record<string, React.ElementType> = { email: Mail, call: Phone, text: MessageCircle };
 
 function staleVariant(days: number | null) {
   if (days === null) return "outline";
-  if (days > 7) return "destructive";
-  if (days > 5) return "secondary";
+  if (days >= 7) return "destructive";
+  if (days >= 5) return "secondary";
   return "outline";
 }
 
@@ -94,9 +82,50 @@ function fmt(n: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
 }
 
+function MultiCheckFilter({
+  options, selected, onToggle, onClear, placeholder, icon: Icon,
+}: {
+  options: string[]; selected: Set<string>; onToggle: (v: string) => void;
+  onClear: () => void; placeholder: string; icon?: React.ElementType;
+}) {
+  const count = selected.size;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm" className="h-9 justify-start gap-1.5 text-sm font-normal min-w-[11rem]">
+          {Icon && <Icon className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />}
+          <span className="truncate flex-1 text-left">
+            {count === 0 ? <span className="text-muted-foreground">{placeholder}</span> : count === 1 ? [...selected][0] : `${count} selected`}
+          </span>
+          {count > 0 && (
+            <span
+              className="shrink-0 text-muted-foreground hover:text-foreground"
+              onClick={e => { e.stopPropagation(); onClear(); }}
+            >
+              <X className="w-3 h-3" />
+            </span>
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="p-1 w-60" align="start">
+        {options.map(opt => (
+          <button
+            key={opt}
+            className="flex items-center gap-2.5 w-full px-2 py-1.5 rounded text-sm hover:bg-muted/60 text-left capitalize"
+            onClick={() => onToggle(opt)}
+          >
+            <Checkbox checked={selected.has(opt)} className="shrink-0 pointer-events-none" />
+            <span>{opt}</span>
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function PipelineView() {
-  const [stageFilter, setStageFilter] = useState<string>("__all__");
-  const [leadSourceFilter, setLeadSourceFilter] = useState<string>("__all__");
+  const [selectedStages, setSelectedStages] = useState<Set<string>>(new Set());
+  const [selectedLeadSources, setSelectedLeadSources] = useState<Set<string>>(new Set());
   const [agentFilter, setAgentFilter] = useState<string>("__all__");
   const [officeFilter, setOfficeFilter] = useState<string>("__all__");
   const [brandFilter, setBrandFilter] = useState<string>("__all__");
@@ -106,13 +135,11 @@ function PipelineView() {
   const { data: agents } = useListContacts({ type: "agent" });
   const { data: offices } = useListOffices();
 
-  const hasFilters = stageFilter !== "__all__" || leadSourceFilter !== "__all__" ||
+  const hasFilters = selectedStages.size > 0 || selectedLeadSources.size > 0 ||
     agentFilter !== "__all__" || officeFilter !== "__all__" || brandFilter !== "__all__" ||
     !!dateFrom || !!dateTo;
 
-  const { data, isLoading } = useGetDashboardPipeline({
-    stage: stageFilter === "__all__" ? undefined : stageFilter,
-    leadSource: leadSourceFilter === "__all__" ? undefined : leadSourceFilter,
+  const { data: rawData, isLoading } = useGetDashboardPipeline({
     agentId: agentFilter === "__all__" ? undefined : parseInt(agentFilter),
     officeId: officeFilter === "__all__" ? undefined : parseInt(officeFilter),
     brand: brandFilter === "__all__" ? undefined : brandFilter,
@@ -120,13 +147,25 @@ function PipelineView() {
     dateTo: dateTo || undefined,
   });
 
+  const data = rawData?.filter(r => {
+    if (selectedStages.size > 0 && !selectedStages.has(r.stage)) return false;
+    if (selectedLeadSources.size > 0 && (!r.leadSource || !selectedLeadSources.has(r.leadSource))) return false;
+    return true;
+  });
+
   const staleCount = data?.filter(r => r.isStale).length ?? 0;
   const overdueCount = data?.filter(r => r.isOverdueAssignment).length ?? 0;
   const nearDeadlineCount = data?.filter(r => r.isNearDeadlineAssignment && !r.isOverdueAssignment).length ?? 0;
 
+  function toggleStage(s: string) {
+    setSelectedStages(prev => { const n = new Set(prev); n.has(s) ? n.delete(s) : n.add(s); return n; });
+  }
+  function toggleLeadSource(s: string) {
+    setSelectedLeadSources(prev => { const n = new Set(prev); n.has(s) ? n.delete(s) : n.add(s); return n; });
+  }
   function clearFilters() {
-    setStageFilter("__all__");
-    setLeadSourceFilter("__all__");
+    setSelectedStages(new Set());
+    setSelectedLeadSources(new Set());
     setAgentFilter("__all__");
     setOfficeFilter("__all__");
     setBrandFilter("__all__");
@@ -142,7 +181,7 @@ function PipelineView() {
           {staleCount > 0 && (
             <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm">
               <AlertCircle className="w-4 h-4 shrink-0" />
-              <span><strong>{staleCount}</strong> stale leads (no activity 7+ days)</span>
+              <span><strong>{staleCount}</strong> stale lead{staleCount !== 1 ? "s" : ""} (no activity 7+ days)</span>
             </div>
           )}
           {nearDeadlineCount > 0 && (
@@ -162,28 +201,16 @@ function PipelineView() {
 
       {/* Filters */}
       <div className="flex gap-2 flex-wrap items-center">
-        <Select value={stageFilter} onValueChange={setStageFilter}>
-          <SelectTrigger className="w-44">
-            <Filter className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
-            <SelectValue placeholder="All stages" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">All stages</SelectItem>
-            {STAGES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-          </SelectContent>
-        </Select>
-
-        <Select value={leadSourceFilter} onValueChange={setLeadSourceFilter}>
-          <SelectTrigger className="w-52">
-            <Filter className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
-            <SelectValue placeholder="All lead sources" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">All lead sources</SelectItem>
-            {LEAD_SOURCES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-          </SelectContent>
-        </Select>
-
+        <MultiCheckFilter
+          options={STAGES} selected={selectedStages} onToggle={toggleStage}
+          onClear={() => setSelectedStages(new Set())} placeholder="All stages"
+          icon={Filter}
+        />
+        <MultiCheckFilter
+          options={LEAD_SOURCES} selected={selectedLeadSources} onToggle={toggleLeadSource}
+          onClear={() => setSelectedLeadSources(new Set())} placeholder="All lead sources"
+          icon={Filter}
+        />
         <Select value={brandFilter} onValueChange={setBrandFilter}>
           <SelectTrigger className="w-36">
             <SelectValue placeholder="All brands" />
@@ -197,7 +224,6 @@ function PipelineView() {
             ))}
           </SelectContent>
         </Select>
-
         <Select value={officeFilter} onValueChange={setOfficeFilter}>
           <SelectTrigger className="w-44">
             <Building2 className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
@@ -210,7 +236,6 @@ function PipelineView() {
             ))}
           </SelectContent>
         </Select>
-
         <Select value={agentFilter} onValueChange={setAgentFilter}>
           <SelectTrigger className="w-44">
             <Users className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
@@ -223,26 +248,12 @@ function PipelineView() {
             ))}
           </SelectContent>
         </Select>
-
         <div className="flex items-center gap-1 text-sm text-muted-foreground">
           <Calendar className="w-3.5 h-3.5" />
-          <Input
-            type="date"
-            value={dateFrom}
-            onChange={e => setDateFrom(e.target.value)}
-            className="h-8 w-36 text-sm"
-            placeholder="From"
-          />
+          <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="h-8 w-36 text-sm" />
           <span>–</span>
-          <Input
-            type="date"
-            value={dateTo}
-            onChange={e => setDateTo(e.target.value)}
-            className="h-8 w-36 text-sm"
-            placeholder="To"
-          />
+          <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="h-8 w-36 text-sm" />
         </div>
-
         {hasFilters && (
           <Button size="sm" variant="ghost" onClick={clearFilters}>
             <X className="w-3.5 h-3.5 mr-1" />Clear
@@ -282,18 +293,13 @@ function PipelineView() {
                         <Link href={`/referrals/${r.id}`}>
                           <span className="font-medium text-primary hover:underline cursor-pointer">{r.title}</span>
                         </Link>
-                        {r.leadSource && (
-                          <p className="text-xs text-muted-foreground mt-0.5">{r.leadSource}</p>
-                        )}
+                        {r.leadSource && <p className="text-xs text-muted-foreground mt-0.5">{r.leadSource}</p>}
                       </td>
                       <td className="px-4 py-3">
                         <Badge
                           style={{ backgroundColor: STAGE_COLORS[r.stage] + "22", color: STAGE_COLORS[r.stage], borderColor: STAGE_COLORS[r.stage] + "44" }}
-                          variant="outline"
-                          className="capitalize text-xs font-medium"
-                        >
-                          {r.stage}
-                        </Badge>
+                          variant="outline" className="capitalize text-xs font-medium"
+                        >{r.stage}</Badge>
                       </td>
                       <td className="px-4 py-3">
                         {r.agentName ? (
@@ -351,10 +357,8 @@ function PipelineView() {
 
 function OfficeRollup() {
   const { data, isLoading } = useGetDashboardOfficeRollup();
-
   if (isLoading) return <div className="space-y-2">{[1,2,3].map(i => <Skeleton key={i} className="h-20 w-full" />)}</div>;
   if (!data?.length) return <Card><CardContent className="py-10 text-center text-muted-foreground text-sm">No office data.</CardContent></Card>;
-
   return (
     <div className="space-y-3">
       {data.map(office => (
@@ -368,7 +372,8 @@ function OfficeRollup() {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <p className="font-semibold text-sm truncate">{office.officeName}</p>
-                    <span className="text-xs font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: (BRAND_COLORS[office.brand] ?? "#6b7280") + "22", color: BRAND_COLORS[office.brand] ?? "#6b7280" }}>
+                    <span className="text-xs font-bold px-1.5 py-0.5 rounded"
+                      style={{ backgroundColor: (BRAND_COLORS[office.brand] ?? "#6b7280") + "22", color: BRAND_COLORS[office.brand] ?? "#6b7280" }}>
                       {office.brand}
                     </span>
                   </div>
@@ -376,14 +381,8 @@ function OfficeRollup() {
                 </div>
               </div>
               <div className="flex gap-6 shrink-0 text-right">
-                <div>
-                  <p className="text-xl font-bold">{office.totalLeads}</p>
-                  <p className="text-xs text-muted-foreground">Total leads</p>
-                </div>
-                <div>
-                  <p className="text-xl font-bold">{office.avgDaysToClose !== null ? `${office.avgDaysToClose}d` : "—"}</p>
-                  <p className="text-xs text-muted-foreground">Avg days to close</p>
-                </div>
+                <div><p className="text-xl font-bold">{office.totalLeads}</p><p className="text-xs text-muted-foreground">Total leads</p></div>
+                <div><p className="text-xl font-bold">{office.avgDaysToClose !== null ? `${office.avgDaysToClose}d` : "—"}</p><p className="text-xs text-muted-foreground">Avg days to close</p></div>
               </div>
             </div>
             {office.byStage && Object.keys(office.byStage).length > 0 && (
@@ -406,10 +405,8 @@ function OfficeRollup() {
 function ActivityFeed() {
   const { data, isLoading } = useGetDashboardActivityFeed();
   const typeIcon = (t: string) => CONTACT_ICONS[t] ?? MessageCircle;
-
   if (isLoading) return <div className="space-y-2">{[1,2,3,4,5].map(i => <Skeleton key={i} className="h-16 w-full" />)}</div>;
   if (!data?.length) return <Card><CardContent className="py-10 text-center text-muted-foreground text-sm">No activity yet.</CardContent></Card>;
-
   return (
     <Card>
       <CardContent className="p-0">
@@ -427,7 +424,8 @@ function ActivityFeed() {
                       <span className="font-medium text-sm text-primary hover:underline cursor-pointer truncate">{entry.referralTitle}</span>
                     </Link>
                     {entry.stageAtTime && (
-                      <span className="text-xs px-1.5 py-0.5 rounded capitalize" style={{ backgroundColor: (STAGE_COLORS[entry.stageAtTime] ?? "#6b7280") + "22", color: STAGE_COLORS[entry.stageAtTime] ?? "#6b7280" }}>
+                      <span className="text-xs px-1.5 py-0.5 rounded capitalize"
+                        style={{ backgroundColor: (STAGE_COLORS[entry.stageAtTime] ?? "#6b7280") + "22", color: STAGE_COLORS[entry.stageAtTime] ?? "#6b7280" }}>
                         {entry.stageAtTime}
                       </span>
                     )}
@@ -449,11 +447,8 @@ function ActivityFeed() {
 
 export default function Dashboard() {
   const { data: summary, isLoading: summaryLoading } = useGetDashboardSummary();
-  const { data: activity, isLoading: activityLoading } = useGetRecentActivity();
   const { data: feeSummary, isLoading: feeLoading } = useGetFeeSummary();
   const { data: pipeline, isLoading: pipelineLoading } = useGetReferralPipeline();
-
-  void activity; void activityLoading;
 
   const feePieData = feeSummary
     ? [
@@ -471,7 +466,6 @@ export default function Dashboard() {
         <p className="text-sm text-muted-foreground mt-0.5">Central office referral command center</p>
       </div>
 
-      {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard title="Total Referrals" value={summary?.totalReferrals ?? 0} icon={Share2} sub={`${summary?.activeReferrals ?? 0} active`} loading={summaryLoading} />
         <StatCard title="Contacts" value={summary?.totalContacts ?? 0} icon={Users} loading={summaryLoading} />
@@ -479,7 +473,6 @@ export default function Dashboard() {
         <StatCard title="Deal Pipeline" value={summary ? fmt(summary.totalDealValue) : "$0"} icon={TrendingUp} sub="Total deal value" loading={summaryLoading} />
       </div>
 
-      {/* Charts row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold">Referral Pipeline</CardTitle></CardHeader>
@@ -518,7 +511,6 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      {/* Detailed tabs */}
       <Tabs defaultValue="pipeline">
         <TabsList>
           <TabsTrigger value="pipeline"><Share2 className="w-3.5 h-3.5 mr-1.5" />Pipeline View</TabsTrigger>

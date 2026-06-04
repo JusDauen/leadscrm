@@ -1,1 +1,1 @@
-- [Orval params-type collision](orval-params-collision.md) — ops with both path+query params get FooParams exported from both api.ts (Zod) and types/ (TS), clashing in index.ts re-export.
+- [Orval params-type collision](orval-params-collision.md) — endpoint with BOTH path+query params causes duplicate FooParams export; fix by using query-only.

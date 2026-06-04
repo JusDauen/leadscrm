@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Download, TrendingUp, Clock, Filter, AlertCircle, DollarSign } from "lucide-react";
+import { Download, TrendingUp, Clock, Filter, AlertCircle, DollarSign, ChevronUp, ChevronDown, ChevronsUpDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
@@ -19,41 +19,79 @@ import {
 
 type Window = "30d" | "90d" | "12m";
 const WINDOW_LABELS: Record<Window, string> = { "30d": "Last 30 days", "90d": "Last 90 days", "12m": "Last 12 months" };
-
 const CHART_COLORS = ["#3b82f6", "#22c55e", "#f59e0b", "#8b5cf6", "#06b6d4", "#ef4444", "#ec4899", "#84cc16"];
 
-function pct(n: number) {
-  return `${n.toFixed(1)}%`;
-}
-
+function pct(n: number) { return `${n.toFixed(1)}%`; }
 function currency(n: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
 }
-
 function downloadCsv(type: string, window: Window) {
-  const url = `/api/reports/export?type=${encodeURIComponent(type)}&window=${window}`;
   const a = document.createElement("a");
-  a.href = url;
+  a.href = `/api/reports/export?type=${encodeURIComponent(type)}&window=${window}`;
   a.download = `${type}-report.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
 }
 
-function GroupTable({ rows, label }: { rows: { label: string; total: number; converted: number; conversionRate: number }[]; label: string }) {
+type ConvRow = { label: string; total: number; converted: number; conversionRate: number };
+type SortDir = "asc" | "desc";
+
+function useSortState<T extends string>(defaultKey: T, defaultDir: SortDir) {
+  const [key, setKey] = useState<T>(defaultKey);
+  const [dir, setDir] = useState<SortDir>(defaultDir);
+  function toggle(k: T) {
+    if (k === key) setDir(d => d === "asc" ? "desc" : "asc");
+    else { setKey(k); setDir("desc"); }
+  }
+  return { key, dir, toggle };
+}
+
+function SortIcon({ active, dir }: { active: boolean; dir: SortDir }) {
+  if (!active) return <ChevronsUpDown className="w-3 h-3 opacity-40" />;
+  return dir === "asc" ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />;
+}
+
+function SortableTh({ label, sortKey, active, dir, onSort, right }: {
+  label: string; sortKey: string; active: boolean; dir: SortDir;
+  onSort: (k: string) => void; right?: boolean;
+}) {
+  return (
+    <th
+      className={`py-2 font-medium cursor-pointer hover:text-foreground select-none ${right ? "text-right" : ""}`}
+      onClick={() => onSort(sortKey)}
+    >
+      <span className={`inline-flex items-center gap-1 ${right ? "justify-end w-full" : ""}`}>
+        {label}<SortIcon active={active} dir={dir} />
+      </span>
+    </th>
+  );
+}
+
+function ConversionTable({ rows, label }: { rows: ConvRow[]; label: string }) {
+  const { key, dir, toggle } = useSortState<keyof ConvRow>("total", "desc");
   if (!rows.length) return <p className="text-sm text-muted-foreground py-2">No data.</p>;
+
+  const maxRate = Math.max(...rows.map(r => r.conversionRate), 1);
+  const sorted = [...rows].sort((a, b) => {
+    const av = a[key] ?? 0; const bv = b[key] ?? 0;
+    const cmp = typeof av === "string" ? String(av).localeCompare(String(bv)) : Number(av) - Number(bv);
+    return dir === "asc" ? cmp : -cmp;
+  });
+
   return (
     <table className="w-full text-sm">
       <thead>
-        <tr className="border-b text-left text-muted-foreground">
-          <th className="py-2 font-medium">{label}</th>
-          <th className="py-2 font-medium text-right">Total</th>
-          <th className="py-2 font-medium text-right">Captured</th>
-          <th className="py-2 font-medium text-right">Rate</th>
+        <tr className="border-b text-muted-foreground">
+          <SortableTh label={label} sortKey="label" active={key === "label"} dir={dir} onSort={toggle} />
+          <SortableTh label="Total" sortKey="total" active={key === "total"} dir={dir} onSort={toggle} right />
+          <SortableTh label="Captured" sortKey="converted" active={key === "converted"} dir={dir} onSort={toggle} right />
+          <SortableTh label="Rate" sortKey="conversionRate" active={key === "conversionRate"} dir={dir} onSort={toggle} right />
+          <th className="py-2 font-medium pl-3 text-left">vs. group</th>
         </tr>
       </thead>
       <tbody>
-        {rows.map(r => (
+        {sorted.map(r => (
           <tr key={r.label} className="border-b last:border-0 hover:bg-muted/30">
             <td className="py-2">{r.label}</td>
             <td className="py-2 text-right">{r.total}</td>
@@ -63,6 +101,11 @@ function GroupTable({ rows, label }: { rows: { label: string; total: number; con
                 {pct(r.conversionRate)}
               </Badge>
             </td>
+            <td className="py-2 pl-3">
+              <div className="w-20 h-2.5 rounded-full bg-muted overflow-hidden">
+                <div className="h-full rounded-full bg-blue-500" style={{ width: `${(r.conversionRate / maxRate) * 100}%` }} />
+              </div>
+            </td>
           </tr>
         ))}
       </tbody>
@@ -71,18 +114,25 @@ function GroupTable({ rows, label }: { rows: { label: string; total: number; con
 }
 
 function RtTable({ rows, label }: { rows: { label: string; avgDays: number | null; count: number }[]; label: string }) {
+  const { key, dir, toggle } = useSortState<"label" | "avgDays" | "count">("avgDays", "asc");
   if (!rows.length) return <p className="text-sm text-muted-foreground py-2">No data.</p>;
+  const sorted = [...rows].sort((a, b) => {
+    const av = a[key] ?? (dir === "asc" ? Infinity : -Infinity);
+    const bv = b[key] ?? (dir === "asc" ? Infinity : -Infinity);
+    const cmp = typeof av === "string" ? String(av).localeCompare(String(bv)) : Number(av) - Number(bv);
+    return dir === "asc" ? cmp : -cmp;
+  });
   return (
     <table className="w-full text-sm">
       <thead>
-        <tr className="border-b text-left text-muted-foreground">
-          <th className="py-2 font-medium">{label}</th>
-          <th className="py-2 font-medium text-right">Leads</th>
-          <th className="py-2 font-medium text-right">Avg Days to Contact</th>
+        <tr className="border-b text-muted-foreground">
+          <SortableTh label={label} sortKey="label" active={key === "label"} dir={dir} onSort={toggle} />
+          <SortableTh label="Leads" sortKey="count" active={key === "count"} dir={dir} onSort={toggle} right />
+          <SortableTh label="Avg Days to Contact" sortKey="avgDays" active={key === "avgDays"} dir={dir} onSort={toggle} right />
         </tr>
       </thead>
       <tbody>
-        {rows.map(r => (
+        {sorted.map(r => (
           <tr key={r.label} className="border-b last:border-0 hover:bg-muted/30">
             <td className="py-2">{r.label}</td>
             <td className="py-2 text-right">{r.count}</td>
@@ -114,19 +164,17 @@ export default function Reports() {
           <h1 className="text-2xl font-bold">Reports</h1>
           <p className="text-muted-foreground text-sm mt-0.5">Analytics and performance insights across all offices</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Select value={window} onValueChange={(v) => setWindow(v as Window)}>
-            <SelectTrigger className="w-44">
-              <Filter className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.entries(WINDOW_LABELS) as [Window, string][]).map(([v, l]) => (
-                <SelectItem key={v} value={v}>{l}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <Select value={window} onValueChange={(v) => setWindow(v as Window)}>
+          <SelectTrigger className="w-44">
+            <Filter className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.entries(WINDOW_LABELS) as [Window, string][]).map(([v, l]) => (
+              <SelectItem key={v} value={v}>{l}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <Tabs defaultValue="conversion">
@@ -145,14 +193,10 @@ export default function Reports() {
               <Download className="w-3.5 h-3.5 mr-1.5" />Export CSV
             </Button>
           </div>
-          {convLoading ? (
-            <p className="text-muted-foreground text-sm">Loading…</p>
-          ) : conversion ? (
+          {convLoading ? <p className="text-muted-foreground text-sm">Loading…</p> : conversion ? (
             <div className="grid grid-cols-1 gap-4">
               <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-base">Overall Capture Rate</CardTitle>
-                </CardHeader>
+                <CardHeader className="pb-2"><CardTitle className="text-base">Overall Capture Rate</CardTitle></CardHeader>
                 <CardContent>
                   <div className="flex gap-8 flex-wrap">
                     <div>
@@ -171,7 +215,6 @@ export default function Reports() {
                 </CardContent>
               </Card>
 
-              {/* Bar chart: by lead source */}
               {conversion.byLeadSource.length > 0 && (
                 <Card>
                   <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold">Capture Rate by Lead Source</CardTitle></CardHeader>
@@ -191,15 +234,15 @@ export default function Reports() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <Card>
                   <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold">By Lead Source</CardTitle></CardHeader>
-                  <CardContent><GroupTable rows={conversion.byLeadSource} label="Lead Source" /></CardContent>
+                  <CardContent><ConversionTable rows={conversion.byLeadSource} label="Lead Source" /></CardContent>
                 </Card>
                 <Card>
                   <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold">By Agent</CardTitle></CardHeader>
-                  <CardContent><GroupTable rows={conversion.byAgent} label="Agent" /></CardContent>
+                  <CardContent><ConversionTable rows={conversion.byAgent} label="Agent" /></CardContent>
                 </Card>
                 <Card>
                   <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold">By Office</CardTitle></CardHeader>
-                  <CardContent><GroupTable rows={conversion.byOffice} label="Office" /></CardContent>
+                  <CardContent><ConversionTable rows={conversion.byOffice} label="Office" /></CardContent>
                 </Card>
               </div>
             </div>
@@ -213,21 +256,15 @@ export default function Reports() {
               <Download className="w-3.5 h-3.5 mr-1.5" />Export CSV
             </Button>
           </div>
-          {rtLoading ? (
-            <p className="text-muted-foreground text-sm">Loading…</p>
-          ) : responseTime ? (
+          {rtLoading ? <p className="text-muted-foreground text-sm">Loading…</p> : responseTime ? (
             <div className="grid grid-cols-1 gap-4">
               <Card>
                 <CardHeader className="pb-2"><CardTitle className="text-base">Overall Avg. First Contact</CardTitle></CardHeader>
                 <CardContent>
-                  <p className="text-3xl font-bold">
-                    {responseTime.overallAvgDays !== null ? `${responseTime.overallAvgDays}d` : "—"}
-                  </p>
+                  <p className="text-3xl font-bold">{responseTime.overallAvgDays !== null ? `${responseTime.overallAvgDays}d` : "—"}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">Average days from assignment to first contact</p>
                 </CardContent>
               </Card>
-
-              {/* Bar chart: response time by agent with 3-day threshold line */}
               {responseTime.byAgent.length > 0 && (
                 <Card>
                   <CardHeader className="pb-2">
@@ -247,7 +284,6 @@ export default function Reports() {
                   </CardContent>
                 </Card>
               )}
-
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Card>
                   <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold">By Agent</CardTitle></CardHeader>
@@ -269,13 +305,10 @@ export default function Reports() {
               <Download className="w-3.5 h-3.5 mr-1.5" />Export CSV
             </Button>
           </div>
-          {dropoffLoading ? (
-            <p className="text-muted-foreground text-sm">Loading…</p>
-          ) : dropoff ? (
+          {dropoffLoading ? <p className="text-muted-foreground text-sm">Loading…</p> : dropoff ? (
             <div className="space-y-4">
-              {/* Visual funnel bar chart */}
               <Card>
-                <CardHeader className="pb-2"><CardTitle className="text-base">Stage Funnel — Leads Entered</CardTitle></CardHeader>
+                <CardHeader className="pb-2"><CardTitle className="text-base">Stage Funnel — Leads Entered vs. Advanced</CardTitle></CardHeader>
                 <CardContent>
                   {dropoff.every(r => r.entered === 0) ? (
                     <p className="text-sm text-muted-foreground py-4">No leads in this period.</p>
@@ -284,10 +317,7 @@ export default function Reports() {
                       <BarChart data={dropoff} layout="vertical" margin={{ left: 8, right: 40 }}>
                         <XAxis type="number" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
                         <YAxis type="category" dataKey="stage" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} width={190} />
-                        <Tooltip
-                          formatter={(value: number, name: string) => [value, name === "entered" ? "Entered" : "Advanced"]}
-                          contentStyle={{ fontSize: 12, borderRadius: 6 }}
-                        />
+                        <Tooltip formatter={(v: number, n: string) => [v, n === "entered" ? "Entered" : "Advanced"]} contentStyle={{ fontSize: 12, borderRadius: 6 }} />
                         <Bar dataKey="entered" name="entered" radius={[0, 4, 4, 0]} fill="#3b82f6" />
                         <Bar dataKey="advanced" name="advanced" radius={[0, 4, 4, 0]} fill="#22c55e" />
                       </BarChart>
@@ -295,8 +325,6 @@ export default function Reports() {
                   )}
                 </CardContent>
               </Card>
-
-              {/* Detail table */}
               <Card>
                 <CardHeader className="pb-2"><CardTitle className="text-base">Drop-off by Stage</CardTitle></CardHeader>
                 <CardContent>
@@ -310,7 +338,7 @@ export default function Reports() {
                       </tr>
                     </thead>
                     <tbody>
-                      {dropoff.map((row) => (
+                      {dropoff.map(row => (
                         <tr key={row.stage} className="border-b last:border-0 hover:bg-muted/30">
                           <td className="py-2 capitalize">{row.stage}</td>
                           <td className="py-2 text-right">{row.entered}</td>
@@ -337,74 +365,55 @@ export default function Reports() {
               <Download className="w-3.5 h-3.5 mr-1.5" />Export CSV
             </Button>
           </div>
-          {deadLoading ? (
-            <p className="text-muted-foreground text-sm">Loading…</p>
-          ) : deadLeads ? (
-            <div className="space-y-4">
-              {deadLeads.length === 0 ? (
+          {deadLoading ? <p className="text-muted-foreground text-sm">Loading…</p> : deadLeads ? (
+            deadLeads.length === 0 ? (
+              <Card><CardContent className="py-10 text-center text-muted-foreground text-sm">No dead leads in this period.</CardContent></Card>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Card>
-                  <CardContent className="py-10 text-center text-muted-foreground text-sm">No dead leads in this period.</CardContent>
+                  <CardHeader className="pb-2"><CardTitle className="text-base">Dead Leads by Reason</CardTitle></CardHeader>
+                  <CardContent>
+                    <ResponsiveContainer width="100%" height={220}>
+                      <PieChart>
+                        <Pie data={deadLeads} dataKey="count" nameKey="reason" cx="50%" cy="50%" outerRadius={80} innerRadius={44}>
+                          {deadLeads.map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
+                        </Pie>
+                        <Tooltip formatter={(v: number) => [v, "Leads"]} contentStyle={{ fontSize: 12, borderRadius: 6 }} />
+                        <Legend wrapperStyle={{ fontSize: 11 }} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </CardContent>
                 </Card>
-              ) : (
-                <>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* Pie chart */}
-                    <Card>
-                      <CardHeader className="pb-2"><CardTitle className="text-base">Dead Leads by Reason</CardTitle></CardHeader>
-                      <CardContent>
-                        <ResponsiveContainer width="100%" height={220}>
-                          <PieChart>
-                            <Pie
-                              data={deadLeads}
-                              dataKey="count"
-                              nameKey="reason"
-                              cx="50%"
-                              cy="50%"
-                              outerRadius={80}
-                              innerRadius={44}
-                            >
-                              {deadLeads.map((_, i) => (
-                                <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
-                              ))}
-                            </Pie>
-                            <Tooltip formatter={(v: number) => [v, "Leads"]} contentStyle={{ fontSize: 12, borderRadius: 6 }} />
-                            <Legend wrapperStyle={{ fontSize: 11 }} />
-                          </PieChart>
-                        </ResponsiveContainer>
-                      </CardContent>
-                    </Card>
-
-                    {/* Table */}
-                    <Card>
-                      <CardHeader className="pb-2"><CardTitle className="text-base">Breakdown</CardTitle></CardHeader>
-                      <CardContent>
-                        <table className="w-full text-sm">
-                          <thead>
-                            <tr className="border-b text-left text-muted-foreground">
-                              <th className="py-2 font-medium">Reason</th>
-                              <th className="py-2 font-medium text-right">Count</th>
-                              <th className="py-2 font-medium text-right">Share</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {deadLeads.map((row, i) => (
-                              <tr key={row.reason} className="border-b last:border-0 hover:bg-muted/30">
-                                <td className="py-2 flex items-center gap-2">
-                                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }} />
-                                  {row.reason}
-                                </td>
-                                <td className="py-2 text-right">{row.count}</td>
-                                <td className="py-2 text-right">{pct(row.percentage)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </CardContent>
-                    </Card>
-                  </div>
-                </>
-              )}
-            </div>
+                <Card>
+                  <CardHeader className="pb-2"><CardTitle className="text-base">Breakdown</CardTitle></CardHeader>
+                  <CardContent>
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b text-left text-muted-foreground">
+                          <th className="py-2 font-medium">Reason</th>
+                          <th className="py-2 font-medium text-right">Count</th>
+                          <th className="py-2 font-medium text-right">Share</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {deadLeads.map((row, i) => (
+                          <tr key={row.reason} className="border-b last:border-0 hover:bg-muted/30">
+                            <td className="py-2">
+                              <span className="inline-flex items-center gap-2">
+                                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }} />
+                                {row.reason}
+                              </span>
+                            </td>
+                            <td className="py-2 text-right">{row.count}</td>
+                            <td className="py-2 text-right">{pct(row.percentage)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </CardContent>
+                </Card>
+              </div>
+            )
           ) : null}
         </TabsContent>
 
@@ -415,9 +424,7 @@ export default function Reports() {
               <Download className="w-3.5 h-3.5 mr-1.5" />Export CSV
             </Button>
           </div>
-          {feeLoading ? (
-            <p className="text-muted-foreground text-sm">Loading…</p>
-          ) : feePipeline ? (
+          {feeLoading ? <p className="text-muted-foreground text-sm">Loading…</p> : feePipeline ? (
             <div className="space-y-4">
               <Card>
                 <CardHeader className="pb-2"><CardTitle className="text-base">Total Pipeline Value</CardTitle></CardHeader>
@@ -426,10 +433,8 @@ export default function Reports() {
                   <p className="text-xs text-muted-foreground mt-0.5">Estimated referral fees from active leads</p>
                 </CardContent>
               </Card>
-
               {feePipeline.byOffice.length > 0 && (
                 <>
-                  {/* Bar chart */}
                   <Card>
                     <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold">Pipeline Value by Office</CardTitle></CardHeader>
                     <CardContent>
@@ -443,8 +448,6 @@ export default function Reports() {
                       </ResponsiveContainer>
                     </CardContent>
                   </Card>
-
-                  {/* Table */}
                   <Card>
                     <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold">By Office</CardTitle></CardHeader>
                     <CardContent>
@@ -457,7 +460,7 @@ export default function Reports() {
                           </tr>
                         </thead>
                         <tbody>
-                          {feePipeline.byOffice.map((row) => (
+                          {feePipeline.byOffice.map(row => (
                             <tr key={row.officeName} className="border-b last:border-0 hover:bg-muted/30">
                               <td className="py-2">{row.officeName}</td>
                               <td className="py-2 text-right">{row.leadCount}</td>
