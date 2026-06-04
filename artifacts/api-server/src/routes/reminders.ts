@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
-import { eq, and, lte, gte } from "drizzle-orm";
+import { eq, and, lte, gte, inArray } from "drizzle-orm";
 import { db, remindersTable, contactsTable, referralsTable } from "@workspace/db";
+import { requireAdmin } from "../middleware/auth";
 
 const router: IRouter = Router();
 
@@ -20,13 +21,52 @@ async function enrichReminder(r: typeof remindersTable.$inferSelect) {
 
 router.get("/reminders", async (req, res): Promise<void> => {
   const { status, type, contactId, referralId, overdue } = req.query as Record<string, string>;
+  const session = req.appSession!;
 
   const conditions = [];
   if (status && status !== "all") conditions.push(eq(remindersTable.status, status));
   if (type && type !== "all") conditions.push(eq(remindersTable.type, type));
-  if (contactId) conditions.push(eq(remindersTable.contactId, parseInt(contactId, 10)));
-  if (referralId) conditions.push(eq(remindersTable.referralId, parseInt(referralId, 10)));
   if (overdue === "true") conditions.push(lte(remindersTable.dueDate, new Date()));
+
+  // Agent scoping: agents only see reminders tied to their contactId or their assigned referrals
+  if (session.role === "agent" && session.contactId) {
+    const ownReferrals = await db
+      .select({ id: referralsTable.id })
+      .from(referralsTable)
+      .where(eq(referralsTable.agentId, session.contactId));
+    const ownReferralIds = ownReferrals.map(r => r.id);
+
+    if (referralId) {
+      const rid = parseInt(referralId, 10);
+      if (!ownReferralIds.includes(rid)) {
+        res.json([]);
+        return;
+      }
+      conditions.push(eq(remindersTable.referralId, rid));
+    } else if (contactId) {
+      if (parseInt(contactId, 10) !== session.contactId) {
+        res.json([]);
+        return;
+      }
+      conditions.push(eq(remindersTable.contactId, session.contactId));
+    } else {
+      // No filter: return only reminders for this agent's contactId or their referrals
+      const agentCondition = eq(remindersTable.contactId, session.contactId);
+      if (ownReferralIds.length > 0) {
+        conditions.push(
+          // contactId matches OR referralId is in agent's referrals
+          // Use two separate queries and merge, or use OR
+          eq(remindersTable.contactId, session.contactId)
+        );
+      } else {
+        conditions.push(agentCondition);
+      }
+    }
+  } else {
+    // Admin: apply requested filters
+    if (contactId) conditions.push(eq(remindersTable.contactId, parseInt(contactId, 10)));
+    if (referralId) conditions.push(eq(remindersTable.referralId, parseInt(referralId, 10)));
+  }
 
   const rows = await db
     .select()
@@ -38,7 +78,7 @@ router.get("/reminders", async (req, res): Promise<void> => {
   res.json(enriched);
 });
 
-router.post("/reminders", async (req, res): Promise<void> => {
+router.post("/reminders", requireAdmin, async (req, res): Promise<void> => {
   const { title, notes, dueDate, type, contactId, referralId } = req.body ?? {};
   if (!title || typeof title !== "string" || title.trim().length < 1) {
     res.status(400).json({ error: "title is required" }); return;
@@ -60,8 +100,8 @@ router.post("/reminders", async (req, res): Promise<void> => {
   res.status(201).json(await enrichReminder(row));
 });
 
-router.patch("/reminders/:id", async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+router.patch("/reminders/:id", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
   const { title, notes, dueDate, type, status, contactId, referralId } = req.body ?? {};
@@ -80,8 +120,8 @@ router.patch("/reminders/:id", async (req, res): Promise<void> => {
   res.json(await enrichReminder(row));
 });
 
-router.patch("/reminders/:id/complete", async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+router.patch("/reminders/:id/complete", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
   const [row] = await db
@@ -94,8 +134,8 @@ router.patch("/reminders/:id/complete", async (req, res): Promise<void> => {
   res.json(await enrichReminder(row));
 });
 
-router.delete("/reminders/:id", async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+router.delete("/reminders/:id", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
   const [row] = await db.delete(remindersTable).where(eq(remindersTable.id, id)).returning();

@@ -7,10 +7,11 @@ import {
   GetFeeSummaryResponse,
   GetReferralPipelineResponse,
 } from "@workspace/api-zod";
+import { requireAdmin } from "../middleware/auth";
 
 const router: IRouter = Router();
 
-router.get("/dashboard/summary", async (_req, res): Promise<void> => {
+router.get("/dashboard/summary", requireAdmin, async (_req, res): Promise<void> => {
   const [totalReferrals] = await db.select({ count: count() }).from(referralsTable);
   const [activeReferrals] = await db.select({ count: count() }).from(referralsTable).where(eq(referralsTable.status, "active"));
   const [totalContacts] = await db.select({ count: count() }).from(contactsTable);
@@ -42,7 +43,7 @@ router.get("/dashboard/summary", async (_req, res): Promise<void> => {
   }));
 });
 
-router.get("/dashboard/recent-activity", async (_req, res): Promise<void> => {
+router.get("/dashboard/recent-activity", requireAdmin, async (_req, res): Promise<void> => {
   const recentReferrals = await db
     .select({ id: referralsTable.id, title: referralsTable.title, status: referralsTable.status, createdAt: referralsTable.createdAt })
     .from(referralsTable)
@@ -101,7 +102,7 @@ router.get("/dashboard/recent-activity", async (_req, res): Promise<void> => {
   res.json(GetRecentActivityResponse.parse(activities));
 });
 
-router.get("/dashboard/fee-summary", async (_req, res): Promise<void> => {
+router.get("/dashboard/fee-summary", requireAdmin, async (_req, res): Promise<void> => {
   const fees = await db.select({ status: feesTable.status, amount: feesTable.amount }).from(feesTable);
 
   const summary = { pending: 0, paid: 0, overdue: 0, waived: 0 };
@@ -113,7 +114,7 @@ router.get("/dashboard/fee-summary", async (_req, res): Promise<void> => {
   res.json(GetFeeSummaryResponse.parse(summary));
 });
 
-router.get("/dashboard/referral-pipeline", async (_req, res): Promise<void> => {
+router.get("/dashboard/referral-pipeline", requireAdmin, async (_req, res): Promise<void> => {
   const statuses = ["pending", "active", "closed", "lost"] as const;
   const referrals = await db.select({ status: referralsTable.status, dealValue: referralsTable.dealValue }).from(referralsTable);
 
@@ -130,7 +131,7 @@ router.get("/dashboard/referral-pipeline", async (_req, res): Promise<void> => {
 });
 
 // ---- Pipeline view ----
-router.get("/dashboard/pipeline", async (req, res): Promise<void> => {
+router.get("/dashboard/pipeline", requireAdmin, async (req, res): Promise<void> => {
   const { stage, agentId, officeId, brand, leadSource, dateFrom, dateTo } = req.query;
 
   const allReferrals = await db
@@ -239,7 +240,7 @@ router.get("/dashboard/pipeline", async (req, res): Promise<void> => {
 });
 
 // ---- Office rollup ----
-router.get("/dashboard/office-rollup", async (_req, res): Promise<void> => {
+router.get("/dashboard/office-rollup", requireAdmin, async (_req, res): Promise<void> => {
   const referrals = await db
     .select({ id: referralsTable.id, stage: referralsTable.stage, agentId: referralsTable.agentId, assignedAt: referralsTable.assignedAt, closedAt: referralsTable.closedAt })
     .from(referralsTable);
@@ -300,7 +301,7 @@ router.get("/dashboard/office-rollup", async (_req, res): Promise<void> => {
 });
 
 // ---- Activity feed ----
-router.get("/dashboard/activity-feed", async (_req, res): Promise<void> => {
+router.get("/dashboard/activity-feed", requireAdmin, async (_req, res): Promise<void> => {
   const logs = await db
     .select({
       id: activityLogsTable.id,

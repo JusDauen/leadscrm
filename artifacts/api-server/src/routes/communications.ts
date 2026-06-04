@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
-import { eq, and } from "drizzle-orm";
-import { db, communicationsTable, contactsTable } from "@workspace/db";
+import { eq, and, inArray } from "drizzle-orm";
+import { db, communicationsTable, contactsTable, referralsTable } from "@workspace/db";
+import { requireAdmin } from "../middleware/auth";
 import {
   CreateCommunicationBody,
   UpdateCommunicationBody,
@@ -15,7 +16,7 @@ import {
 
 const router: IRouter = Router();
 
-router.get("/communications", async (req, res): Promise<void> => {
+router.get("/communications", requireAdmin, async (req, res): Promise<void> => {
   const query = ListCommunicationsQueryParams.safeParse(req.query);
   if (!query.success) {
     res.status(400).json({ error: query.error.message });
@@ -46,7 +47,7 @@ router.get("/communications", async (req, res): Promise<void> => {
   res.json(ListCommunicationsResponse.parse(commsWithNames));
 });
 
-router.post("/communications", async (req, res): Promise<void> => {
+router.post("/communications", requireAdmin, async (req, res): Promise<void> => {
   const parsed = CreateCommunicationBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -62,7 +63,7 @@ router.post("/communications", async (req, res): Promise<void> => {
   }));
 });
 
-router.get("/communications/:id", async (req, res): Promise<void> => {
+router.get("/communications/:id", requireAdmin, async (req, res): Promise<void> => {
   const params = GetCommunicationParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -84,7 +85,7 @@ router.get("/communications/:id", async (req, res): Promise<void> => {
   }));
 });
 
-router.patch("/communications/:id", async (req, res): Promise<void> => {
+router.patch("/communications/:id", requireAdmin, async (req, res): Promise<void> => {
   const params = UpdateCommunicationParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -121,7 +122,7 @@ router.patch("/communications/:id", async (req, res): Promise<void> => {
   }));
 });
 
-router.delete("/communications/:id", async (req, res): Promise<void> => {
+router.delete("/communications/:id", requireAdmin, async (req, res): Promise<void> => {
   const params = DeleteCommunicationParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

@@ -13,6 +13,15 @@ router.get("/referrals/:id/assignment-history", async (req, res): Promise<void> 
     return;
   }
 
+  // Agent ownership check: agents can only view history for their own referrals
+  if (req.appSession?.role === "agent") {
+    const [referral] = await db.select({ agentId: referralsTable.agentId }).from(referralsTable).where(eq(referralsTable.id, params.data.id));
+    if (!referral || referral.agentId !== req.appSession.contactId) {
+      res.status(403).json({ error: "Access denied" });
+      return;
+    }
+  }
+
   const records = await db
     .select()
     .from(referralAssignmentHistoryTable)
@@ -65,6 +74,12 @@ router.post("/referrals/:id/accept-assignment", async (req, res): Promise<void> 
     return;
   }
 
+  // For agent sessions, enforce that session.contactId matches the assigned agent
+  if (req.appSession?.role === "agent" && req.appSession.contactId !== referral.agentId) {
+    res.status(403).json({ error: "Access denied" });
+    return;
+  }
+
   if (bodyParsed.data.agentId !== referral.agentId) {
     res.status(403).json({ error: "agentId does not match the assigned agent" });
     return;
@@ -105,6 +120,12 @@ router.post("/referrals/:id/decline-assignment", async (req, res): Promise<void>
   }
   if (!referral.agentId) {
     res.status(400).json({ error: "No agent currently assigned" });
+    return;
+  }
+
+  // For agent sessions, enforce that session.contactId matches the assigned agent
+  if (req.appSession?.role === "agent" && req.appSession.contactId !== referral.agentId) {
+    res.status(403).json({ error: "Access denied" });
     return;
   }
 

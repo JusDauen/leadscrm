@@ -12,6 +12,7 @@ interface Alert {
   message: string;
   referralId?: number;
   referralTitle?: string;
+  referralStage?: string | null;
 }
 
 const MS_PER_DAY = 86_400_000;
@@ -33,7 +34,7 @@ router.get("/alerts", async (req, res): Promise<void> => {
 
     // New assignment: assigned to this agent, acceptedAt is null
     const newAssignments = await db
-      .select({ id: referralsTable.id, title: referralsTable.title, assignedAt: referralsTable.assignedAt })
+      .select({ id: referralsTable.id, title: referralsTable.title, stage: referralsTable.stage, assignedAt: referralsTable.assignedAt })
       .from(referralsTable)
       .where(and(eq(referralsTable.agentId, cid), isNull(referralsTable.acceptedAt)));
     for (const r of newAssignments) {
@@ -44,6 +45,7 @@ router.get("/alerts", async (req, res): Promise<void> => {
         message: `New lead assigned: awaiting your acceptance`,
         referralId: r.id,
         referralTitle: r.title,
+        referralStage: r.stage,
       });
     }
 
@@ -68,7 +70,7 @@ router.get("/alerts", async (req, res): Promise<void> => {
 
     // Approaching stale: 5+ days since last activity (2-day warning before 7-day stale)
     const myLeads = await db
-      .select({ id: referralsTable.id, title: referralsTable.title, assignedAt: referralsTable.assignedAt })
+      .select({ id: referralsTable.id, title: referralsTable.title, stage: referralsTable.stage, assignedAt: referralsTable.assignedAt })
       .from(referralsTable)
       .where(and(
         eq(referralsTable.agentId, cid),
@@ -101,6 +103,7 @@ router.get("/alerts", async (req, res): Promise<void> => {
             message: `No activity for ${Math.floor(days)} days — will go stale in ${7 - Math.floor(days)} day${7 - Math.floor(days) !== 1 ? "s" : ""}`,
             referralId: id,
             referralTitle: lead.title,
+            referralStage: lead.stage,
           });
         }
       }
@@ -115,7 +118,7 @@ router.get("/alerts", async (req, res): Promise<void> => {
 
     // Unaccepted leads: agent assigned, acceptedAt null, assignedAt > 24h ago
     const unaccepted = await db
-      .select({ id: referralsTable.id, title: referralsTable.title, assignedAt: referralsTable.assignedAt })
+      .select({ id: referralsTable.id, title: referralsTable.title, stage: referralsTable.stage, assignedAt: referralsTable.assignedAt })
       .from(referralsTable)
       .where(and(
         isNotNull(referralsTable.agentId),
@@ -130,12 +133,13 @@ router.get("/alerts", async (req, res): Promise<void> => {
         message: `Agent has not accepted assignment for 24+ hours`,
         referralId: r.id,
         referralTitle: r.title,
+        referralStage: r.stage,
       });
     }
 
     // Stale leads: 7+ days no activity (active leads only)
     const activeReferrals = await db
-      .select({ id: referralsTable.id, title: referralsTable.title, assignedAt: referralsTable.assignedAt })
+      .select({ id: referralsTable.id, title: referralsTable.title, stage: referralsTable.stage, assignedAt: referralsTable.assignedAt })
       .from(referralsTable)
       .where(and(
         isNotNull(referralsTable.agentId),
@@ -167,6 +171,7 @@ router.get("/alerts", async (req, res): Promise<void> => {
             message: `No activity for ${Math.floor(days)} days`,
             referralId: id,
             referralTitle: ref.title,
+            referralStage: ref.stage,
           });
         }
       }
@@ -189,6 +194,7 @@ router.get("/alerts", async (req, res): Promise<void> => {
         message: `Projected close date has passed with no resolution`,
         referralId: r.id,
         referralTitle: r.title,
+        referralStage: r.stage,
       });
     }
   }

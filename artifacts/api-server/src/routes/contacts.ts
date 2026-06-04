@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, ilike, or } from "drizzle-orm";
 import { db, contactsTable, officesTable } from "@workspace/db";
+import { requireAdmin } from "../middleware/auth";
 import {
   CreateContactBody,
   UpdateContactBody,
@@ -28,7 +29,7 @@ async function serializeContact(c: typeof contactsTable.$inferSelect) {
   };
 }
 
-router.get("/contacts", async (req, res): Promise<void> => {
+router.get("/contacts", requireAdmin, async (req, res): Promise<void> => {
   const query = ListContactsQueryParams.safeParse(req.query);
   if (!query.success) {
     res.status(400).json({ error: query.error.message });
@@ -84,7 +85,7 @@ router.post("/contacts", async (req, res): Promise<void> => {
   res.status(201).json(GetContactResponse.parse(await serializeContact(contact)));
 });
 
-router.get("/contacts/:id", async (req, res): Promise<void> => {
+router.get("/contacts/:id", requireAdmin, async (req, res): Promise<void> => {
   const params = GetContactParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
