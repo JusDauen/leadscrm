@@ -174,7 +174,8 @@ router.get("/dashboard/pipeline", async (req, res): Promise<void> => {
   const now = new Date();
   const msPerDay = 86400_000;
 
-  let referrals = allReferrals.filter(r => r.stage !== "closed dead" && r.stage !== "closed won");
+  // Show all stages — pipeline covers the full lifecycle including closed won/dead
+  let referrals = [...allReferrals];
 
   if (stage) referrals = referrals.filter(r => r.stage === stage);
   if (agentId) referrals = referrals.filter(r => r.agentId === parseInt(String(agentId)));

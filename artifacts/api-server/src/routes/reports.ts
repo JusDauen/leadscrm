@@ -165,8 +165,15 @@ router.get("/reports/stage-dropoff", async (req, res): Promise<void> => {
   const stageIdx = (stage: string) => STAGE_ORDER.indexOf(stage as typeof STAGE_ORDER[number]);
 
   const rows = STAGE_ORDER.map((stage, i) => {
-    const entered = referrals.filter(r => stageIdx(r.stage) >= i || r.stage === stage).length;
-    const advanced = referrals.filter(r => stageIdx(r.stage) > i).length;
+    // closed dead leads: entered the pipeline (count at stage 0) but never advanced further
+    const entered = referrals.filter(r => {
+      if (r.stage === "closed dead") return i === 0;
+      return stageIdx(r.stage) >= i;
+    }).length;
+    const advanced = referrals.filter(r => {
+      if (r.stage === "closed dead") return false;
+      return stageIdx(r.stage) > i;
+    }).length;
     const dropoffRate = entered === 0 ? 0 : Math.round(((entered - advanced) / entered) * 1000) / 10;
     return { stage, entered, advanced, dropoffRate };
   });
@@ -284,8 +291,8 @@ router.get("/reports/export", async (req, res): Promise<void> => {
     csvRows = [["Stage", "Entered", "Advanced", "Drop-off Rate (%)"]];
     for (let i = 0; i < STAGES.length; i++) {
       const stage = STAGES[i];
-      const entered = referrals.filter(r => stageIdx(r.stage) >= i || r.stage === stage).length;
-      const advanced = referrals.filter(r => stageIdx(r.stage) > i).length;
+      const entered = referrals.filter(r => r.stage === "closed dead" ? i === 0 : stageIdx(r.stage) >= i).length;
+      const advanced = referrals.filter(r => r.stage !== "closed dead" && stageIdx(r.stage) > i).length;
       const dropoffRate = entered === 0 ? 0 : Math.round(((entered - advanced) / entered) * 1000) / 10;
       csvRows.push([stage, String(entered), String(advanced), String(dropoffRate)]);
     }

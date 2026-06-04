@@ -42,7 +42,7 @@ const STAGE_COLORS: Record<string, string> = {
 const FEE_COLORS = ["#f59e0b", "#22c55e", "#ef4444", "#6b7280"];
 const BRAND_COLORS: Record<string, string> = { CB: "#003087", C21: "#c8a951", SIR: "#1d1d1b" };
 
-const STAGES = ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract"];
+const STAGES = ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead"];
 const LEAD_SOURCES = ["brand website", "corporate relocation/RMC", "affinity partner", "broker-to-broker referral", "internet/e-commerce"];
 const BRANDS = ["CB", "C21", "SIR"];
 
