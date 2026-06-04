@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, contactsTable } from "@workspace/db";
-import { eq, asc, and } from "drizzle-orm";
+import { eq, asc, and, sql } from "drizzle-orm";
 import { getSession, setSession, clearSession } from "../lib/session";
 
 const router: IRouter = Router();
@@ -31,6 +31,7 @@ router.post("/session", async (req, res): Promise<void> => {
     res.status(400).json({ error: "role must be 'admin' or 'agent'" });
     return;
   }
+
   if (role === "agent") {
     if (!contactId || typeof contactId !== "number") {
       res.status(400).json({ error: "contactId required for agent role" });
@@ -45,10 +46,22 @@ router.post("/session", async (req, res): Promise<void> => {
       res.status(403).json({ error: "This account has been deactivated" });
       return;
     }
+    setSession(res, { role, contactId });
+    res.json({ role, contactId });
+    return;
   }
-  if (role === "admin" && contactId != null) {
-    if (typeof contactId !== "number") {
-      res.status(400).json({ error: "contactId must be a number" });
+
+  // Admin login — once ANY admin contact exists (active or not), identity is required.
+  // Bootstrap mode (anonymous) is only allowed on a fresh install with no admin contacts at all.
+  const [{ count: adminCount }] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(contactsTable)
+    .where(eq(contactsTable.role, "admin"));
+
+  if (adminCount > 0) {
+    // Admin contacts are configured — identity is required
+    if (!contactId || typeof contactId !== "number") {
+      res.status(400).json({ error: "contactId required for admin login" });
       return;
     }
     const [contact] = await db.select().from(contactsTable).where(eq(contactsTable.id, contactId));
@@ -60,13 +73,14 @@ router.post("/session", async (req, res): Promise<void> => {
       res.status(403).json({ error: "This account has been deactivated" });
       return;
     }
+    setSession(res, { role, contactId });
+    res.json({ role, contactId });
+    return;
   }
-  const resolvedContactId = role === "agent"
-    ? (contactId as number)
-    : (contactId != null ? (contactId as number) : null);
-  const session = { role, contactId: resolvedContactId };
-  setSession(res, session);
-  res.json(session);
+
+  // Bootstrap mode — no admin contacts configured yet; allow anonymous admin login
+  setSession(res, { role, contactId: null });
+  res.json({ role, contactId: null });
 });
 
 router.get("/session", (req, res): void => {

@@ -41,7 +41,7 @@ export default function Login() {
   const { toast } = useToast();
   const createSession = useCreateSession();
   const { data: agents, isLoading: agentsLoading } = useAgents();
-  const { data: adminContacts } = useAdminContacts();
+  const { data: adminContacts, isLoading: adminsLoading } = useAdminContacts();
   const [selectedAgent, setSelectedAgent] = useState<string>("");
   const [selectedAdmin, setSelectedAdmin] = useState<string>("");
 
@@ -85,25 +85,22 @@ export default function Login() {
 
         <div className="grid grid-cols-1 gap-4">
           {/* Admin login */}
-          <Card className={`border-2 hover:border-primary/50 transition-colors ${hasAdminContacts ? "" : "cursor-pointer group"}`} onClick={hasAdminContacts ? undefined : loginAdmin}>
-            <CardContent className="pt-5 pb-5">
-              <div className="flex items-start gap-4">
-                <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors shrink-0">
-                  <Shield className="w-5 h-5 text-primary" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between">
-                    <p className="font-semibold text-foreground">Admin</p>
-                    {createSession.isPending && <span className="text-xs text-muted-foreground">Signing in…</span>}
+          {hasAdminContacts ? (
+            <Card className="border-2 hover:border-primary/50 transition-colors">
+              <CardContent className="pt-5 pb-5">
+                <div className="flex items-start gap-4">
+                  <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/10 shrink-0">
+                    <Shield className="w-5 h-5 text-primary" />
                   </div>
-                  <p className="text-sm text-muted-foreground mt-0.5">
-                    Full access — view all referrals, agents, reports, and settings
-                  </p>
-                  {hasAdminContacts && (
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-foreground">Admin</p>
+                    <p className="text-sm text-muted-foreground mt-0.5">
+                      Full access — view all referrals, agents, reports, and settings
+                    </p>
                     <div className="flex gap-2 mt-3">
                       <Select value={selectedAdmin} onValueChange={setSelectedAdmin}>
                         <SelectTrigger className="flex-1">
-                          <SelectValue placeholder="Select your name" />
+                          <SelectValue placeholder={adminsLoading ? "Loading…" : "Select your name"} />
                         </SelectTrigger>
                         <SelectContent>
                           {(adminContacts ?? []).map(a => (
@@ -114,14 +111,33 @@ export default function Login() {
                         </SelectContent>
                       </Select>
                       <Button onClick={loginAdmin} disabled={!selectedAdmin || createSession.isPending}>
-                        Sign in
+                        {createSession.isPending ? "Signing in…" : "Sign in"}
                       </Button>
                     </div>
-                  )}
+                  </div>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="border-2 hover:border-primary/50 transition-colors cursor-pointer group" onClick={loginAdmin}>
+              <CardContent className="pt-5 pb-5">
+                <div className="flex items-start gap-4">
+                  <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors shrink-0">
+                    <Shield className="w-5 h-5 text-primary" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between">
+                      <p className="font-semibold text-foreground">Admin</p>
+                      {createSession.isPending && <span className="text-xs text-muted-foreground">Signing in…</span>}
+                    </div>
+                    <p className="text-sm text-muted-foreground mt-0.5">
+                      Full access — view all referrals, agents, reports, and settings
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Agent login */}
           <Card className="border-2 hover:border-primary/50 transition-colors">
