@@ -1,15 +1,14 @@
 ---
 name: Referral sources migration
-description: Idempotent startup migration that promotes legacy contact records to the dedicated referral_sources table.
+description: Why referral_sources was introduced and the idempotency contract for promoting legacy data.
 ---
 
 ## Rule
-A startup migration runs every boot but is idempotent: it checks whether `referral_sources` is empty and exits immediately if it already has rows.
+The startup migration is **keyed by unresolved foreign keys**, not by table emptiness. It checks which `referrals.referralSourceId` values have no matching row in `referral_sources`, looks those IDs up in the contacts table, and migrates only the missing entries — wrapped in a single DB transaction. It runs to completion **before** the HTTP server accepts traffic.
 
-**Why:** The original data model stored referral-sending entities as `contacts` with `type = 'referral_source'`. A dedicated `referral_sources` table was introduced to give them proper named-entity semantics (name, type enum, default fee %, website, active flag). The migration promotes those contacts automatically on first boot so no manual data entry is needed.
+**Why:** An empty-table guard fails if migration partially runs (some rows inserted, then crash) — subsequent boots see a non-empty table and skip, leaving some referrals with broken source resolution. The FK-resolution approach is safe to re-run at any time.
 
 **How to apply:**
-- The migration is startup-driven only — never call it manually.
-- `enrichReferral` and auto-fee generation query `referralSourcesTable`, never `contactsTable`, for the source entity. `referralSourceName` = `source.name`; `referralSourceType` = `source.type`.
-- `DELETE /referral-sources/:id` archives (sets `isActive = false`) rather than hard-deleting, preserving referential integrity for existing referrals.
-- The `referral_source_id` column on `referrals` has no DB-level FK constraint — this was intentional to allow the migration update to succeed without cascading complications.
+- Enrichment and auto-fee generation query `referralSourcesTable` exclusively for source entity data.
+- `DELETE /referral-sources/:id` archives (sets `isActive = false`) instead of hard-deleting, so existing referrals retain a resolvable source reference.
+- No DB-level FK constraint on `referrals.referral_source_id` — intentional to allow the migration to update IDs without cascading complications.

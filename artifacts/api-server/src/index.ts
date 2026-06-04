@@ -17,15 +17,18 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-app.listen(port, (err) => {
-  if (err) {
-    logger.error({ err }, "Error listening on port");
+migrateReferralSources()
+  .then(() => {
+    app.listen(port, (err) => {
+      if (err) {
+        logger.error({ err }, "Error listening on port");
+        process.exit(1);
+      }
+      logger.info({ port }, "Server listening");
+      startSmsScheduler();
+    });
+  })
+  .catch(migErr => {
+    logger.error({ err: migErr }, "Referral sources migration failed; halting server");
     process.exit(1);
-  }
-
-  logger.info({ port }, "Server listening");
-  startSmsScheduler();
-  migrateReferralSources().catch(migErr =>
-    logger.error({ err: migErr }, "Referral sources migration failed"),
-  );
-});
+  });
