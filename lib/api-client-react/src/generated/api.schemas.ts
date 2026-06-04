@@ -339,6 +339,75 @@ export interface AlertsResponse {
   total: number;
 }
 
+export type ReferralSourceType =
+  (typeof ReferralSourceType)[keyof typeof ReferralSourceType];
+
+export const ReferralSourceType = {
+  "brand/office": "brand/office",
+  "RMC/relocation": "RMC/relocation",
+  affinity_partner: "affinity partner",
+  "broker-to-broker": "broker-to-broker",
+  "internet/e-commerce": "internet/e-commerce",
+} as const;
+
+export interface ReferralSource {
+  id: number;
+  name: string;
+  type: ReferralSourceType;
+  /** @nullable */
+  defaultFeePercent?: number | null;
+  /** @nullable */
+  notes?: string | null;
+  /** @nullable */
+  website?: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CreateReferralSourceInputType =
+  (typeof CreateReferralSourceInputType)[keyof typeof CreateReferralSourceInputType];
+
+export const CreateReferralSourceInputType = {
+  "brand/office": "brand/office",
+  "RMC/relocation": "RMC/relocation",
+  affinity_partner: "affinity partner",
+  "broker-to-broker": "broker-to-broker",
+  "internet/e-commerce": "internet/e-commerce",
+} as const;
+
+export interface CreateReferralSourceInput {
+  name: string;
+  type: CreateReferralSourceInputType;
+  defaultFeePercent?: number;
+  notes?: string;
+  website?: string;
+  isActive?: boolean;
+}
+
+export type UpdateReferralSourceInputType =
+  (typeof UpdateReferralSourceInputType)[keyof typeof UpdateReferralSourceInputType];
+
+export const UpdateReferralSourceInputType = {
+  "brand/office": "brand/office",
+  "RMC/relocation": "RMC/relocation",
+  affinity_partner: "affinity partner",
+  "broker-to-broker": "broker-to-broker",
+  "internet/e-commerce": "internet/e-commerce",
+} as const;
+
+export interface UpdateReferralSourceInput {
+  name?: string;
+  type?: UpdateReferralSourceInputType;
+  /** @nullable */
+  defaultFeePercent?: number | null;
+  /** @nullable */
+  notes?: string | null;
+  /** @nullable */
+  website?: string | null;
+  isActive?: boolean;
+}
+
 export type ReferralStatus =
   (typeof ReferralStatus)[keyof typeof ReferralStatus];
 
@@ -399,6 +468,21 @@ export type ReferralClientType =
 export const ReferralClientType = {
   buyer: "buyer",
   seller: "seller",
+} as const;
+
+/**
+ * @nullable
+ */
+export type ReferralReferralSourceType =
+  | (typeof ReferralReferralSourceType)[keyof typeof ReferralReferralSourceType]
+  | null;
+
+export const ReferralReferralSourceType = {
+  "brand/office": "brand/office",
+  "RMC/relocation": "RMC/relocation",
+  affinity_partner: "affinity partner",
+  "broker-to-broker": "broker-to-broker",
+  "internet/e-commerce": "internet/e-commerce",
 } as const;
 
 /**
@@ -510,6 +594,8 @@ export interface Referral {
   updatedAt?: string;
   /** @nullable */
   referralSourceName?: string | null;
+  /** @nullable */
+  referralSourceType?: ReferralReferralSourceType;
   /** @nullable */
   prospectName?: string | null;
   /** @nullable */
@@ -1860,6 +1946,10 @@ export const ListContactsType = {
   partner: "partner",
   agent: "agent",
 } as const;
+
+export type ListReferralSourcesParams = {
+  includeInactive?: boolean;
+};
 
 export type ListReferralsParams = {
   status?: ListReferralsStatus;

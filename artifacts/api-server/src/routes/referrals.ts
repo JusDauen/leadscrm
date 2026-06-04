@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, desc } from "drizzle-orm";
-import { db, referralsTable, contactsTable, feesTable, referralAcceptanceRequestsTable, referralAssignmentHistoryTable, activityLogsTable, followUpPlansTable, followUpStepsTable } from "@workspace/db";
+import { db, referralsTable, referralSourcesTable, contactsTable, feesTable, referralAcceptanceRequestsTable, referralAssignmentHistoryTable, activityLogsTable, followUpPlansTable, followUpStepsTable } from "@workspace/db";
 import { requireAdmin } from "../middleware/auth";
 import {
   CreateReferralBody,
@@ -36,7 +36,7 @@ function businessDaysSince(date: Date): number {
 }
 
 export async function enrichReferral(r: typeof referralsTable.$inferSelect) {
-  const [source] = await db.select().from(contactsTable).where(eq(contactsTable.id, r.referralSourceId));
+  const [source] = await db.select().from(referralSourcesTable).where(eq(referralSourcesTable.id, r.referralSourceId));
   let prospectName = null;
   if (r.prospectId) {
     const [prospect] = await db.select().from(contactsTable).where(eq(contactsTable.id, r.prospectId));
@@ -88,7 +88,8 @@ export async function enrichReferral(r: typeof referralsTable.$inferSelect) {
 
   return {
     ...r,
-    referralSourceName: source ? `${source.firstName} ${source.lastName}` : null,
+    referralSourceName: source ? source.name : null,
+    referralSourceType: source ? source.type : null,
     prospectName,
     agentName,
     agentOfficeName,
@@ -175,7 +176,7 @@ router.post("/referrals", async (req, res): Promise<void> => {
   }
 
   if (referral.dealValue && referral.referralSourceId) {
-    const [source] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.referralSourceId));
+    const [source] = await db.select().from(referralSourcesTable).where(eq(referralSourcesTable.id, referral.referralSourceId));
     if (source?.defaultFeePercent) {
       const dealVal = parseFloat(referral.dealValue);
       const feePercent = parseFloat(source.defaultFeePercent);
@@ -186,8 +187,7 @@ router.post("/referrals", async (req, res): Promise<void> => {
         amount: String(feeAmount.toFixed(2)),
         currency: "USD",
         status: "pending",
-        payableTo: `${source.firstName} ${source.lastName}`,
-        payableToContactId: source.id,
+        payableTo: source.name,
         referralFeePercent: String(feePercent),
         notes: `Auto-created: ${feePercent}% of $${dealVal.toLocaleString()} deal value`,
       });

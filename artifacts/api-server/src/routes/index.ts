@@ -20,6 +20,7 @@ import activityLogsRouter from "./activityLogs";
 import reportsRouter from "./reports";
 import sessionRouter from "./session";
 import alertsRouter from "./alerts";
+import referralSourcesRouter from "./referralSources";
 
 const router: IRouter = Router();
 
@@ -60,5 +61,6 @@ router.use(activityLogsRouter);
 router.use(reportsRouter);
 router.use(sessionRouter);
 router.use(alertsRouter);
+router.use(referralSourcesRouter);
 
 export default router;

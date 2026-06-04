@@ -17,6 +17,7 @@ import {
   getListReferralsQueryKey,
   useCreateReferral,
   useListContacts,
+  useListReferralSources,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -74,7 +75,7 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   const queryClient = useQueryClient();
   const createReferral = useCreateReferral();
   const { data: contacts } = useListContacts();
-  const referralSources = (contacts ?? []).filter(c => c.type === "referral_source");
+  const { data: referralSources } = useListReferralSources();
   const agents = (contacts ?? []).filter(c => c.type === "agent");
 
   const form = useForm<ReferralFormData>({
@@ -245,14 +246,12 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
                       <Select onValueChange={v => field.onChange(Number(v))} value={field.value ? String(field.value) : ""}>
                         <FormControl><SelectTrigger data-testid="select-referral-source"><SelectValue placeholder="Select referral source" /></SelectTrigger></FormControl>
                         <SelectContent>
-                          {referralSources.length > 0 ? (
-                            referralSources.map(c => (
-                              <SelectItem key={c.id} value={String(c.id)}>{c.firstName} {c.lastName}</SelectItem>
+                          {(referralSources ?? []).length > 0 ? (
+                            (referralSources ?? []).map(s => (
+                              <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
                             ))
                           ) : (
-                            (contacts ?? []).map(c => (
-                              <SelectItem key={c.id} value={String(c.id)}>{c.firstName} {c.lastName}</SelectItem>
-                            ))
+                            <SelectItem value="_none" disabled>No referral sources configured</SelectItem>
                           )}
                         </SelectContent>
                       </Select>

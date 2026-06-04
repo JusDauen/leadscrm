@@ -9,6 +9,7 @@ import type { ReferralAcceptanceStatus } from "./referralAcceptanceStatus";
 import type { ReferralClientType } from "./referralClientType";
 import type { ReferralLeadSource } from "./referralLeadSource";
 import type { ReferralLeadType } from "./referralLeadType";
+import type { ReferralReferralSourceType } from "./referralReferralSourceType";
 import type { ReferralStage } from "./referralStage";
 import type { ReferralStatus } from "./referralStatus";
 
@@ -108,6 +109,8 @@ export interface Referral {
   updatedAt?: Date;
   /** @nullable */
   referralSourceName?: string | null;
+  /** @nullable */
+  referralSourceType?: ReferralReferralSourceType;
   /** @nullable */
   prospectName?: string | null;
   /** @nullable */

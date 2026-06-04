@@ -260,6 +260,126 @@ export const DeleteContactParams = zod.object({
 });
 
 /**
+ * @summary List all referral source entities
+ */
+export const ListReferralSourcesQueryParams = zod.object({
+  includeInactive: zod.coerce.boolean().optional(),
+});
+
+export const ListReferralSourcesResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  type: zod.enum([
+    "brand/office",
+    "RMC/relocation",
+    "affinity partner",
+    "broker-to-broker",
+    "internet/e-commerce",
+  ]),
+  defaultFeePercent: zod.number().nullish(),
+  notes: zod.string().nullish(),
+  website: zod.string().nullish(),
+  isActive: zod.boolean(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+export const ListReferralSourcesResponse = zod.array(
+  ListReferralSourcesResponseItem,
+);
+
+/**
+ * @summary Create a referral source (admin only)
+ */
+export const CreateReferralSourceBody = zod.object({
+  name: zod.string(),
+  type: zod.enum([
+    "brand/office",
+    "RMC/relocation",
+    "affinity partner",
+    "broker-to-broker",
+    "internet/e-commerce",
+  ]),
+  defaultFeePercent: zod.number().optional(),
+  notes: zod.string().optional(),
+  website: zod.string().optional(),
+  isActive: zod.boolean().optional(),
+});
+
+/**
+ * @summary Get a referral source by ID
+ */
+export const GetReferralSourceParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetReferralSourceResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  type: zod.enum([
+    "brand/office",
+    "RMC/relocation",
+    "affinity partner",
+    "broker-to-broker",
+    "internet/e-commerce",
+  ]),
+  defaultFeePercent: zod.number().nullish(),
+  notes: zod.string().nullish(),
+  website: zod.string().nullish(),
+  isActive: zod.boolean(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Update a referral source (admin only)
+ */
+export const UpdateReferralSourceParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateReferralSourceBody = zod.object({
+  name: zod.string().optional(),
+  type: zod
+    .enum([
+      "brand/office",
+      "RMC/relocation",
+      "affinity partner",
+      "broker-to-broker",
+      "internet/e-commerce",
+    ])
+    .optional(),
+  defaultFeePercent: zod.number().nullish(),
+  notes: zod.string().nullish(),
+  website: zod.string().nullish(),
+  isActive: zod.boolean().optional(),
+});
+
+export const UpdateReferralSourceResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  type: zod.enum([
+    "brand/office",
+    "RMC/relocation",
+    "affinity partner",
+    "broker-to-broker",
+    "internet/e-commerce",
+  ]),
+  defaultFeePercent: zod.number().nullish(),
+  notes: zod.string().nullish(),
+  website: zod.string().nullish(),
+  isActive: zod.boolean(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete (archive) a referral source (admin only)
+ */
+export const DeleteReferralSourceParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
  * @summary List all referrals
  */
 export const ListReferralsQueryParams = zod.object({
@@ -345,6 +465,16 @@ export const ListReferralsResponseItem = zod.object({
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
   referralSourceName: zod.string().nullish(),
+  referralSourceType: zod
+    .union([
+      zod.literal("brand/office"),
+      zod.literal("RMC/relocation"),
+      zod.literal("affinity partner"),
+      zod.literal("broker-to-broker"),
+      zod.literal("internet/e-commerce"),
+      zod.literal(null),
+    ])
+    .nullish(),
   prospectName: zod.string().nullish(),
   agentName: zod.string().nullish(),
   agentOfficeName: zod.string().nullish(),
@@ -528,6 +658,16 @@ export const GetReferralResponse = zod.object({
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
   referralSourceName: zod.string().nullish(),
+  referralSourceType: zod
+    .union([
+      zod.literal("brand/office"),
+      zod.literal("RMC/relocation"),
+      zod.literal("affinity partner"),
+      zod.literal("broker-to-broker"),
+      zod.literal("internet/e-commerce"),
+      zod.literal(null),
+    ])
+    .nullish(),
   prospectName: zod.string().nullish(),
   agentName: zod.string().nullish(),
   agentOfficeName: zod.string().nullish(),
@@ -721,6 +861,16 @@ export const UpdateReferralResponse = zod.object({
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
   referralSourceName: zod.string().nullish(),
+  referralSourceType: zod
+    .union([
+      zod.literal("brand/office"),
+      zod.literal("RMC/relocation"),
+      zod.literal("affinity partner"),
+      zod.literal("broker-to-broker"),
+      zod.literal("internet/e-commerce"),
+      zod.literal(null),
+    ])
+    .nullish(),
   prospectName: zod.string().nullish(),
   agentName: zod.string().nullish(),
   agentOfficeName: zod.string().nullish(),
@@ -871,6 +1021,16 @@ export const AcceptAssignmentResponse = zod.object({
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
   referralSourceName: zod.string().nullish(),
+  referralSourceType: zod
+    .union([
+      zod.literal("brand/office"),
+      zod.literal("RMC/relocation"),
+      zod.literal("affinity partner"),
+      zod.literal("broker-to-broker"),
+      zod.literal("internet/e-commerce"),
+      zod.literal(null),
+    ])
+    .nullish(),
   prospectName: zod.string().nullish(),
   agentName: zod.string().nullish(),
   agentOfficeName: zod.string().nullish(),
@@ -993,6 +1153,16 @@ export const DeclineAssignmentResponse = zod.object({
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
   referralSourceName: zod.string().nullish(),
+  referralSourceType: zod
+    .union([
+      zod.literal("brand/office"),
+      zod.literal("RMC/relocation"),
+      zod.literal("affinity partner"),
+      zod.literal("broker-to-broker"),
+      zod.literal("internet/e-commerce"),
+      zod.literal(null),
+    ])
+    .nullish(),
   prospectName: zod.string().nullish(),
   agentName: zod.string().nullish(),
   agentOfficeName: zod.string().nullish(),
@@ -1192,6 +1362,16 @@ export const AdvanceStageResponse = zod.object({
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
   referralSourceName: zod.string().nullish(),
+  referralSourceType: zod
+    .union([
+      zod.literal("brand/office"),
+      zod.literal("RMC/relocation"),
+      zod.literal("affinity partner"),
+      zod.literal("broker-to-broker"),
+      zod.literal("internet/e-commerce"),
+      zod.literal(null),
+    ])
+    .nullish(),
   prospectName: zod.string().nullish(),
   agentName: zod.string().nullish(),
   agentOfficeName: zod.string().nullish(),

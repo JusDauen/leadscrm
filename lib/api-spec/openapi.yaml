@@ -258,6 +258,101 @@ paths:
         "204":
           description: Deleted
 
+  # ---- REFERRAL SOURCES ----
+  /referral-sources:
+    get:
+      operationId: listReferralSources
+      tags: [referral-sources]
+      summary: List all referral source entities
+      parameters:
+        - name: includeInactive
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: List of referral sources
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReferralSource"
+    post:
+      operationId: createReferralSource
+      tags: [referral-sources]
+      summary: Create a referral source (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReferralSourceInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralSource"
+
+  /referral-sources/{id}:
+    get:
+      operationId: getReferralSource
+      tags: [referral-sources]
+      summary: Get a referral source by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Referral source
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralSource"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateReferralSource
+      tags: [referral-sources]
+      summary: Update a referral source (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateReferralSourceInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralSource"
+    delete:
+      operationId: deleteReferralSource
+      tags: [referral-sources]
+      summary: Delete (archive) a referral source (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
   # ---- REFERRALS ----
   /referrals:
     get:
@@ -2053,6 +2148,68 @@ components:
         total:
           type: integer
 
+    # --- Referral Source ---
+    ReferralSource:
+      type: object
+      required: [id, name, type, isActive, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        type:
+          type: string
+          enum: ["brand/office", "RMC/relocation", "affinity partner", "broker-to-broker", "internet/e-commerce"]
+        defaultFeePercent:
+          type: ["number", "null"]
+        notes:
+          type: ["string", "null"]
+        website:
+          type: ["string", "null"]
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateReferralSourceInput:
+      type: object
+      required: [name, type]
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: ["brand/office", "RMC/relocation", "affinity partner", "broker-to-broker", "internet/e-commerce"]
+        defaultFeePercent:
+          type: number
+        notes:
+          type: string
+        website:
+          type: string
+        isActive:
+          type: boolean
+
+    UpdateReferralSourceInput:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: ["brand/office", "RMC/relocation", "affinity partner", "broker-to-broker", "internet/e-commerce"]
+        defaultFeePercent:
+          type: ["number", "null"]
+        notes:
+          type: ["string", "null"]
+        website:
+          type: ["string", "null"]
+        isActive:
+          type: boolean
+
     # --- Referral ---
     Referral:
       type: object
@@ -2176,6 +2333,9 @@ components:
           format: date-time
         referralSourceName:
           type: ["string", "null"]
+        referralSourceType:
+          type: ["string", "null"]
+          enum: ["brand/office", "RMC/relocation", "affinity partner", "broker-to-broker", "internet/e-commerce", null]
         prospectName:
           type: ["string", "null"]
         agentName:

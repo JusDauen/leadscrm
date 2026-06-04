@@ -1,1 +1,2 @@
 - [Orval params-type collision](orval-params-collision.md) — endpoint with BOTH path+query params causes duplicate FooParams export; fix by using query-only.
+- [Referral sources migration](referral-sources-migration.md) — legacy contacts with type='referral_source' auto-migrated to referral_sources on startup; migration is idempotent (skips if table non-empty).

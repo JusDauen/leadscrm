@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { startSmsScheduler } from "./smsScheduler";
+import { migrateReferralSources } from "./migrations/migrateReferralSources";
 
 const rawPort = process.env["PORT"];
 
@@ -24,4 +25,7 @@ app.listen(port, (err) => {
 
   logger.info({ port }, "Server listening");
   startSmsScheduler();
+  migrateReferralSources().catch(migErr =>
+    logger.error({ err: migErr }, "Referral sources migration failed"),
+  );
 });

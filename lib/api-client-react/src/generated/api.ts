@@ -40,6 +40,7 @@ import type {
   ContactInput,
   ContactUpdate,
   ConversionReport,
+  CreateReferralSourceInput,
   DashboardSummary,
   DeadLeadRow,
   DeclineAssignmentInput,
@@ -66,6 +67,7 @@ import type {
   ListFollowUpPlansParams,
   ListNotificationsParams,
   ListOfficesParams,
+  ListReferralSourcesParams,
   ListReferralsParams,
   ListRemindersParams,
   NotificationCount,
@@ -81,6 +83,7 @@ import type {
   ProcessScheduledEmails200,
   Referral,
   ReferralInput,
+  ReferralSource,
   ReferralUpdate,
   ReferralUpdateRequest,
   Reminder,
@@ -97,6 +100,7 @@ import type {
   Session,
   SessionInput,
   StageDropoffRow,
+  UpdateReferralSourceInput,
   UpdateRequestInput,
   UpdateRequestPublic,
 } from "./api.schemas";
@@ -1057,6 +1061,452 @@ export const useDeleteContact = <
   TContext
 > => {
   return useMutation(getDeleteContactMutationOptions(options));
+};
+
+/**
+ * @summary List all referral source entities
+ */
+export const getListReferralSourcesUrl = (
+  params?: ListReferralSourcesParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/referral-sources?${stringifiedParams}`
+    : `/api/referral-sources`;
+};
+
+export const listReferralSources = async (
+  params?: ListReferralSourcesParams,
+  options?: RequestInit,
+): Promise<ReferralSource[]> => {
+  return customFetch<ReferralSource[]>(getListReferralSourcesUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListReferralSourcesQueryKey = (
+  params?: ListReferralSourcesParams,
+) => {
+  return [`/api/referral-sources`, ...(params ? [params] : [])] as const;
+};
+
+export const getListReferralSourcesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listReferralSources>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListReferralSourcesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listReferralSources>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListReferralSourcesQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listReferralSources>>
+  > = ({ signal }) =>
+    listReferralSources(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listReferralSources>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListReferralSourcesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listReferralSources>>
+>;
+export type ListReferralSourcesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all referral source entities
+ */
+
+export function useListReferralSources<
+  TData = Awaited<ReturnType<typeof listReferralSources>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListReferralSourcesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listReferralSources>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListReferralSourcesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a referral source (admin only)
+ */
+export const getCreateReferralSourceUrl = () => {
+  return `/api/referral-sources`;
+};
+
+export const createReferralSource = async (
+  createReferralSourceInput: CreateReferralSourceInput,
+  options?: RequestInit,
+): Promise<ReferralSource> => {
+  return customFetch<ReferralSource>(getCreateReferralSourceUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createReferralSourceInput),
+  });
+};
+
+export const getCreateReferralSourceMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createReferralSource>>,
+    TError,
+    { data: BodyType<CreateReferralSourceInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createReferralSource>>,
+  TError,
+  { data: BodyType<CreateReferralSourceInput> },
+  TContext
+> => {
+  const mutationKey = ["createReferralSource"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createReferralSource>>,
+    { data: BodyType<CreateReferralSourceInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createReferralSource(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateReferralSourceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createReferralSource>>
+>;
+export type CreateReferralSourceMutationBody =
+  BodyType<CreateReferralSourceInput>;
+export type CreateReferralSourceMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a referral source (admin only)
+ */
+export const useCreateReferralSource = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createReferralSource>>,
+    TError,
+    { data: BodyType<CreateReferralSourceInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createReferralSource>>,
+  TError,
+  { data: BodyType<CreateReferralSourceInput> },
+  TContext
+> => {
+  return useMutation(getCreateReferralSourceMutationOptions(options));
+};
+
+/**
+ * @summary Get a referral source by ID
+ */
+export const getGetReferralSourceUrl = (id: number) => {
+  return `/api/referral-sources/${id}`;
+};
+
+export const getReferralSource = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ReferralSource> => {
+  return customFetch<ReferralSource>(getGetReferralSourceUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetReferralSourceQueryKey = (id: number) => {
+  return [`/api/referral-sources/${id}`] as const;
+};
+
+export const getGetReferralSourceQueryOptions = <
+  TData = Awaited<ReturnType<typeof getReferralSource>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReferralSource>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetReferralSourceQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getReferralSource>>
+  > = ({ signal }) => getReferralSource(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getReferralSource>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetReferralSourceQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getReferralSource>>
+>;
+export type GetReferralSourceQueryError = ErrorType<void>;
+
+/**
+ * @summary Get a referral source by ID
+ */
+
+export function useGetReferralSource<
+  TData = Awaited<ReturnType<typeof getReferralSource>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReferralSource>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetReferralSourceQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update a referral source (admin only)
+ */
+export const getUpdateReferralSourceUrl = (id: number) => {
+  return `/api/referral-sources/${id}`;
+};
+
+export const updateReferralSource = async (
+  id: number,
+  updateReferralSourceInput: UpdateReferralSourceInput,
+  options?: RequestInit,
+): Promise<ReferralSource> => {
+  return customFetch<ReferralSource>(getUpdateReferralSourceUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateReferralSourceInput),
+  });
+};
+
+export const getUpdateReferralSourceMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateReferralSource>>,
+    TError,
+    { id: number; data: BodyType<UpdateReferralSourceInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateReferralSource>>,
+  TError,
+  { id: number; data: BodyType<UpdateReferralSourceInput> },
+  TContext
+> => {
+  const mutationKey = ["updateReferralSource"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateReferralSource>>,
+    { id: number; data: BodyType<UpdateReferralSourceInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateReferralSource(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateReferralSourceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateReferralSource>>
+>;
+export type UpdateReferralSourceMutationBody =
+  BodyType<UpdateReferralSourceInput>;
+export type UpdateReferralSourceMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a referral source (admin only)
+ */
+export const useUpdateReferralSource = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateReferralSource>>,
+    TError,
+    { id: number; data: BodyType<UpdateReferralSourceInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateReferralSource>>,
+  TError,
+  { id: number; data: BodyType<UpdateReferralSourceInput> },
+  TContext
+> => {
+  return useMutation(getUpdateReferralSourceMutationOptions(options));
+};
+
+/**
+ * @summary Delete (archive) a referral source (admin only)
+ */
+export const getDeleteReferralSourceUrl = (id: number) => {
+  return `/api/referral-sources/${id}`;
+};
+
+export const deleteReferralSource = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteReferralSourceUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteReferralSourceMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteReferralSource>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteReferralSource>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteReferralSource"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteReferralSource>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteReferralSource(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteReferralSourceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteReferralSource>>
+>;
+
+export type DeleteReferralSourceMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete (archive) a referral source (admin only)
+ */
+export const useDeleteReferralSource = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteReferralSource>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteReferralSource>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteReferralSourceMutationOptions(options));
 };
 
 /**

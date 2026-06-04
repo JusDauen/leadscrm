@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Settings as SettingsIcon, Building2, Plus, Edit, Trash2, Users, Shield, User } from "lucide-react";
+import { Settings as SettingsIcon, Building2, Plus, Edit, Trash2, Users, Shield, User, Network, Globe, ToggleLeft, ToggleRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -18,6 +19,10 @@ import {
   useDeleteOffice,
   useListContacts, getListContactsQueryKey,
   useUpdateContact,
+  useListReferralSources, getListReferralSourcesQueryKey,
+  useCreateReferralSource,
+  useUpdateReferralSource,
+  useDeleteReferralSource,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -34,6 +39,15 @@ const BRAND_COLORS: Record<string, string> = {
   SIR: "bg-purple-100 text-purple-700",
 };
 
+const SOURCE_TYPES = ["brand/office", "RMC/relocation", "affinity partner", "broker-to-broker", "internet/e-commerce"] as const;
+const SOURCE_TYPE_COLORS: Record<string, string> = {
+  "brand/office": "bg-blue-100 text-blue-700 border-blue-200",
+  "RMC/relocation": "bg-orange-100 text-orange-700 border-orange-200",
+  "affinity partner": "bg-teal-100 text-teal-700 border-teal-200",
+  "broker-to-broker": "bg-violet-100 text-violet-700 border-violet-200",
+  "internet/e-commerce": "bg-green-100 text-green-700 border-green-200",
+};
+
 const officeSchema = z.object({
   name: z.string().min(1, "Required"),
   city: z.string().min(1, "Required"),
@@ -41,6 +55,16 @@ const officeSchema = z.object({
   brand: z.enum(["CB", "C21", "SIR"]),
 });
 type OfficeFormData = z.infer<typeof officeSchema>;
+
+const referralSourceSchema = z.object({
+  name: z.string().min(1, "Required"),
+  type: z.enum(["brand/office", "RMC/relocation", "affinity partner", "broker-to-broker", "internet/e-commerce"]),
+  defaultFeePercent: z.coerce.number().min(0).max(100).optional().or(z.literal("")),
+  notes: z.string().optional(),
+  website: z.string().optional(),
+  isActive: z.boolean().default(true),
+});
+type ReferralSourceFormData = z.infer<typeof referralSourceSchema>;
 
 export default function Settings() {
   const { toast } = useToast();
@@ -50,12 +74,23 @@ export default function Settings() {
   const [deleteOffice, setDeleteOffice] = useState<{ id: number; name: string } | null>(null);
   const [brandFilter, setBrandFilter] = useState<string>("all");
 
+  const [addSourceOpen, setAddSourceOpen] = useState(false);
+  const [editSource, setEditSource] = useState<{ id: number; name: string; type: string; defaultFeePercent: number | null; notes: string | null; website: string | null; isActive: boolean } | null>(null);
+  const [deleteSource, setDeleteSource] = useState<{ id: number; name: string } | null>(null);
+  const [showInactiveSources, setShowInactiveSources] = useState(false);
+
   const { data: offices, isLoading } = useListOffices();
   const { data: contacts, isLoading: contactsLoading } = useListContacts({ type: "agent" });
+  const { data: allSources, isLoading: sourcesLoading } = useListReferralSources({ includeInactive: true });
   const createOffice = useCreateOffice();
   const updateOffice = useUpdateOffice();
   const deleteOfficeMutation = useDeleteOffice();
   const updateContact = useUpdateContact();
+  const createSource = useCreateReferralSource();
+  const updateSource = useUpdateReferralSource();
+  const deleteSourceMutation = useDeleteReferralSource();
+
+  const visibleSources = (allSources ?? []).filter(s => showInactiveSources || s.isActive);
 
   const addForm = useForm<OfficeFormData>({
     resolver: zodResolver(officeSchema),
@@ -70,6 +105,23 @@ export default function Settings() {
       state: editOffice.state,
       brand: editOffice.brand as "CB" | "C21" | "SIR",
     } : { name: "", city: "", state: "", brand: "CB" },
+  });
+
+  const addSourceForm = useForm<ReferralSourceFormData>({
+    resolver: zodResolver(referralSourceSchema),
+    defaultValues: { name: "", type: "brand/office", defaultFeePercent: "", notes: "", website: "", isActive: true },
+  });
+
+  const editSourceForm = useForm<ReferralSourceFormData>({
+    resolver: zodResolver(referralSourceSchema),
+    values: editSource ? {
+      name: editSource.name,
+      type: editSource.type as ReferralSourceFormData["type"],
+      defaultFeePercent: editSource.defaultFeePercent ?? "",
+      notes: editSource.notes ?? "",
+      website: editSource.website ?? "",
+      isActive: editSource.isActive,
+    } : { name: "", type: "brand/office", defaultFeePercent: "", notes: "", website: "", isActive: true },
   });
 
   function onAdd(data: OfficeFormData) {
@@ -115,6 +167,54 @@ export default function Settings() {
         toast({ title: "Role updated" });
       },
       onError: () => toast({ title: "Failed to update role", variant: "destructive" }),
+    });
+  }
+
+  function onAddSource(data: ReferralSourceFormData) {
+    const feePercent = data.defaultFeePercent === "" ? undefined : Number(data.defaultFeePercent);
+    createSource.mutate({ data: { name: data.name, type: data.type, defaultFeePercent: feePercent, notes: data.notes || undefined, website: data.website || undefined, isActive: data.isActive } }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListReferralSourcesQueryKey() });
+        toast({ title: "Referral source added" });
+        addSourceForm.reset({ name: "", type: "brand/office", defaultFeePercent: "", notes: "", website: "", isActive: true });
+        setAddSourceOpen(false);
+      },
+      onError: () => toast({ title: "Failed to add referral source", variant: "destructive" }),
+    });
+  }
+
+  function onEditSource(data: ReferralSourceFormData) {
+    if (!editSource) return;
+    const feePercent = data.defaultFeePercent === "" ? null : Number(data.defaultFeePercent);
+    updateSource.mutate({ id: editSource.id, data: { name: data.name, type: data.type, defaultFeePercent: feePercent, notes: data.notes || null, website: data.website || null, isActive: data.isActive } }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListReferralSourcesQueryKey() });
+        toast({ title: "Referral source updated" });
+        setEditSource(null);
+      },
+      onError: () => toast({ title: "Failed to update referral source", variant: "destructive" }),
+    });
+  }
+
+  function onDeleteSource() {
+    if (!deleteSource) return;
+    deleteSourceMutation.mutate({ id: deleteSource.id }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListReferralSourcesQueryKey() });
+        toast({ title: "Referral source deleted" });
+        setDeleteSource(null);
+      },
+      onError: () => toast({ title: "Failed to delete referral source", variant: "destructive" }),
+    });
+  }
+
+  function toggleSourceActive(s: { id: number; isActive: boolean; name: string }) {
+    updateSource.mutate({ id: s.id, data: { isActive: !s.isActive } }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListReferralSourcesQueryKey() });
+        toast({ title: s.isActive ? "Source deactivated" : "Source activated" });
+      },
+      onError: () => toast({ title: "Failed to update source", variant: "destructive" }),
     });
   }
 
@@ -172,6 +272,50 @@ export default function Settings() {
     );
   }
 
+  function ReferralSourceFormFields({ form }: { form: ReturnType<typeof useForm<ReferralSourceFormData>> }) {
+    return (
+      <div className="space-y-3">
+        <FormField control={form.control} name="name" render={({ field }) => (
+          <FormItem><FormLabel>Name</FormLabel><FormControl><Input placeholder="e.g. USAA Relocation" {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        <FormField control={form.control} name="type" render={({ field }) => (
+          <FormItem><FormLabel>Type</FormLabel>
+            <Select onValueChange={field.onChange} value={field.value}>
+              <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+              <SelectContent>
+                {SOURCE_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <FormMessage />
+          </FormItem>
+        )} />
+        <div className="grid grid-cols-2 gap-3">
+          <FormField control={form.control} name="defaultFeePercent" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Default Fee % <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+              <FormControl><Input type="number" step="0.1" min="0" max="100" placeholder="e.g. 25" {...field} value={field.value ?? ""} /></FormControl>
+              <FormMessage />
+            </FormItem>
+          )} />
+          <FormField control={form.control} name="website" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Website <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+              <FormControl><Input placeholder="https://..." {...field} /></FormControl>
+              <FormMessage />
+            </FormItem>
+          )} />
+        </div>
+        <FormField control={form.control} name="notes" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Notes <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+            <FormControl><Textarea rows={2} placeholder="Any relevant notes..." {...field} /></FormControl>
+            <FormMessage />
+          </FormItem>
+        )} />
+      </div>
+    );
+  }
+
   const ROLE_LABELS: Record<string, string> = { admin: "Admin", agent: "Agent" };
   const ROLE_COLORS: Record<string, string> = {
     admin: "bg-purple-100 text-purple-700 border-purple-200",
@@ -182,7 +326,7 @@ export default function Settings() {
     <div className="p-6 space-y-6">
       <div>
         <h1 className="text-xl font-bold text-foreground">Settings</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Manage offices, user roles, and account configuration</p>
+        <p className="text-sm text-muted-foreground mt-0.5">Manage offices, user roles, referral sources, and account configuration</p>
       </div>
 
       {/* User Roles */}
@@ -244,6 +388,92 @@ export default function Settings() {
                       <SelectItem value="agent">Agent</SelectItem>
                     </SelectContent>
                   </Select>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Referral Sources */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <Network className="w-4 h-4" /> Referral Sources ({(allSources ?? []).filter(s => s.isActive).length} active)
+              </CardTitle>
+              <p className="text-xs text-muted-foreground mt-0.5">Named entities that send referrals — brands, RMCs, partners, and brokerages.</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 text-xs gap-1.5"
+                onClick={() => setShowInactiveSources(v => !v)}
+              >
+                {showInactiveSources ? <ToggleRight className="w-4 h-4 text-primary" /> : <ToggleLeft className="w-4 h-4 text-muted-foreground" />}
+                {showInactiveSources ? "Hide inactive" : "Show inactive"}
+              </Button>
+              <Button size="sm" onClick={() => { addSourceForm.reset({ name: "", type: "brand/office", defaultFeePercent: "", notes: "", website: "", isActive: true }); setAddSourceOpen(true); }}>
+                <Plus className="w-4 h-4 mr-1" /> Add Source
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          {sourcesLoading ? (
+            <p className="px-5 py-6 text-sm text-muted-foreground">Loading sources…</p>
+          ) : !visibleSources.length ? (
+            <div className="px-5 py-8 text-center">
+              <Network className="w-8 h-8 text-muted-foreground mx-auto mb-3" />
+              <p className="text-sm font-medium text-foreground">No referral sources yet</p>
+              <p className="text-xs text-muted-foreground mt-1">Add brands, RMCs, affinity partners, and broker contacts</p>
+              <Button size="sm" className="mt-3" onClick={() => { addSourceForm.reset(); setAddSourceOpen(true); }}>
+                <Plus className="w-4 h-4 mr-1" /> Add first source
+              </Button>
+            </div>
+          ) : (
+            <ul className="divide-y divide-border">
+              {visibleSources.map(s => (
+                <li key={s.id} className={`px-5 py-3 flex items-center gap-3 ${!s.isActive ? "opacity-50" : ""}`}>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-medium text-foreground truncate">{s.name}</p>
+                      {!s.isActive && <Badge variant="outline" className="text-xs text-muted-foreground shrink-0">Inactive</Badge>}
+                    </div>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <Badge variant="outline" className={`text-xs shrink-0 ${SOURCE_TYPE_COLORS[s.type] ?? ""}`}>
+                        {s.type}
+                      </Badge>
+                      {s.defaultFeePercent != null && (
+                        <span className="text-xs text-muted-foreground">{s.defaultFeePercent}% default fee</span>
+                      )}
+                      {s.website && (
+                        <a href={s.website} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline flex items-center gap-0.5">
+                          <Globe className="w-3 h-3" /> site
+                        </a>
+                      )}
+                    </div>
+                    {s.notes && <p className="text-xs text-muted-foreground mt-0.5 truncate">{s.notes}</p>}
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 w-7 p-0 text-muted-foreground"
+                      title={s.isActive ? "Deactivate" : "Activate"}
+                      onClick={() => toggleSourceActive(s)}
+                    >
+                      {s.isActive ? <ToggleRight className="w-3.5 h-3.5 text-primary" /> : <ToggleLeft className="w-3.5 h-3.5" />}
+                    </Button>
+                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => setEditSource({ id: s.id, name: s.name, type: s.type, defaultFeePercent: s.defaultFeePercent ?? null, notes: s.notes ?? null, website: s.website ?? null, isActive: s.isActive })}>
+                      <Edit className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10" onClick={() => setDeleteSource({ id: s.id, name: s.name })}>
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -348,7 +578,7 @@ export default function Settings() {
         </CardContent>
       </Card>
 
-      {/* Add dialog */}
+      {/* Add Office dialog */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>Add Office</DialogTitle></DialogHeader>
@@ -364,7 +594,7 @@ export default function Settings() {
         </DialogContent>
       </Dialog>
 
-      {/* Edit dialog */}
+      {/* Edit Office dialog */}
       <Dialog open={!!editOffice} onOpenChange={open => { if (!open) setEditOffice(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>Edit Office</DialogTitle></DialogHeader>
@@ -380,7 +610,7 @@ export default function Settings() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete confirm */}
+      {/* Delete Office confirm */}
       <AlertDialog open={!!deleteOffice} onOpenChange={open => { if (!open) setDeleteOffice(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -392,6 +622,56 @@ export default function Settings() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={onDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Add Referral Source dialog */}
+      <Dialog open={addSourceOpen} onOpenChange={setAddSourceOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>Add Referral Source</DialogTitle></DialogHeader>
+          <Form {...addSourceForm}>
+            <form onSubmit={addSourceForm.handleSubmit(onAddSource)}>
+              <ReferralSourceFormFields form={addSourceForm} />
+              <DialogFooter className="mt-4">
+                <Button type="button" variant="outline" onClick={() => setAddSourceOpen(false)}>Cancel</Button>
+                <Button type="submit" disabled={createSource.isPending}>{createSource.isPending ? "Adding…" : "Add Source"}</Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Referral Source dialog */}
+      <Dialog open={!!editSource} onOpenChange={open => { if (!open) setEditSource(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>Edit Referral Source</DialogTitle></DialogHeader>
+          <Form {...editSourceForm}>
+            <form onSubmit={editSourceForm.handleSubmit(onEditSource)}>
+              <ReferralSourceFormFields form={editSourceForm} />
+              <DialogFooter className="mt-4">
+                <Button type="button" variant="outline" onClick={() => setEditSource(null)}>Cancel</Button>
+                <Button type="submit" disabled={updateSource.isPending}>{updateSource.isPending ? "Saving…" : "Save"}</Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Referral Source confirm */}
+      <AlertDialog open={!!deleteSource} onOpenChange={open => { if (!open) setDeleteSource(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete referral source?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete "{deleteSource?.name}". Any referrals linked to this source will retain the reference but the source name will no longer resolve.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={onDeleteSource} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
