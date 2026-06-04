@@ -2,6 +2,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { startSmsScheduler } from "./smsScheduler";
 import { migrateReferralSources } from "./migrations/migrateReferralSources";
+import { migrateContactsIsActive } from "./migrations/migrateContactsIsActive";
 
 const rawPort = process.env["PORT"];
 
@@ -17,7 +18,10 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-migrateReferralSources()
+Promise.all([
+  migrateReferralSources(),
+  migrateContactsIsActive(),
+])
   .then(() => {
     app.listen(port, (err) => {
       if (err) {
@@ -29,6 +33,6 @@ migrateReferralSources()
     });
   })
   .catch(migErr => {
-    logger.error({ err: migErr }, "Referral sources migration failed; halting server");
+    logger.error({ err: migErr }, "Startup migration failed; halting server");
     process.exit(1);
   });

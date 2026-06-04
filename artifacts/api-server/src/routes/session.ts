@@ -5,7 +5,7 @@ import { getSession, setSession, clearSession } from "../lib/session";
 
 const router: IRouter = Router();
 
-// Public — used by the login page before any session exists
+// Public — used by the login page before any session exists (active agents only)
 router.get("/session/agents", async (_req, res): Promise<void> => {
   const agents = await db
     .select({ id: contactsTable.id, firstName: contactsTable.firstName, lastName: contactsTable.lastName })
@@ -13,6 +13,16 @@ router.get("/session/agents", async (_req, res): Promise<void> => {
     .where(and(eq(contactsTable.type, "agent"), eq(contactsTable.isActive, true)))
     .orderBy(asc(contactsTable.lastName), asc(contactsTable.firstName));
   res.json(agents);
+});
+
+// Public — used by the login page to populate the admin identity picker
+router.get("/session/admins", async (_req, res): Promise<void> => {
+  const admins = await db
+    .select({ id: contactsTable.id, firstName: contactsTable.firstName, lastName: contactsTable.lastName })
+    .from(contactsTable)
+    .where(and(eq(contactsTable.role, "admin"), eq(contactsTable.isActive, true)))
+    .orderBy(asc(contactsTable.lastName), asc(contactsTable.firstName));
+  res.json(admins);
 });
 
 router.post("/session", async (req, res): Promise<void> => {
@@ -36,7 +46,25 @@ router.post("/session", async (req, res): Promise<void> => {
       return;
     }
   }
-  const session = { role, contactId: role === "agent" ? (contactId as number) : null };
+  if (role === "admin" && contactId != null) {
+    if (typeof contactId !== "number") {
+      res.status(400).json({ error: "contactId must be a number" });
+      return;
+    }
+    const [contact] = await db.select().from(contactsTable).where(eq(contactsTable.id, contactId));
+    if (!contact || contact.role !== "admin") {
+      res.status(400).json({ error: "Contact not found or not an admin" });
+      return;
+    }
+    if (!contact.isActive) {
+      res.status(403).json({ error: "This account has been deactivated" });
+      return;
+    }
+  }
+  const resolvedContactId = role === "agent"
+    ? (contactId as number)
+    : (contactId != null ? (contactId as number) : null);
+  const session = { role, contactId: resolvedContactId };
   setSession(res, session);
   res.json(session);
 });

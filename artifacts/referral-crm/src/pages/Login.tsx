@@ -23,16 +23,33 @@ function useAgents() {
   });
 }
 
+function useAdminContacts() {
+  return useQuery<AgentOption[]>({
+    queryKey: ["session-admins"],
+    queryFn: async () => {
+      const res = await fetch(`${import.meta.env.BASE_URL}api/session/admins`);
+      if (!res.ok) throw new Error("Failed to load admin contacts");
+      return res.json() as Promise<AgentOption[]>;
+    },
+    staleTime: 60_000,
+  });
+}
+
 export default function Login() {
   const [, setLocation] = useLocation();
   const { refetch } = useSession();
   const { toast } = useToast();
   const createSession = useCreateSession();
   const { data: agents, isLoading: agentsLoading } = useAgents();
+  const { data: adminContacts } = useAdminContacts();
   const [selectedAgent, setSelectedAgent] = useState<string>("");
+  const [selectedAdmin, setSelectedAdmin] = useState<string>("");
+
+  const hasAdminContacts = (adminContacts?.length ?? 0) > 0;
 
   function loginAdmin() {
-    createSession.mutate({ data: { role: "admin" } }, {
+    const contactId = selectedAdmin ? parseInt(selectedAdmin) : undefined;
+    createSession.mutate({ data: { role: "admin", contactId } }, {
       onSuccess: () => {
         refetch();
         setLocation("/");
@@ -68,7 +85,7 @@ export default function Login() {
 
         <div className="grid grid-cols-1 gap-4">
           {/* Admin login */}
-          <Card className="border-2 hover:border-primary/50 transition-colors cursor-pointer group" onClick={loginAdmin}>
+          <Card className={`border-2 hover:border-primary/50 transition-colors ${hasAdminContacts ? "" : "cursor-pointer group"}`} onClick={hasAdminContacts ? undefined : loginAdmin}>
             <CardContent className="pt-5 pb-5">
               <div className="flex items-start gap-4">
                 <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors shrink-0">
@@ -82,6 +99,25 @@ export default function Login() {
                   <p className="text-sm text-muted-foreground mt-0.5">
                     Full access — view all referrals, agents, reports, and settings
                   </p>
+                  {hasAdminContacts && (
+                    <div className="flex gap-2 mt-3">
+                      <Select value={selectedAdmin} onValueChange={setSelectedAdmin}>
+                        <SelectTrigger className="flex-1">
+                          <SelectValue placeholder="Select your name" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(adminContacts ?? []).map(a => (
+                            <SelectItem key={String(a.id)} value={String(a.id)}>
+                              {a.firstName} {a.lastName}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Button onClick={loginAdmin} disabled={!selectedAdmin || createSession.isPending}>
+                        Sign in
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </div>
             </CardContent>
