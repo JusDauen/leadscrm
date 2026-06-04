@@ -38,7 +38,8 @@ router.get("/reports/conversion", async (req, res): Promise<void> => {
 
   const agentMap = new Map(agents.map(a => [a.id, a]));
   const officeMap = new Map(offices.map(o => [o.id, o.name]));
-  const isConverted = (stage: string) => stage === "closed won";
+  // Conversion = captured (not dead): closed won + still in pipeline / total assigned
+  const isConverted = (stage: string) => stage !== "closed dead";
 
   // Overall
   const total = referrals.length;
@@ -258,10 +259,10 @@ router.get("/reports/export", async (req, res): Promise<void> => {
       .where(gte(referralsTable.assignedAt, since));
     const agents = await db.select({ id: contactsTable.id, firstName: contactsTable.firstName, lastName: contactsTable.lastName }).from(contactsTable).where(eq(contactsTable.type, "agent"));
     const agentMap = new Map(agents.map(a => [a.id, a]));
-    csvRows = [["Referral ID", "Stage", "Lead Source", "Agent", "Converted"]];
+    csvRows = [["Referral ID", "Stage", "Lead Source", "Agent", "Captured (not dead)"]];
     for (const r of referrals) {
       const agent = r.agentId ? agentMap.get(r.agentId) : null;
-      csvRows.push([String(r.id), r.stage, r.leadSource ?? "", agent ? `${agent.firstName} ${agent.lastName}` : "", r.stage === "closed won" ? "Yes" : "No"]);
+      csvRows.push([String(r.id), r.stage, r.leadSource ?? "", agent ? `${agent.firstName} ${agent.lastName}` : "", r.stage !== "closed dead" ? "Yes" : "No"]);
     }
   } else if (type === "response-time") {
     const referrals = await db

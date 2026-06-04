@@ -2713,7 +2713,7 @@ components:
 
     PipelineReferral:
       type: object
-      required: [id, title, stage, leadSource, agentName, officeName, daysSinceAssignment, daysSinceLastActivity, daysSinceLastStageChange, isStale, isOverdueAssignment, isPastProjectedClose]
+      required: [id, title, stage, leadSource, agentName, officeName, daysSinceAssignment, daysSinceLastActivity, daysSinceLastStageChange, isStale, isOverdueAssignment, isNearDeadlineAssignment, isPastProjectedClose]
       properties:
         id:
           type: integer
@@ -2746,7 +2746,10 @@ components:
           description: No activity in 7+ days
         isOverdueAssignment:
           type: boolean
-          description: Internet lead with no contact in 3+ days
+          description: Internet lead with no contact in 3+ days (red)
+        isNearDeadlineAssignment:
+          type: boolean
+          description: Internet lead with no contact, 2+ days since assignment, not yet overdue (amber warning)
         isPastProjectedClose:
           type: boolean
         receivedAt:

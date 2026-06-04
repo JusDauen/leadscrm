@@ -179,8 +179,8 @@ router.get("/dashboard/pipeline", async (req, res): Promise<void> => {
   if (stage) referrals = referrals.filter(r => r.stage === stage);
   if (agentId) referrals = referrals.filter(r => r.agentId === parseInt(String(agentId)));
   if (leadSource) referrals = referrals.filter(r => r.leadSource === leadSource);
-  if (dateFrom) referrals = referrals.filter(r => r.assignedAt && new Date(r.assignedAt) >= new Date(String(dateFrom)));
-  if (dateTo) referrals = referrals.filter(r => r.assignedAt && new Date(r.assignedAt) <= new Date(String(dateTo)));
+  if (dateFrom) referrals = referrals.filter(r => r.receivedAt && new Date(r.receivedAt) >= new Date(String(dateFrom)));
+  if (dateTo) referrals = referrals.filter(r => r.receivedAt && new Date(r.receivedAt) <= new Date(String(dateTo)));
   if (officeId || brand) {
     referrals = referrals.filter(r => {
       if (!r.agentId) return false;
@@ -201,9 +201,10 @@ router.get("/dashboard/pipeline", async (req, res): Promise<void> => {
     const daysSinceAssignment = r.assignedAt ? (now.getTime() - new Date(r.assignedAt).getTime()) / msPerDay : null;
     const daysSinceLastActivity = lastActivityAt ? (now.getTime() - lastActivityAt.getTime()) / msPerDay : (r.assignedAt ? daysSinceAssignment : null);
     const daysSinceLastStageChange = r.stageChangedAt ? (now.getTime() - new Date(r.stageChangedAt).getTime()) / msPerDay : null;
-    const isStale = daysSinceLastActivity !== null && daysSinceLastActivity >= 7;
+    const isStale = daysSinceLastActivity !== null && daysSinceLastActivity > 7;
     const isInternetLead = r.leadSource === "internet/e-commerce";
     const isOverdueAssignment = isInternetLead && !r.firstContactAt && daysSinceAssignment !== null && daysSinceAssignment >= 3;
+    const isNearDeadlineAssignment = isInternetLead && !r.firstContactAt && daysSinceAssignment !== null && daysSinceAssignment > 2 && daysSinceAssignment < 3;
     const isPastProjectedClose = r.projectedCloseDate ? now > new Date(r.projectedCloseDate) : false;
     return {
       id: r.id,
@@ -221,6 +222,7 @@ router.get("/dashboard/pipeline", async (req, res): Promise<void> => {
       daysSinceLastStageChange: daysSinceLastStageChange !== null ? Math.round(daysSinceLastStageChange * 10) / 10 : null,
       isStale,
       isOverdueAssignment,
+      isNearDeadlineAssignment,
       isPastProjectedClose,
       receivedAt: r.receivedAt?.toISOString() ?? null,
       assignedAt: r.assignedAt?.toISOString() ?? null,

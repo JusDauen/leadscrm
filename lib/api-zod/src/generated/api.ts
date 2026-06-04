@@ -1723,7 +1723,12 @@ export const GetDashboardPipelineResponseItem = zod.object({
   isStale: zod.boolean().describe("No activity in 7+ days"),
   isOverdueAssignment: zod
     .boolean()
-    .describe("Internet lead with no contact in 3+ days"),
+    .describe("Internet lead with no contact in 3+ days (red)"),
+  isNearDeadlineAssignment: zod
+    .boolean()
+    .describe(
+      "Internet lead with no contact, 2+ days since assignment, not yet overdue (amber warning)",
+    ),
   isPastProjectedClose: zod.boolean(),
   receivedAt: zod.coerce.date().nullish(),
   assignedAt: zod.coerce.date().nullish(),

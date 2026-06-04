@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import {
   Users, Share2, DollarSign, TrendingUp, AlertCircle,
   ArrowUpRight, Mail, Phone, MessageCircle, Clock, Building2,
-  Activity, Filter, X
+  Activity, Filter, X, Calendar
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend
 } from "recharts";
@@ -22,6 +23,8 @@ import {
   useGetDashboardPipeline,
   useGetDashboardOfficeRollup,
   useGetDashboardActivityFeed,
+  useListContacts,
+  useListOffices,
 } from "@workspace/api-client-react";
 
 const PIPELINE_COLORS: Record<string, string> = {
@@ -43,6 +46,7 @@ const BRAND_COLORS: Record<string, string> = { CB: "#003087", C21: "#c8a951", SI
 
 const STAGES = ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract"];
 const LEAD_SOURCES = ["brand website", "corporate relocation/RMC", "affinity partner", "broker-to-broker referral", "internet/e-commerce"];
+const BRANDS = ["CB", "C21", "SIR"];
 
 function StatCard({ title, value, icon: Icon, sub, loading }: {
   title: string; value: string | number; icon: React.ElementType; sub?: string; loading?: boolean;
@@ -81,8 +85,8 @@ const CONTACT_ICONS: Record<string, React.ElementType> = { email: Mail, call: Ph
 
 function staleVariant(days: number | null) {
   if (days === null) return "outline";
-  if (days >= 7) return "destructive";
-  if (days >= 4) return "secondary";
+  if (days > 7) return "destructive";
+  if (days > 5) return "secondary";
   return "outline";
 }
 
@@ -93,39 +97,73 @@ function fmt(n: number) {
 function PipelineView() {
   const [stageFilter, setStageFilter] = useState<string>("__all__");
   const [leadSourceFilter, setLeadSourceFilter] = useState<string>("__all__");
+  const [agentFilter, setAgentFilter] = useState<string>("__all__");
+  const [officeFilter, setOfficeFilter] = useState<string>("__all__");
+  const [brandFilter, setBrandFilter] = useState<string>("__all__");
+  const [dateFrom, setDateFrom] = useState<string>("");
+  const [dateTo, setDateTo] = useState<string>("");
+
+  const { data: agents } = useListContacts({ type: "agent" });
+  const { data: offices } = useListOffices();
+
+  const hasFilters = stageFilter !== "__all__" || leadSourceFilter !== "__all__" ||
+    agentFilter !== "__all__" || officeFilter !== "__all__" || brandFilter !== "__all__" ||
+    !!dateFrom || !!dateTo;
 
   const { data, isLoading } = useGetDashboardPipeline({
     stage: stageFilter === "__all__" ? undefined : stageFilter,
     leadSource: leadSourceFilter === "__all__" ? undefined : leadSourceFilter,
+    agentId: agentFilter === "__all__" ? undefined : parseInt(agentFilter),
+    officeId: officeFilter === "__all__" ? undefined : parseInt(officeFilter),
+    brand: brandFilter === "__all__" ? undefined : brandFilter,
+    dateFrom: dateFrom || undefined,
+    dateTo: dateTo || undefined,
   });
 
   const staleCount = data?.filter(r => r.isStale).length ?? 0;
   const overdueCount = data?.filter(r => r.isOverdueAssignment).length ?? 0;
+  const nearDeadlineCount = data?.filter(r => r.isNearDeadlineAssignment && !r.isOverdueAssignment).length ?? 0;
+
+  function clearFilters() {
+    setStageFilter("__all__");
+    setLeadSourceFilter("__all__");
+    setAgentFilter("__all__");
+    setOfficeFilter("__all__");
+    setBrandFilter("__all__");
+    setDateFrom("");
+    setDateTo("");
+  }
 
   return (
     <div className="space-y-4">
-      {/* Alert banner */}
-      {!isLoading && (staleCount > 0 || overdueCount > 0) && (
-        <div className="flex gap-3">
+      {/* Alert banners */}
+      {!isLoading && (staleCount > 0 || overdueCount > 0 || nearDeadlineCount > 0) && (
+        <div className="flex gap-3 flex-wrap">
           {staleCount > 0 && (
             <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span><strong>{staleCount}</strong> stale leads (no activity 7+ days)</span>
             </div>
           )}
+          {nearDeadlineCount > 0 && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-orange-50 border border-orange-200 text-orange-800 text-sm">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span><strong>{nearDeadlineCount}</strong> internet lead{nearDeadlineCount !== 1 ? "s" : ""} approaching 3-day contact deadline</span>
+            </div>
+          )}
           {overdueCount > 0 && (
             <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm">
               <AlertCircle className="w-4 h-4 shrink-0" />
-              <span><strong>{overdueCount}</strong> overdue internet leads (3+ days no contact)</span>
+              <span><strong>{overdueCount}</strong> overdue internet lead{overdueCount !== 1 ? "s" : ""} (3+ days no contact)</span>
             </div>
           )}
         </div>
       )}
 
       {/* Filters */}
-      <div className="flex gap-2 flex-wrap">
+      <div className="flex gap-2 flex-wrap items-center">
         <Select value={stageFilter} onValueChange={setStageFilter}>
-          <SelectTrigger className="w-48">
+          <SelectTrigger className="w-44">
             <Filter className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
             <SelectValue placeholder="All stages" />
           </SelectTrigger>
@@ -134,6 +172,7 @@ function PipelineView() {
             {STAGES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
           </SelectContent>
         </Select>
+
         <Select value={leadSourceFilter} onValueChange={setLeadSourceFilter}>
           <SelectTrigger className="w-52">
             <Filter className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
@@ -144,8 +183,68 @@ function PipelineView() {
             {LEAD_SOURCES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
           </SelectContent>
         </Select>
-        {(stageFilter !== "__all__" || leadSourceFilter !== "__all__") && (
-          <Button size="sm" variant="ghost" onClick={() => { setStageFilter("__all__"); setLeadSourceFilter("__all__"); }}>
+
+        <Select value={brandFilter} onValueChange={setBrandFilter}>
+          <SelectTrigger className="w-36">
+            <SelectValue placeholder="All brands" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">All brands</SelectItem>
+            {BRANDS.map(b => (
+              <SelectItem key={b} value={b}>
+                <span style={{ color: BRAND_COLORS[b] }} className="font-semibold">{b}</span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={officeFilter} onValueChange={setOfficeFilter}>
+          <SelectTrigger className="w-44">
+            <Building2 className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
+            <SelectValue placeholder="All offices" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">All offices</SelectItem>
+            {(offices ?? []).map(o => (
+              <SelectItem key={String(o.id)} value={String(o.id)}>{o.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={agentFilter} onValueChange={setAgentFilter}>
+          <SelectTrigger className="w-44">
+            <Users className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
+            <SelectValue placeholder="All agents" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">All agents</SelectItem>
+            {(agents ?? []).map(a => (
+              <SelectItem key={String(a.id)} value={String(a.id)}>{a.firstName} {a.lastName}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <div className="flex items-center gap-1 text-sm text-muted-foreground">
+          <Calendar className="w-3.5 h-3.5" />
+          <Input
+            type="date"
+            value={dateFrom}
+            onChange={e => setDateFrom(e.target.value)}
+            className="h-8 w-36 text-sm"
+            placeholder="From"
+          />
+          <span>–</span>
+          <Input
+            type="date"
+            value={dateTo}
+            onChange={e => setDateTo(e.target.value)}
+            className="h-8 w-36 text-sm"
+            placeholder="To"
+          />
+        </div>
+
+        {hasFilters && (
+          <Button size="sm" variant="ghost" onClick={clearFilters}>
             <X className="w-3.5 h-3.5 mr-1" />Clear
           </Button>
         )}
@@ -169,6 +268,7 @@ function PipelineView() {
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">Referral</th>
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">Stage</th>
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">Agent / Office</th>
+                    <th className="text-right px-4 py-3 font-medium text-muted-foreground">Received</th>
                     <th className="text-right px-4 py-3 font-medium text-muted-foreground">Assigned</th>
                     <th className="text-right px-4 py-3 font-medium text-muted-foreground">Last Activity</th>
                     <th className="text-right px-4 py-3 font-medium text-muted-foreground">Stage Age</th>
@@ -208,6 +308,11 @@ function PipelineView() {
                         ) : <span className="text-muted-foreground">Unassigned</span>}
                       </td>
                       <td className="px-4 py-3 text-right">
+                        {r.receivedAt ? (
+                          <span className="text-muted-foreground text-xs">{new Date(r.receivedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+                        ) : <span className="text-muted-foreground">—</span>}
+                      </td>
+                      <td className="px-4 py-3 text-right">
                         {r.daysSinceAssignment !== null ? (
                           <span className="text-muted-foreground">{Math.floor(r.daysSinceAssignment)}d ago</span>
                         ) : <span className="text-muted-foreground">—</span>}
@@ -225,6 +330,9 @@ function PipelineView() {
                       <td className="px-4 py-3">
                         <div className="flex gap-1 flex-wrap">
                           {r.isStale && <Badge variant="secondary" className="bg-amber-100 text-amber-800 border-amber-300 text-xs">Stale</Badge>}
+                          {r.isNearDeadlineAssignment && !r.isOverdueAssignment && (
+                            <Badge variant="outline" className="border-orange-300 text-orange-700 text-xs">Near Deadline</Badge>
+                          )}
                           {r.isOverdueAssignment && <Badge variant="destructive" className="text-xs">Overdue</Badge>}
                           {r.isPastProjectedClose && <Badge variant="outline" className="border-red-300 text-red-700 text-xs">Past Close</Badge>}
                         </div>
@@ -344,6 +452,8 @@ export default function Dashboard() {
   const { data: activity, isLoading: activityLoading } = useGetRecentActivity();
   const { data: feeSummary, isLoading: feeLoading } = useGetFeeSummary();
   const { data: pipeline, isLoading: pipelineLoading } = useGetReferralPipeline();
+
+  void activity; void activityLoading;
 
   const feePieData = feeSummary
     ? [

@@ -32,8 +32,10 @@ export interface PipelineReferral {
   daysSinceLastStageChange: number | null;
   /** No activity in 7+ days */
   isStale: boolean;
-  /** Internet lead with no contact in 3+ days */
+  /** Internet lead with no contact in 3+ days (red) */
   isOverdueAssignment: boolean;
+  /** Internet lead with no contact, 2+ days since assignment, not yet overdue (amber warning) */
+  isNearDeadlineAssignment: boolean;
   isPastProjectedClose: boolean;
   /** @nullable */
   receivedAt?: Date | null;
