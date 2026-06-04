@@ -99,6 +99,7 @@ export const ListContactsQueryParams = zod.object({
   type: zod
     .enum(["referral_source", "prospect", "client", "partner", "agent"])
     .optional(),
+  isActive: zod.coerce.boolean().optional(),
 });
 
 export const ListContactsResponseItem = zod.object({
@@ -127,6 +128,7 @@ export const ListContactsResponseItem = zod.object({
     .union([zod.literal("admin"), zod.literal("agent"), zod.literal(null)])
     .nullish()
     .describe("App role for agent-type contacts"),
+  isActive: zod.boolean(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });
@@ -184,6 +186,7 @@ export const GetContactResponse = zod.object({
     .union([zod.literal("admin"), zod.literal("agent"), zod.literal(null)])
     .nullish()
     .describe("App role for agent-type contacts"),
+  isActive: zod.boolean(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });
@@ -248,6 +251,7 @@ export const UpdateContactResponse = zod.object({
     .union([zod.literal("admin"), zod.literal("agent"), zod.literal(null)])
     .nullish()
     .describe("App role for agent-type contacts"),
+  isActive: zod.boolean(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });
@@ -257,6 +261,82 @@ export const UpdateContactResponse = zod.object({
  */
 export const DeleteContactParams = zod.object({
   id: zod.coerce.number(),
+});
+
+/**
+ * @summary Deactivate a contact (admin only)
+ */
+export const DeactivateContactParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const DeactivateContactResponse = zod.object({
+  id: zod.number(),
+  firstName: zod.string(),
+  lastName: zod.string(),
+  email: zod.string(),
+  phone: zod.string().nullish(),
+  company: zod.string().nullish(),
+  type: zod.enum(["referral_source", "prospect", "client", "partner", "agent"]),
+  notes: zod.string().nullish(),
+  paymentMethod: zod.string().nullish(),
+  paymentDetails: zod.string().nullish(),
+  defaultFeePercent: zod.number().nullish(),
+  officeId: zod.number().nullish(),
+  officeName: zod.string().nullish(),
+  brand: zod
+    .union([
+      zod.literal("CB"),
+      zod.literal("C21"),
+      zod.literal("SIR"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  role: zod
+    .union([zod.literal("admin"), zod.literal("agent"), zod.literal(null)])
+    .nullish()
+    .describe("App role for agent-type contacts"),
+  isActive: zod.boolean(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date().optional(),
+});
+
+/**
+ * @summary Reactivate a contact (admin only)
+ */
+export const ReactivateContactParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ReactivateContactResponse = zod.object({
+  id: zod.number(),
+  firstName: zod.string(),
+  lastName: zod.string(),
+  email: zod.string(),
+  phone: zod.string().nullish(),
+  company: zod.string().nullish(),
+  type: zod.enum(["referral_source", "prospect", "client", "partner", "agent"]),
+  notes: zod.string().nullish(),
+  paymentMethod: zod.string().nullish(),
+  paymentDetails: zod.string().nullish(),
+  defaultFeePercent: zod.number().nullish(),
+  officeId: zod.number().nullish(),
+  officeName: zod.string().nullish(),
+  brand: zod
+    .union([
+      zod.literal("CB"),
+      zod.literal("C21"),
+      zod.literal("SIR"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  role: zod
+    .union([zod.literal("admin"), zod.literal("agent"), zod.literal(null)])
+    .nullish()
+    .describe("App role for agent-type contacts"),
+  isActive: zod.boolean(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date().optional(),
 });
 
 /**

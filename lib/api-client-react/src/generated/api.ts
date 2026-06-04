@@ -1064,6 +1064,174 @@ export const useDeleteContact = <
 };
 
 /**
+ * @summary Deactivate a contact (admin only)
+ */
+export const getDeactivateContactUrl = (id: number) => {
+  return `/api/contacts/${id}/deactivate`;
+};
+
+export const deactivateContact = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Contact> => {
+  return customFetch<Contact>(getDeactivateContactUrl(id), {
+    ...options,
+    method: "PATCH",
+  });
+};
+
+export const getDeactivateContactMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deactivateContact>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deactivateContact>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deactivateContact"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deactivateContact>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deactivateContact(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeactivateContactMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deactivateContact>>
+>;
+
+export type DeactivateContactMutationError = ErrorType<void>;
+
+/**
+ * @summary Deactivate a contact (admin only)
+ */
+export const useDeactivateContact = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deactivateContact>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deactivateContact>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeactivateContactMutationOptions(options));
+};
+
+/**
+ * @summary Reactivate a contact (admin only)
+ */
+export const getReactivateContactUrl = (id: number) => {
+  return `/api/contacts/${id}/reactivate`;
+};
+
+export const reactivateContact = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Contact> => {
+  return customFetch<Contact>(getReactivateContactUrl(id), {
+    ...options,
+    method: "PATCH",
+  });
+};
+
+export const getReactivateContactMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reactivateContact>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof reactivateContact>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["reactivateContact"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof reactivateContact>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return reactivateContact(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReactivateContactMutationResult = NonNullable<
+  Awaited<ReturnType<typeof reactivateContact>>
+>;
+
+export type ReactivateContactMutationError = ErrorType<void>;
+
+/**
+ * @summary Reactivate a contact (admin only)
+ */
+export const useReactivateContact = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reactivateContact>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof reactivateContact>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getReactivateContactMutationOptions(options));
+};
+
+/**
  * @summary List all referral source entities
  */
 export const getListReferralSourcesUrl = (

@@ -38,6 +38,7 @@ export interface Contact {
    * @nullable
    */
   role?: ContactRole;
+  isActive: boolean;
   createdAt: Date;
   updatedAt?: Date;
 }

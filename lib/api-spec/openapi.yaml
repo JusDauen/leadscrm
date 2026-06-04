@@ -174,6 +174,10 @@ paths:
           schema:
             type: string
             enum: [referral_source, prospect, client, partner, agent]
+        - name: isActive
+          in: query
+          schema:
+            type: boolean
       responses:
         "200":
           description: List of contacts
@@ -257,6 +261,52 @@ paths:
       responses:
         "204":
           description: Deleted
+
+  /contacts/{id}/deactivate:
+    patch:
+      operationId: deactivateContact
+      tags: [contacts]
+      summary: Deactivate a contact (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deactivated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+        "403":
+          description: Forbidden
+        "404":
+          description: Not found
+
+  /contacts/{id}/reactivate:
+    patch:
+      operationId: reactivateContact
+      tags: [contacts]
+      summary: Reactivate a contact (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Reactivated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+        "403":
+          description: Forbidden
+        "404":
+          description: Not found
 
   # ---- REFERRAL SOURCES ----
   /referral-sources:
@@ -1981,7 +2031,7 @@ components:
     # --- Contact ---
     Contact:
       type: object
-      required: [id, firstName, lastName, email, type, createdAt]
+      required: [id, firstName, lastName, email, type, isActive, createdAt]
       properties:
         id:
           type: integer
@@ -2017,6 +2067,8 @@ components:
           type: ["string", "null"]
           enum: [admin, agent, null]
           description: App role for agent-type contacts
+        isActive:
+          type: boolean
         createdAt:
           type: string
           format: date-time

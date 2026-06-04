@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, contactsTable } from "@workspace/db";
-import { eq, asc } from "drizzle-orm";
+import { eq, asc, and } from "drizzle-orm";
 import { getSession, setSession, clearSession } from "../lib/session";
 
 const router: IRouter = Router();
@@ -10,7 +10,7 @@ router.get("/session/agents", async (_req, res): Promise<void> => {
   const agents = await db
     .select({ id: contactsTable.id, firstName: contactsTable.firstName, lastName: contactsTable.lastName })
     .from(contactsTable)
-    .where(eq(contactsTable.type, "agent"))
+    .where(and(eq(contactsTable.type, "agent"), eq(contactsTable.isActive, true)))
     .orderBy(asc(contactsTable.lastName), asc(contactsTable.firstName));
   res.json(agents);
 });
@@ -29,6 +29,10 @@ router.post("/session", async (req, res): Promise<void> => {
     const [contact] = await db.select().from(contactsTable).where(eq(contactsTable.id, contactId));
     if (!contact || contact.type !== "agent") {
       res.status(400).json({ error: "Contact not found or not an agent" });
+      return;
+    }
+    if (!contact.isActive) {
+      res.status(403).json({ error: "This account has been deactivated" });
       return;
     }
   }

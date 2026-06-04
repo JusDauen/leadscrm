@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Settings as SettingsIcon, Building2, Plus, Edit, Trash2, Users, Shield, User, Network, Globe, ToggleLeft, ToggleRight } from "lucide-react";
+import { Settings as SettingsIcon, Building2, Plus, Edit, Trash2, Users, Shield, User, Network, Globe, ToggleLeft, ToggleRight, UserX, UserCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,8 @@ import {
   useDeleteOffice,
   useListContacts, getListContactsQueryKey,
   useUpdateContact,
+  useDeactivateContact,
+  useReactivateContact,
   useListReferralSources, getListReferralSourcesQueryKey,
   useCreateReferralSource,
   useUpdateReferralSource,
@@ -26,6 +28,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { useSession } from "@/context/SessionContext";
 
 const BRANDS = ["CB", "C21", "SIR"] as const;
 const BRAND_LABELS: Record<string, string> = {
@@ -69,6 +72,7 @@ type ReferralSourceFormData = z.infer<typeof referralSourceSchema>;
 export default function Settings() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { session } = useSession();
   const [addOpen, setAddOpen] = useState(false);
   const [editOffice, setEditOffice] = useState<{ id: number; name: string; city: string; state: string; brand: string } | null>(null);
   const [deleteOffice, setDeleteOffice] = useState<{ id: number; name: string } | null>(null);
@@ -78,6 +82,7 @@ export default function Settings() {
   const [editSource, setEditSource] = useState<{ id: number; name: string; type: string; defaultFeePercent: number | null; notes: string | null; website: string | null; isActive: boolean } | null>(null);
   const [deleteSource, setDeleteSource] = useState<{ id: number; name: string } | null>(null);
   const [showInactiveSources, setShowInactiveSources] = useState(false);
+  const [contactToDeactivate, setContactToDeactivate] = useState<{ id: number; name: string } | null>(null);
 
   const { data: offices, isLoading } = useListOffices();
   const { data: contacts, isLoading: contactsLoading } = useListContacts({ type: "agent" });
@@ -86,6 +91,8 @@ export default function Settings() {
   const updateOffice = useUpdateOffice();
   const deleteOfficeMutation = useDeleteOffice();
   const updateContact = useUpdateContact();
+  const deactivateContactMutation = useDeactivateContact();
+  const reactivateContactMutation = useReactivateContact();
   const createSource = useCreateReferralSource();
   const updateSource = useUpdateReferralSource();
   const deleteSourceMutation = useDeleteReferralSource();
@@ -167,6 +174,28 @@ export default function Settings() {
         toast({ title: "Role updated" });
       },
       onError: () => toast({ title: "Failed to update role", variant: "destructive" }),
+    });
+  }
+
+  function onDeactivateConfirm() {
+    if (!contactToDeactivate) return;
+    deactivateContactMutation.mutate({ id: contactToDeactivate.id }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListContactsQueryKey() });
+        toast({ title: `${contactToDeactivate.name} deactivated` });
+        setContactToDeactivate(null);
+      },
+      onError: () => toast({ title: "Failed to deactivate user", variant: "destructive" }),
+    });
+  }
+
+  function onReactivate(contactId: number, name: string) {
+    reactivateContactMutation.mutate({ id: contactId }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListContactsQueryKey() });
+        toast({ title: `${name} reactivated` });
+      },
+      onError: () => toast({ title: "Failed to reactivate user", variant: "destructive" }),
     });
   }
 
@@ -350,46 +379,78 @@ export default function Settings() {
             </div>
           ) : (
             <ul className="divide-y divide-border">
-              {contacts.map(contact => (
-                <li key={contact.id} className="px-5 py-3 flex items-center gap-3">
-                  <div className="flex items-center justify-center w-7 h-7 rounded-full bg-muted shrink-0">
-                    {contact.role === "admin" ? (
-                      <Shield className="w-3.5 h-3.5 text-purple-600" />
-                    ) : (
-                      <User className="w-3.5 h-3.5 text-blue-600" />
+              {contacts.map(contact => {
+                const isSelf = session?.contactId === contact.id;
+                return (
+                  <li key={contact.id} className={`px-5 py-3 flex items-center gap-3 ${!contact.isActive ? "opacity-60" : ""}`}>
+                    <div className="flex items-center justify-center w-7 h-7 rounded-full bg-muted shrink-0">
+                      {contact.role === "admin" ? (
+                        <Shield className="w-3.5 h-3.5 text-purple-600" />
+                      ) : (
+                        <User className="w-3.5 h-3.5 text-blue-600" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-sm font-medium text-foreground truncate">
+                          {contact.firstName} {contact.lastName}
+                        </p>
+                        {!contact.isActive && (
+                          <Badge variant="outline" className="text-xs text-muted-foreground border-muted-foreground/30 shrink-0">Inactive</Badge>
+                        )}
+                      </div>
+                      {contact.officeName && (
+                        <p className="text-xs text-muted-foreground truncate">{contact.officeName}</p>
+                      )}
+                    </div>
+                    {contact.role && (
+                      <Badge
+                        variant="outline"
+                        className={`text-xs shrink-0 ${ROLE_COLORS[contact.role] ?? ""}`}
+                      >
+                        {ROLE_LABELS[contact.role] ?? contact.role}
+                      </Badge>
                     )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-foreground truncate">
-                      {contact.firstName} {contact.lastName}
-                    </p>
-                    {contact.officeName && (
-                      <p className="text-xs text-muted-foreground truncate">{contact.officeName}</p>
-                    )}
-                  </div>
-                  {contact.role && (
-                    <Badge
-                      variant="outline"
-                      className={`text-xs shrink-0 ${ROLE_COLORS[contact.role] ?? ""}`}
+                    <Select
+                      value={contact.role ?? "__none__"}
+                      onValueChange={val => setRole(contact.id, val === "__none__" ? null : val)}
+                      disabled={!contact.isActive}
                     >
-                      {ROLE_LABELS[contact.role] ?? contact.role}
-                    </Badge>
-                  )}
-                  <Select
-                    value={contact.role ?? "__none__"}
-                    onValueChange={val => setRole(contact.id, val === "__none__" ? null : val)}
-                  >
-                    <SelectTrigger className="h-7 w-28 text-xs shrink-0">
-                      <SelectValue placeholder="No role" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__none__">No role</SelectItem>
-                      <SelectItem value="admin">Admin</SelectItem>
-                      <SelectItem value="agent">Agent</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </li>
-              ))}
+                      <SelectTrigger className="h-7 w-28 text-xs shrink-0">
+                        <SelectValue placeholder="No role" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">No role</SelectItem>
+                        <SelectItem value="admin">Admin</SelectItem>
+                        <SelectItem value="agent">Agent</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {contact.isActive ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0"
+                        title={isSelf ? "You cannot deactivate yourself" : "Deactivate user"}
+                        disabled={isSelf}
+                        onClick={() => setContactToDeactivate({ id: contact.id, name: `${contact.firstName} ${contact.lastName}` })}
+                      >
+                        <UserX className="w-3.5 h-3.5" />
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-7 p-0 text-muted-foreground hover:text-green-600 hover:bg-green-50 shrink-0"
+                        title="Reactivate user"
+                        disabled={reactivateContactMutation.isPending}
+                        onClick={() => onReactivate(contact.id, `${contact.firstName} ${contact.lastName}`)}
+                      >
+                        <UserCheck className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </CardContent>
@@ -664,15 +725,37 @@ export default function Settings() {
       <AlertDialog open={!!deleteSource} onOpenChange={open => { if (!open) setDeleteSource(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete referral source?</AlertDialogTitle>
+            <AlertDialogTitle>Archive referral source?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete "{deleteSource?.name}". Any referrals linked to this source will retain the reference but the source name will no longer resolve.
+              This will archive "{deleteSource?.name}". Any referrals linked to this source will retain the reference but the source will no longer appear in pickers.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={onDeleteSource} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-              Delete
+              Archive
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Deactivate user confirm */}
+      <AlertDialog open={!!contactToDeactivate} onOpenChange={open => { if (!open) setContactToDeactivate(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Deactivate {contactToDeactivate?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This agent will no longer appear in the login picker or referral assignment dropdowns. Their existing referrals and activity history remain intact. You can reactivate them at any time.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={onDeactivateConfirm}
+              disabled={deactivateContactMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deactivateContactMutation.isPending ? "Deactivating…" : "Deactivate"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

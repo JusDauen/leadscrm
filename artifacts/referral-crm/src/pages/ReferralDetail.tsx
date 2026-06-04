@@ -402,7 +402,7 @@ export default function ReferralDetail() {
     query: { queryKey: getListAcceptanceRequestsQueryKey(id) },
   });
 
-  const agents = contacts?.filter(c => c.type === "agent") ?? [];
+  const agents = contacts?.filter(c => c.type === "agent" && c.isActive) ?? [];
   const assignedAgent = referral?.agentId ? (contacts?.find(c => c.id === referral.agentId) ?? null) : null;
   const agentHasPhone = !!(assignedAgent?.phone);
 

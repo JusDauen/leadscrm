@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, ilike, or } from "drizzle-orm";
+import { eq, ilike, or, and } from "drizzle-orm";
 import { db, contactsTable, officesTable } from "@workspace/db";
 import { requireAdmin } from "../middleware/auth";
 import {
@@ -12,6 +12,10 @@ import {
   ListContactsResponse,
   GetContactResponse,
   UpdateContactResponse,
+  DeactivateContactParams,
+  DeactivateContactResponse,
+  ReactivateContactParams,
+  ReactivateContactResponse,
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
@@ -36,8 +40,7 @@ router.get("/contacts", requireAdmin, async (req, res): Promise<void> => {
     return;
   }
 
-  let dbQuery = db.select().from(contactsTable);
-  const conditions: Parameters<typeof dbQuery.where>[0][] = [];
+  const conditions = [];
 
   if (query.data.search) {
     const s = `%${query.data.search}%`;
@@ -53,11 +56,20 @@ router.get("/contacts", requireAdmin, async (req, res): Promise<void> => {
   if (query.data.type) {
     conditions.push(eq(contactsTable.type, query.data.type));
   }
+  if (query.data.isActive !== undefined) {
+    conditions.push(eq(contactsTable.isActive, query.data.isActive));
+  }
+
+  const whereClause = conditions.length === 0
+    ? undefined
+    : conditions.length === 1
+      ? conditions[0]
+      : and(...conditions);
 
   const contacts = await db
     .select()
     .from(contactsTable)
-    .where(conditions.length > 0 ? conditions[0] : undefined)
+    .where(whereClause)
     .orderBy(contactsTable.createdAt);
 
   const serialized = await Promise.all(contacts.map(serializeContact));
@@ -103,6 +115,48 @@ router.get("/contacts/:id", requireAdmin, async (req, res): Promise<void> => {
   }
 
   res.json(GetContactResponse.parse(await serializeContact(contact)));
+});
+
+router.patch("/contacts/:id/deactivate", requireAdmin, async (req, res): Promise<void> => {
+  const params = DeactivateContactParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [contact] = await db
+    .update(contactsTable)
+    .set({ isActive: false, updatedAt: new Date() })
+    .where(eq(contactsTable.id, params.data.id))
+    .returning();
+
+  if (!contact) {
+    res.status(404).json({ error: "Contact not found" });
+    return;
+  }
+
+  res.json(DeactivateContactResponse.parse(await serializeContact(contact)));
+});
+
+router.patch("/contacts/:id/reactivate", requireAdmin, async (req, res): Promise<void> => {
+  const params = ReactivateContactParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [contact] = await db
+    .update(contactsTable)
+    .set({ isActive: true, updatedAt: new Date() })
+    .where(eq(contactsTable.id, params.data.id))
+    .returning();
+
+  if (!contact) {
+    res.status(404).json({ error: "Contact not found" });
+    return;
+  }
+
+  res.json(ReactivateContactResponse.parse(await serializeContact(contact)));
 });
 
 router.patch("/contacts/:id", async (req, res): Promise<void> => {

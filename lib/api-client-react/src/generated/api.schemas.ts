@@ -167,6 +167,7 @@ export interface Contact {
    * @nullable
    */
   role?: ContactRole;
+  isActive: boolean;
   createdAt: string;
   updatedAt?: string;
 }
@@ -1934,6 +1935,7 @@ export const ListOfficesBrand = {
 export type ListContactsParams = {
   search?: string;
   type?: ListContactsType;
+  isActive?: boolean;
 };
 
 export type ListContactsType =

@@ -76,7 +76,7 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   const createReferral = useCreateReferral();
   const { data: contacts } = useListContacts();
   const { data: referralSources } = useListReferralSources();
-  const agents = (contacts ?? []).filter(c => c.type === "agent");
+  const agents = (contacts ?? []).filter(c => c.type === "agent" && c.isActive);
 
   const form = useForm<ReferralFormData>({
     resolver: zodResolver(referralSchema),

@@ -10,4 +10,5 @@ import type { ListContactsType } from "./listContactsType";
 export type ListContactsParams = {
   search?: string;
   type?: ListContactsType;
+  isActive?: boolean;
 };
