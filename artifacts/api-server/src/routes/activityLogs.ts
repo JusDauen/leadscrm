@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, desc } from "drizzle-orm";
-import { db, activityLogsTable, referralsTable, contactsTable } from "@workspace/db";
+import { eq, desc, and } from "drizzle-orm";
+import { db, activityLogsTable, referralsTable, contactsTable, followUpPlansTable, followUpStepsTable } from "@workspace/db";
 import {
   ListActivityLogsParams,
   CreateActivityLogParams,
@@ -134,6 +134,35 @@ router.post("/referrals/:id/advance-stage", async (req, res): Promise<void> => {
   if (stgSession?.role === "agent" && referral.agentId !== stgSession.contactId) {
     res.status(403).json({ error: "Access denied" });
     return;
+  }
+
+  // Checklist gate: if any active plan has steps tagged to the current stage that are not yet done, block advancement
+  const currentStageForCheck = referral.stage ?? "initial contact";
+  const activePlans = await db
+    .select({ id: followUpPlansTable.id })
+    .from(followUpPlansTable)
+    .where(and(
+      eq(followUpPlansTable.referralId, params.data.id),
+      eq(followUpPlansTable.status, "active"),
+    ));
+
+  for (const plan of activePlans) {
+    const stageSteps = await db
+      .select()
+      .from(followUpStepsTable)
+      .where(and(
+        eq(followUpStepsTable.planId, plan.id),
+        eq(followUpStepsTable.pipelineStage, currentStageForCheck),
+      ));
+    const incomplete = stageSteps.filter(s => s.status !== "completed" && s.status !== "skipped");
+    if (incomplete.length > 0) {
+      res.status(422).json({
+        error: "incomplete_checklist",
+        message: `Complete all checklist items for the "${currentStageForCheck}" stage before advancing (${incomplete.length} remaining)`,
+        incompleteCount: incomplete.length,
+      });
+      return;
+    }
   }
 
   // Enforce strict stage transition rules — only one step forward

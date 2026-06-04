@@ -5,6 +5,7 @@
  * Referral CRM API
  * OpenAPI spec version: 0.1.0
  */
+import type { FollowUpStepPipelineStage } from "./followUpStepPipelineStage";
 import type { FollowUpStepStatus } from "./followUpStepStatus";
 
 export interface FollowUpStep {
@@ -15,6 +16,11 @@ export interface FollowUpStep {
   notes?: string | null;
   sortOrder: number;
   status: FollowUpStepStatus;
+  /**
+   * Pipeline stage this step is associated with; null means the step applies to all stages
+   * @nullable
+   */
+  pipelineStage?: FollowUpStepPipelineStage;
   /** @nullable */
   dueDate?: Date | null;
   /** @nullable */
@@ -23,6 +29,11 @@ export interface FollowUpStep {
   emailSentAt?: Date | null;
   /** @nullable */
   completedAt?: Date | null;
+  /**
+   * Contact id of whoever completed this step
+   * @nullable
+   */
+  completedBy?: number | null;
   /** @nullable */
   completionNote?: string | null;
   createdAt: Date;

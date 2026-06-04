@@ -52,12 +52,13 @@ router.post("/plan-templates", async (req, res): Promise<void> => {
 
   if (Array.isArray(steps) && steps.length > 0) {
     await db.insert(planTemplateStepsTable).values(
-      steps.map((s: { title: string; notes?: string; dayOffset?: number }, i: number) => ({
+      steps.map((s: { title: string; notes?: string; dayOffset?: number; pipelineStage?: string }, i: number) => ({
         templateId: t.id,
         title: s.title,
         notes: s.notes ?? null,
         dayOffset: typeof s.dayOffset === "number" ? s.dayOffset : 0,
         sortOrder: i,
+        pipelineStage: s.pipelineStage ?? null,
       }))
     );
   }
@@ -111,6 +112,7 @@ router.post("/plan-templates/:id/assign", async (req, res): Promise<void> => {
           title: s.title,
           notes: s.notes ?? null,
           sortOrder: i,
+          pipelineStage: s.pipelineStage ?? null,
           scheduledSendDate: s.dayOffset >= 0 ? sendDate : null,
           status: "pending" as const,
         };

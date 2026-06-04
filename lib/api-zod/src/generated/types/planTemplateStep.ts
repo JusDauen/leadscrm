@@ -5,6 +5,7 @@
  * Referral CRM API
  * OpenAPI spec version: 0.1.0
  */
+import type { PlanTemplateStepPipelineStage } from "./planTemplateStepPipelineStage";
 
 export interface PlanTemplateStep {
   id: number;
@@ -15,5 +16,10 @@ export interface PlanTemplateStep {
   /** Days after assignment date to auto-send the email reminder */
   dayOffset: number;
   sortOrder: number;
+  /**
+   * Pipeline stage this template step is associated with
+   * @nullable
+   */
+  pipelineStage?: PlanTemplateStepPipelineStage;
   createdAt: Date;
 }

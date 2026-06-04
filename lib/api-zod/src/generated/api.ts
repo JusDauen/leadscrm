@@ -2636,10 +2636,28 @@ export const ListFollowUpPlansResponseItem = zod.object({
       notes: zod.string().nullish(),
       sortOrder: zod.number(),
       status: zod.enum(["pending", "completed", "skipped"]),
+      pipelineStage: zod
+        .union([
+          zod.literal("initial contact"),
+          zod.literal("needs assessment"),
+          zod.literal("showing/meeting scheduled"),
+          zod.literal("under contract"),
+          zod.literal("closed won"),
+          zod.literal("closed dead"),
+          zod.literal(null),
+        ])
+        .nullish()
+        .describe(
+          "Pipeline stage this step is associated with; null means the step applies to all stages",
+        ),
       dueDate: zod.coerce.date().nullish(),
       scheduledSendDate: zod.coerce.date().nullish(),
       emailSentAt: zod.coerce.date().nullish(),
       completedAt: zod.coerce.date().nullish(),
+      completedBy: zod
+        .number()
+        .nullish()
+        .describe("Contact id of whoever completed this step"),
       completionNote: zod.string().nullish(),
       createdAt: zod.coerce.date(),
       updatedAt: zod.coerce.date(),
@@ -2667,6 +2685,16 @@ export const CreateFollowUpPlanBody = zod.object({
       zod.object({
         title: zod.string(),
         notes: zod.string().optional(),
+        pipelineStage: zod
+          .enum([
+            "initial contact",
+            "needs assessment",
+            "showing/meeting scheduled",
+            "under contract",
+            "closed won",
+            "closed dead",
+          ])
+          .optional(),
         dueDate: zod.coerce.date().optional(),
         scheduledSendDate: zod.coerce.date().optional(),
       }),
@@ -2698,10 +2726,28 @@ export const GetFollowUpPlanResponse = zod.object({
       notes: zod.string().nullish(),
       sortOrder: zod.number(),
       status: zod.enum(["pending", "completed", "skipped"]),
+      pipelineStage: zod
+        .union([
+          zod.literal("initial contact"),
+          zod.literal("needs assessment"),
+          zod.literal("showing/meeting scheduled"),
+          zod.literal("under contract"),
+          zod.literal("closed won"),
+          zod.literal("closed dead"),
+          zod.literal(null),
+        ])
+        .nullish()
+        .describe(
+          "Pipeline stage this step is associated with; null means the step applies to all stages",
+        ),
       dueDate: zod.coerce.date().nullish(),
       scheduledSendDate: zod.coerce.date().nullish(),
       emailSentAt: zod.coerce.date().nullish(),
       completedAt: zod.coerce.date().nullish(),
+      completedBy: zod
+        .number()
+        .nullish()
+        .describe("Contact id of whoever completed this step"),
       completionNote: zod.string().nullish(),
       createdAt: zod.coerce.date(),
       updatedAt: zod.coerce.date(),
@@ -2730,6 +2776,16 @@ export const UpdateFollowUpPlanBody = zod.object({
       zod.object({
         title: zod.string(),
         notes: zod.string().optional(),
+        pipelineStage: zod
+          .enum([
+            "initial contact",
+            "needs assessment",
+            "showing/meeting scheduled",
+            "under contract",
+            "closed won",
+            "closed dead",
+          ])
+          .optional(),
         dueDate: zod.coerce.date().optional(),
         scheduledSendDate: zod.coerce.date().optional(),
       }),
@@ -2754,10 +2810,28 @@ export const UpdateFollowUpPlanResponse = zod.object({
       notes: zod.string().nullish(),
       sortOrder: zod.number(),
       status: zod.enum(["pending", "completed", "skipped"]),
+      pipelineStage: zod
+        .union([
+          zod.literal("initial contact"),
+          zod.literal("needs assessment"),
+          zod.literal("showing/meeting scheduled"),
+          zod.literal("under contract"),
+          zod.literal("closed won"),
+          zod.literal("closed dead"),
+          zod.literal(null),
+        ])
+        .nullish()
+        .describe(
+          "Pipeline stage this step is associated with; null means the step applies to all stages",
+        ),
       dueDate: zod.coerce.date().nullish(),
       scheduledSendDate: zod.coerce.date().nullish(),
       emailSentAt: zod.coerce.date().nullish(),
       completedAt: zod.coerce.date().nullish(),
+      completedBy: zod
+        .number()
+        .nullish()
+        .describe("Contact id of whoever completed this step"),
       completionNote: zod.string().nullish(),
       createdAt: zod.coerce.date(),
       updatedAt: zod.coerce.date(),
@@ -2794,10 +2868,28 @@ export const CompleteFollowUpStepResponse = zod.object({
   notes: zod.string().nullish(),
   sortOrder: zod.number(),
   status: zod.enum(["pending", "completed", "skipped"]),
+  pipelineStage: zod
+    .union([
+      zod.literal("initial contact"),
+      zod.literal("needs assessment"),
+      zod.literal("showing/meeting scheduled"),
+      zod.literal("under contract"),
+      zod.literal("closed won"),
+      zod.literal("closed dead"),
+      zod.literal(null),
+    ])
+    .nullish()
+    .describe(
+      "Pipeline stage this step is associated with; null means the step applies to all stages",
+    ),
   dueDate: zod.coerce.date().nullish(),
   scheduledSendDate: zod.coerce.date().nullish(),
   emailSentAt: zod.coerce.date().nullish(),
   completedAt: zod.coerce.date().nullish(),
+  completedBy: zod
+    .number()
+    .nullish()
+    .describe("Contact id of whoever completed this step"),
   completionNote: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
@@ -2817,10 +2909,28 @@ export const UncompleteFollowUpStepResponse = zod.object({
   notes: zod.string().nullish(),
   sortOrder: zod.number(),
   status: zod.enum(["pending", "completed", "skipped"]),
+  pipelineStage: zod
+    .union([
+      zod.literal("initial contact"),
+      zod.literal("needs assessment"),
+      zod.literal("showing/meeting scheduled"),
+      zod.literal("under contract"),
+      zod.literal("closed won"),
+      zod.literal("closed dead"),
+      zod.literal(null),
+    ])
+    .nullish()
+    .describe(
+      "Pipeline stage this step is associated with; null means the step applies to all stages",
+    ),
   dueDate: zod.coerce.date().nullish(),
   scheduledSendDate: zod.coerce.date().nullish(),
   emailSentAt: zod.coerce.date().nullish(),
   completedAt: zod.coerce.date().nullish(),
+  completedBy: zod
+    .number()
+    .nullish()
+    .describe("Contact id of whoever completed this step"),
   completionNote: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
@@ -2845,6 +2955,18 @@ export const ListPlanTemplatesResponseItem = zod.object({
         .number()
         .describe("Days after assignment date to auto-send the email reminder"),
       sortOrder: zod.number(),
+      pipelineStage: zod
+        .union([
+          zod.literal("initial contact"),
+          zod.literal("needs assessment"),
+          zod.literal("showing/meeting scheduled"),
+          zod.literal("under contract"),
+          zod.literal("closed won"),
+          zod.literal("closed dead"),
+          zod.literal(null),
+        ])
+        .nullish()
+        .describe("Pipeline stage this template step is associated with"),
       createdAt: zod.coerce.date(),
     }),
   ),
@@ -2865,6 +2987,16 @@ export const CreatePlanTemplateBody = zod.object({
         title: zod.string(),
         notes: zod.string().optional(),
         dayOffset: zod.number().optional(),
+        pipelineStage: zod
+          .enum([
+            "initial contact",
+            "needs assessment",
+            "showing/meeting scheduled",
+            "under contract",
+            "closed won",
+            "closed dead",
+          ])
+          .optional(),
       }),
     )
     .optional(),
@@ -2893,6 +3025,18 @@ export const GetPlanTemplateResponse = zod.object({
         .number()
         .describe("Days after assignment date to auto-send the email reminder"),
       sortOrder: zod.number(),
+      pipelineStage: zod
+        .union([
+          zod.literal("initial contact"),
+          zod.literal("needs assessment"),
+          zod.literal("showing/meeting scheduled"),
+          zod.literal("under contract"),
+          zod.literal("closed won"),
+          zod.literal("closed dead"),
+          zod.literal(null),
+        ])
+        .nullish()
+        .describe("Pipeline stage this template step is associated with"),
       createdAt: zod.coerce.date(),
     }),
   ),

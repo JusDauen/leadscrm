@@ -3448,6 +3448,10 @@ components:
         status:
           type: string
           enum: [pending, completed, skipped]
+        pipelineStage:
+          type: ["string", "null"]
+          enum: ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead", null]
+          description: Pipeline stage this step is associated with; null means the step applies to all stages
         dueDate:
           type: ["string", "null"]
           format: date-time
@@ -3460,6 +3464,9 @@ components:
         completedAt:
           type: ["string", "null"]
           format: date-time
+        completedBy:
+          type: ["integer", "null"]
+          description: Contact id of whoever completed this step
         completionNote:
           type: ["string", "null"]
         createdAt:
@@ -3527,6 +3534,9 @@ components:
                 type: string
               notes:
                 type: string
+              pipelineStage:
+                type: string
+                enum: ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead"]
               dueDate:
                 type: string
                 format: date-time
@@ -3633,6 +3643,10 @@ components:
           description: Days after assignment date to auto-send the email reminder
         sortOrder:
           type: integer
+        pipelineStage:
+          type: ["string", "null"]
+          enum: ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead", null]
+          description: Pipeline stage this template step is associated with
         createdAt:
           type: string
           format: date-time
@@ -3678,6 +3692,9 @@ components:
                 type: string
               dayOffset:
                 type: integer
+              pipelineStage:
+                type: string
+                enum: ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead"]
 
     AssignPlanTemplateInput:
       type: object

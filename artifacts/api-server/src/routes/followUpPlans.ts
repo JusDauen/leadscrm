@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
-import { db, followUpPlansTable, followUpStepsTable, contactsTable, referralsTable } from "@workspace/db";
+import { db, followUpPlansTable, followUpStepsTable, contactsTable, referralsTable, activityLogsTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
@@ -71,11 +71,12 @@ router.post("/follow-up-plans", async (req, res): Promise<void> => {
 
   if (Array.isArray(steps) && steps.length > 0) {
     await db.insert(followUpStepsTable).values(
-      steps.map((s: { title: string; notes?: string; dueDate?: string; scheduledSendDate?: string }, i: number) => ({
+      steps.map((s: { title: string; notes?: string; pipelineStage?: string; dueDate?: string; scheduledSendDate?: string }, i: number) => ({
         planId: plan.id,
         title: s.title,
         notes: s.notes ?? null,
         sortOrder: i,
+        pipelineStage: s.pipelineStage ?? null,
         dueDate: s.dueDate ? new Date(s.dueDate) : null,
         scheduledSendDate: s.scheduledSendDate ? new Date(s.scheduledSendDate) : null,
         status: "pending",
@@ -110,14 +111,23 @@ router.delete("/follow-up-plans/:id", async (req, res): Promise<void> => {
   res.sendStatus(204);
 });
 
-// Complete a step
+// Complete a step — records completedBy from session and auto-creates an activity log entry
 router.patch("/follow-up-steps/:id/complete", async (req, res): Promise<void> => {
   const id = parseInt(req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const { note } = req.body ?? {};
+
+  const completedBy = req.appSession?.contactId ?? null;
+
   const [step] = await db
     .update(followUpStepsTable)
-    .set({ status: "completed", completedAt: new Date(), updatedAt: new Date(), completionNote: note ?? null })
+    .set({
+      status: "completed",
+      completedAt: new Date(),
+      completedBy,
+      updatedAt: new Date(),
+      completionNote: note ?? null,
+    })
     .where(eq(followUpStepsTable.id, id))
     .returning();
   if (!step) { res.status(404).json({ error: "Step not found" }); return; }
@@ -131,6 +141,33 @@ router.patch("/follow-up-steps/:id/complete", async (req, res): Promise<void> =>
       .where(eq(followUpPlansTable.id, step.planId));
   }
 
+  // Auto-create activity log entry if this plan is linked to a referral
+  const [plan] = await db.select().from(followUpPlansTable).where(eq(followUpPlansTable.id, step.planId));
+  if (plan?.referralId) {
+    let loggedByName: string | null = null;
+    if (completedBy) {
+      const [contact] = await db.select().from(contactsTable).where(eq(contactsTable.id, completedBy));
+      if (contact) loggedByName = `${contact.firstName} ${contact.lastName}`;
+    }
+    const [referral] = await db.select({ agentId: referralsTable.agentId, stage: referralsTable.stage })
+      .from(referralsTable).where(eq(referralsTable.id, plan.referralId));
+
+    if (!loggedByName && referral?.agentId) {
+      const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
+      if (agent) loggedByName = `${agent.firstName} ${agent.lastName}`;
+    }
+
+    await db.insert(activityLogsTable).values({
+      referralId: plan.referralId,
+      contactType: "task",
+      loggedAt: new Date(),
+      note: `Checklist item completed: ${step.title}`,
+      outcome: "Step marked complete",
+      stageAtTime: referral?.stage ?? null,
+      loggedByName,
+    });
+  }
+
   res.json(step);
 });
 
@@ -140,7 +177,7 @@ router.patch("/follow-up-steps/:id/uncomplete", async (req, res): Promise<void> 
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const [step] = await db
     .update(followUpStepsTable)
-    .set({ status: "pending", completedAt: null, updatedAt: new Date() })
+    .set({ status: "pending", completedAt: null, completedBy: null, updatedAt: new Date() })
     .where(eq(followUpStepsTable.id, id))
     .returning();
   if (!step) { res.status(404).json({ error: "Step not found" }); return; }

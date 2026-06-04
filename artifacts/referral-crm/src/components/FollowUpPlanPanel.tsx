@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, ChevronDown, ChevronUp, CheckCircle2, Circle, Trash2, ListChecks, X } from "lucide-react";
+import { Plus, ChevronDown, ChevronUp, CheckCircle2, Circle, Trash2, ListChecks, X, ChevronRight, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +10,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   useListFollowUpPlans,
   getListFollowUpPlansQueryKey,
@@ -17,6 +18,7 @@ import {
   useDeleteFollowUpPlan,
   useCompleteFollowUpStep,
   useUncompleteFollowUpStep,
+  type FollowUpPlanInputStepsItemPipelineStage,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -24,7 +26,19 @@ import { useToast } from "@/hooks/use-toast";
 interface Props {
   referralId?: number;
   contactId?: number;
+  currentStage?: string;
+  nextStage?: string | null;
+  onAdvanceStage?: (nextStage: string) => void;
 }
+
+const STAGE_OPTIONS = [
+  "initial contact",
+  "needs assessment",
+  "showing/meeting scheduled",
+  "under contract",
+  "closed won",
+  "closed dead",
+] as const;
 
 const planSchema = z.object({
   title: z.string().min(1, "Required"),
@@ -32,18 +46,24 @@ const planSchema = z.object({
 });
 type PlanFormData = z.infer<typeof planSchema>;
 
+const stepSchema = z.object({
+  title: z.string().min(1, "Required"),
+  pipelineStage: z.string().optional(),
+});
+
 const statusConfig: Record<string, { label: string; cls: string }> = {
   active: { label: "Active", cls: "bg-blue-100 text-blue-700" },
   completed: { label: "Completed", cls: "bg-green-100 text-green-700" },
   cancelled: { label: "Cancelled", cls: "bg-gray-100 text-gray-500" },
 };
 
-export function FollowUpPlanPanel({ referralId, contactId }: Props) {
+export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextStage, onAdvanceStage }: Props) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  const [steps, setSteps] = useState<{ title: string }[]>([{ title: "" }]);
+  const [steps, setSteps] = useState<{ title: string; pipelineStage: string }[]>([{ title: "", pipelineStage: "" }]);
+  const [plansCollapsed, setPlansCollapsed] = useState(false);
 
   const queryParams = {
     ...(referralId ? { referralId } : {}),
@@ -62,6 +82,17 @@ export function FollowUpPlanPanel({ referralId, contactId }: Props) {
     defaultValues: { title: "", description: "" },
   });
 
+  // Collect all steps tagged to the current stage from active plans
+  const stageSteps = (plans ?? [])
+    .filter(p => p.status === "active")
+    .flatMap(p => p.steps.filter(s => s.pipelineStage === currentStage));
+
+  const completedCount = stageSteps.filter(s => s.status === "completed" || s.status === "skipped").length;
+  const allStageStepsDone = stageSteps.length === 0 || completedCount === stageSteps.length;
+
+  // Whether there are any stage-tagged steps at all across any stage
+  const hasAnyStagedSteps = (plans ?? []).some(p => p.steps.some(s => s.pipelineStage));
+
   function toggleExpand(id: number) {
     setExpanded(prev => {
       const next = new Set(prev);
@@ -71,15 +102,15 @@ export function FollowUpPlanPanel({ referralId, contactId }: Props) {
   }
 
   function addStep() {
-    setSteps(s => [...s, { title: "" }]);
+    setSteps(s => [...s, { title: "", pipelineStage: "" }]);
   }
 
   function removeStep(i: number) {
     setSteps(s => s.filter((_, idx) => idx !== i));
   }
 
-  function updateStep(i: number, value: string) {
-    setSteps(s => s.map((st, idx) => idx === i ? { title: value } : st));
+  function updateStep(i: number, field: "title" | "pipelineStage", value: string) {
+    setSteps(s => s.map((st, idx) => idx === i ? { ...st, [field]: value } : st));
   }
 
   function onSubmit(data: PlanFormData) {
@@ -89,14 +120,17 @@ export function FollowUpPlanPanel({ referralId, contactId }: Props) {
         ...data,
         ...(referralId ? { referralId } : {}),
         ...(contactId ? { contactId } : {}),
-        steps: validSteps.map(s => ({ title: s.title.trim() })),
+        steps: validSteps.map(s => ({
+          title: s.title.trim(),
+          ...(s.pipelineStage ? { pipelineStage: s.pipelineStage as FollowUpPlanInputStepsItemPipelineStage } : {}),
+        })),
       }
     }, {
       onSuccess: (plan) => {
         queryClient.invalidateQueries({ queryKey: qKey });
         toast({ title: "Follow-up plan created" });
         form.reset();
-        setSteps([{ title: "" }]);
+        setSteps([{ title: "", pipelineStage: "" }]);
         setCreateOpen(false);
         setExpanded(prev => new Set([...prev, plan.id]));
       },
@@ -113,17 +147,24 @@ export function FollowUpPlanPanel({ referralId, contactId }: Props) {
     });
   }
 
-  function handleToggleStep(stepId: number, currentStatus: string) {
+  function handleToggleStep(stepId: number, currentStatus: string, planId?: number) {
     if (currentStatus === "completed") {
       uncompleteStep.mutate({ id: stepId }, {
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: qKey }),
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: qKey });
+        },
       });
     } else {
       completeStep.mutate({ id: stepId, data: {} }, {
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: qKey }),
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: qKey });
+        },
+        onError: () => toast({ title: "Failed to complete step", variant: "destructive" }),
       });
     }
   }
+
+  const isTerminalStage = currentStage === "closed won" || currentStage === "closed dead";
 
   return (
     <Card>
@@ -140,99 +181,187 @@ export function FollowUpPlanPanel({ referralId, contactId }: Props) {
       <CardContent className="p-0">
         {isLoading ? (
           <p className="px-5 py-3 text-sm text-muted-foreground">Loading...</p>
-        ) : !plans?.length ? (
-          <p className="px-5 py-4 text-sm text-muted-foreground">No follow-up plans yet</p>
         ) : (
-          <ul className="divide-y divide-border">
-            {plans.map(plan => {
-              const isExpanded = expanded.has(plan.id);
-              const pct = plan.totalSteps > 0 ? Math.round((plan.completedSteps / plan.totalSteps) * 100) : 0;
-              const cfg = statusConfig[plan.status] ?? statusConfig.active;
+          <>
+            {/* ── Stage Checklist ── */}
+            {currentStage && referralId && !isTerminalStage && stageSteps.length > 0 && (
+              <div className="px-5 py-4 border-b border-border bg-muted/30">
+                <div className="flex items-center justify-between mb-2.5">
+                  <p className="text-xs font-semibold text-foreground uppercase tracking-wide flex items-center gap-1.5">
+                    <ListChecks className="w-3.5 h-3.5 text-primary" />
+                    Stage checklist
+                  </p>
+                  <span className={`text-xs font-medium px-1.5 py-0.5 rounded-full ${allStageStepsDone ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
+                    {completedCount}/{stageSteps.length} done
+                  </span>
+                </div>
+                <ul className="space-y-2 mb-3">
+                  {stageSteps.map(step => (
+                    <li key={step.id} className="flex items-start gap-2.5">
+                      <button
+                        className={`mt-0.5 shrink-0 transition-colors ${step.status === "completed" ? "text-green-600 hover:text-green-700" : "text-muted-foreground hover:text-primary"}`}
+                        onClick={() => handleToggleStep(step.id, step.status)}
+                        title={step.status === "completed" ? "Mark incomplete" : "Mark complete"}
+                      >
+                        {step.status === "completed"
+                          ? <CheckCircle2 className="w-4 h-4" />
+                          : <Circle className="w-4 h-4" />
+                        }
+                      </button>
+                      <p className={`text-sm leading-tight ${step.status === "completed" ? "line-through text-muted-foreground" : "text-foreground"}`}>
+                        {step.title}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                {nextStage && onAdvanceStage && (
+                  <Button
+                    size="sm"
+                    className="w-full gap-1.5"
+                    variant={allStageStepsDone ? "default" : "outline"}
+                    disabled={!allStageStepsDone}
+                    onClick={() => onAdvanceStage(nextStage)}
+                  >
+                    {allStageStepsDone ? (
+                      <>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                        Advance to &ldquo;{nextStage}&rdquo;
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="w-3.5 h-3.5" />
+                        {stageSteps.length - completedCount} item{stageSteps.length - completedCount !== 1 ? "s" : ""} left before advancing
+                      </>
+                    )}
+                  </Button>
+                )}
+              </div>
+            )}
 
-              return (
-                <li key={plan.id} className="px-5 py-3">
-                  {/* Plan header row */}
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => toggleExpand(plan.id)}
-                      className="flex-1 flex items-center gap-2 text-left min-w-0"
-                    >
-                      {isExpanded
-                        ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                        : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                      }
-                      <span className={`text-sm font-medium ${plan.status === "completed" ? "line-through text-muted-foreground" : "text-foreground"}`}>
-                        {plan.title}
-                      </span>
-                      <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium shrink-0 ${cfg.cls}`}>
-                        {cfg.label}
-                      </span>
-                    </button>
-                    <span className="text-xs text-muted-foreground shrink-0">
-                      {plan.completedSteps}/{plan.totalSteps}
-                    </span>
-                    <Button
-                      size="sm" variant="ghost"
-                      className="h-6 w-6 p-0 text-muted-foreground hover:text-red-600 shrink-0"
-                      onClick={() => handleDeletePlan(plan.id)}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                  </div>
+            {/* No checklist items for this stage but plans exist */}
+            {currentStage && referralId && !isTerminalStage && stageSteps.length === 0 && hasAnyStagedSteps && nextStage && onAdvanceStage && (
+              <div className="px-5 py-3 border-b border-border bg-muted/20">
+                <p className="text-xs text-muted-foreground mb-2">No checklist items for &ldquo;{currentStage}&rdquo; — you can advance freely.</p>
+                <Button size="sm" variant="outline" className="w-full gap-1.5" onClick={() => onAdvanceStage(nextStage)}>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                  Advance to &ldquo;{nextStage}&rdquo;
+                </Button>
+              </div>
+            )}
 
-                  {/* Progress bar */}
-                  {plan.totalSteps > 0 && (
-                    <div className="mt-2 h-1.5 bg-muted rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all ${plan.status === "completed" ? "bg-green-500" : "bg-primary"}`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  )}
+            {/* ── Plan List ── */}
+            {(plans?.length ?? 0) > 0 && (
+              <div>
+                <button
+                  className="w-full flex items-center justify-between px-5 py-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                  onClick={() => setPlansCollapsed(v => !v)}
+                >
+                  <span className="font-medium">All plans ({plans?.length})</span>
+                  {plansCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+                </button>
+                {!plansCollapsed && (
+                  <ul className="divide-y divide-border">
+                    {plans?.map(plan => {
+                      const isExpanded = expanded.has(plan.id);
+                      const pct = plan.totalSteps > 0 ? Math.round((plan.completedSteps / plan.totalSteps) * 100) : 0;
+                      const cfg = statusConfig[plan.status] ?? statusConfig.active;
 
-                  {/* Steps (expanded) */}
-                  {isExpanded && (
-                    <ul className="mt-3 space-y-2">
-                      {plan.description && (
-                        <p className="text-xs text-muted-foreground mb-2 ml-1">{plan.description}</p>
-                      )}
-                      {plan.steps.length === 0 && (
-                        <p className="text-xs text-muted-foreground ml-1">No steps defined</p>
-                      )}
-                      {plan.steps.map((step, i) => (
-                        <li key={step.id} className="flex items-start gap-2.5">
-                          <button
-                            className={`mt-0.5 shrink-0 transition-colors ${step.status === "completed" ? "text-green-600" : "text-muted-foreground hover:text-primary"}`}
-                            onClick={() => handleToggleStep(step.id, step.status)}
-                            title={step.status === "completed" ? "Mark incomplete" : "Mark complete"}
-                          >
-                            {step.status === "completed"
-                              ? <CheckCircle2 className="w-4 h-4" />
-                              : <Circle className="w-4 h-4" />
-                            }
-                          </button>
-                          <div className="flex-1 min-w-0">
-                            <p className={`text-sm ${step.status === "completed" ? "line-through text-muted-foreground" : "text-foreground"}`}>
-                              <span className="text-muted-foreground text-xs mr-1">{i + 1}.</span>
-                              {step.title}
-                            </p>
-                            {step.notes && (
-                              <p className="text-xs text-muted-foreground mt-0.5">{step.notes}</p>
-                            )}
+                      return (
+                        <li key={plan.id} className="px-5 py-3">
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => toggleExpand(plan.id)}
+                              className="flex-1 flex items-center gap-2 text-left min-w-0"
+                            >
+                              {isExpanded
+                                ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                                : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                              }
+                              <span className={`text-sm font-medium ${plan.status === "completed" ? "line-through text-muted-foreground" : "text-foreground"}`}>
+                                {plan.title}
+                              </span>
+                              <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium shrink-0 ${cfg.cls}`}>
+                                {cfg.label}
+                              </span>
+                            </button>
+                            <span className="text-xs text-muted-foreground shrink-0">
+                              {plan.completedSteps}/{plan.totalSteps}
+                            </span>
+                            <Button
+                              size="sm" variant="ghost"
+                              className="h-6 w-6 p-0 text-muted-foreground hover:text-red-600 shrink-0"
+                              onClick={() => handleDeletePlan(plan.id)}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
                           </div>
+
+                          {plan.totalSteps > 0 && (
+                            <div className="mt-2 h-1.5 bg-muted rounded-full overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all ${plan.status === "completed" ? "bg-green-500" : "bg-primary"}`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          )}
+
+                          {isExpanded && (
+                            <ul className="mt-3 space-y-2">
+                              {plan.description && (
+                                <p className="text-xs text-muted-foreground mb-2 ml-1">{plan.description}</p>
+                              )}
+                              {plan.steps.length === 0 && (
+                                <p className="text-xs text-muted-foreground ml-1">No steps defined</p>
+                              )}
+                              {plan.steps.map((step, i) => (
+                                <li key={step.id} className="flex items-start gap-2.5">
+                                  <button
+                                    className={`mt-0.5 shrink-0 transition-colors ${step.status === "completed" ? "text-green-600" : "text-muted-foreground hover:text-primary"}`}
+                                    onClick={() => handleToggleStep(step.id, step.status)}
+                                    title={step.status === "completed" ? "Mark incomplete" : "Mark complete"}
+                                  >
+                                    {step.status === "completed"
+                                      ? <CheckCircle2 className="w-4 h-4" />
+                                      : <Circle className="w-4 h-4" />
+                                    }
+                                  </button>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex items-start gap-1.5">
+                                      <p className={`text-sm flex-1 ${step.status === "completed" ? "line-through text-muted-foreground" : "text-foreground"}`}>
+                                        <span className="text-muted-foreground text-xs mr-1">{i + 1}.</span>
+                                        {step.title}
+                                      </p>
+                                      {step.pipelineStage && (
+                                        <Badge variant="outline" className="text-[10px] py-0 h-4 shrink-0">
+                                          {step.pipelineStage}
+                                        </Badge>
+                                      )}
+                                    </div>
+                                    {step.notes && (
+                                      <p className="text-xs text-muted-foreground mt-0.5">{step.notes}</p>
+                                    )}
+                                  </div>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                         </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            {!plans?.length && (
+              <p className="px-5 py-4 text-sm text-muted-foreground">No follow-up plans yet</p>
+            )}
+          </>
         )}
       </CardContent>
 
       {/* Create Plan Dialog */}
-      <Dialog open={createOpen} onOpenChange={open => { setCreateOpen(open); if (!open) { form.reset(); setSteps([{ title: "" }]); }}}>
+      <Dialog open={createOpen} onOpenChange={open => { setCreateOpen(open); if (!open) { form.reset(); setSteps([{ title: "", pipelineStage: "" }]); }}}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>New Follow-up Plan</DialogTitle></DialogHeader>
           <Form {...form}>
@@ -263,10 +392,21 @@ export function FollowUpPlanPanel({ referralId, contactId }: Props) {
                       <span className="text-xs text-muted-foreground w-4 shrink-0">{i + 1}.</span>
                       <Input
                         value={step.title}
-                        onChange={e => updateStep(i, e.target.value)}
+                        onChange={e => updateStep(i, "title", e.target.value)}
                         placeholder={`Step ${i + 1}`}
-                        className="h-8 text-sm"
+                        className="h-8 text-sm flex-1"
                       />
+                      <Select value={step.pipelineStage || "none"} onValueChange={v => updateStep(i, "pipelineStage", v === "none" ? "" : v)}>
+                        <SelectTrigger className="h-8 w-36 text-xs shrink-0">
+                          <SelectValue placeholder="Any stage" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Any stage</SelectItem>
+                          {STAGE_OPTIONS.map(s => (
+                            <SelectItem key={s} value={s}>{s}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       {steps.length > 1 && (
                         <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0 shrink-0" onClick={() => removeStep(i)}>
                           <X className="w-3.5 h-3.5" />

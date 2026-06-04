@@ -1829,7 +1829,18 @@ export default function ReferralDetail() {
         </CardContent>
       </Card>
 
-      <FollowUpPlanPanel referralId={id} />
+      <FollowUpPlanPanel
+        referralId={id}
+        currentStage={referral?.stage ?? undefined}
+        nextStage={(() => {
+          const idx = STAGE_ORDER.indexOf(referral?.stage as Stage);
+          return idx >= 0 && idx < STAGE_ORDER.length - 1 ? STAGE_ORDER[idx + 1] : null;
+        })()}
+        onAdvanceStage={(nextStage) => {
+          logActivityForm.setValue("nextStage", nextStage as Stage);
+          setLogActivityOpen(true);
+        }}
+      />
 
       {/* Log Activity modal */}
       <Dialog open={logActivityOpen} onOpenChange={setLogActivityOpen}>

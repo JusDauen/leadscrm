@@ -1636,6 +1636,23 @@ export const FollowUpStepStatus = {
   skipped: "skipped",
 } as const;
 
+/**
+ * Pipeline stage this step is associated with; null means the step applies to all stages
+ * @nullable
+ */
+export type FollowUpStepPipelineStage =
+  | (typeof FollowUpStepPipelineStage)[keyof typeof FollowUpStepPipelineStage]
+  | null;
+
+export const FollowUpStepPipelineStage = {
+  initial_contact: "initial contact",
+  needs_assessment: "needs assessment",
+  "showing/meeting_scheduled": "showing/meeting scheduled",
+  under_contract: "under contract",
+  closed_won: "closed won",
+  closed_dead: "closed dead",
+} as const;
+
 export interface FollowUpStep {
   id: number;
   planId: number;
@@ -1644,6 +1661,11 @@ export interface FollowUpStep {
   notes?: string | null;
   sortOrder: number;
   status: FollowUpStepStatus;
+  /**
+   * Pipeline stage this step is associated with; null means the step applies to all stages
+   * @nullable
+   */
+  pipelineStage?: FollowUpStepPipelineStage;
   /** @nullable */
   dueDate?: string | null;
   /** @nullable */
@@ -1652,6 +1674,11 @@ export interface FollowUpStep {
   emailSentAt?: string | null;
   /** @nullable */
   completedAt?: string | null;
+  /**
+   * Contact id of whoever completed this step
+   * @nullable
+   */
+  completedBy?: number | null;
   /** @nullable */
   completionNote?: string | null;
   createdAt: string;
@@ -1688,9 +1715,22 @@ export interface FollowUpPlan {
   updatedAt: string;
 }
 
+export type FollowUpPlanInputStepsItemPipelineStage =
+  (typeof FollowUpPlanInputStepsItemPipelineStage)[keyof typeof FollowUpPlanInputStepsItemPipelineStage];
+
+export const FollowUpPlanInputStepsItemPipelineStage = {
+  initial_contact: "initial contact",
+  needs_assessment: "needs assessment",
+  "showing/meeting_scheduled": "showing/meeting scheduled",
+  under_contract: "under contract",
+  closed_won: "closed won",
+  closed_dead: "closed dead",
+} as const;
+
 export type FollowUpPlanInputStepsItem = {
   title: string;
   notes?: string;
+  pipelineStage?: FollowUpPlanInputStepsItemPipelineStage;
   dueDate?: string;
   scheduledSendDate?: string;
 };
@@ -1790,6 +1830,23 @@ export interface AgentUpdate {
   createdAt: string;
 }
 
+/**
+ * Pipeline stage this template step is associated with
+ * @nullable
+ */
+export type PlanTemplateStepPipelineStage =
+  | (typeof PlanTemplateStepPipelineStage)[keyof typeof PlanTemplateStepPipelineStage]
+  | null;
+
+export const PlanTemplateStepPipelineStage = {
+  initial_contact: "initial contact",
+  needs_assessment: "needs assessment",
+  "showing/meeting_scheduled": "showing/meeting scheduled",
+  under_contract: "under contract",
+  closed_won: "closed won",
+  closed_dead: "closed dead",
+} as const;
+
 export interface PlanTemplateStep {
   id: number;
   templateId: number;
@@ -1799,6 +1856,11 @@ export interface PlanTemplateStep {
   /** Days after assignment date to auto-send the email reminder */
   dayOffset: number;
   sortOrder: number;
+  /**
+   * Pipeline stage this template step is associated with
+   * @nullable
+   */
+  pipelineStage?: PlanTemplateStepPipelineStage;
   createdAt: string;
 }
 
@@ -1812,10 +1874,23 @@ export interface PlanTemplate {
   steps: PlanTemplateStep[];
 }
 
+export type PlanTemplateInputStepsItemPipelineStage =
+  (typeof PlanTemplateInputStepsItemPipelineStage)[keyof typeof PlanTemplateInputStepsItemPipelineStage];
+
+export const PlanTemplateInputStepsItemPipelineStage = {
+  initial_contact: "initial contact",
+  needs_assessment: "needs assessment",
+  "showing/meeting_scheduled": "showing/meeting scheduled",
+  under_contract: "under contract",
+  closed_won: "closed won",
+  closed_dead: "closed dead",
+} as const;
+
 export type PlanTemplateInputStepsItem = {
   title: string;
   notes?: string;
   dayOffset?: number;
+  pipelineStage?: PlanTemplateInputStepsItemPipelineStage;
 };
 
 export interface PlanTemplateInput {

@@ -30,6 +30,7 @@ import {
   useCreatePlanTemplate,
   useDeletePlanTemplate,
   useAssignPlanTemplate,
+  type PlanTemplateInputStepsItemPipelineStage,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -74,7 +75,7 @@ export default function FollowUpPlans() {
 
   // Template state
   const [createTemplateOpen, setCreateTemplateOpen] = useState(false);
-  const [templateSteps, setTemplateSteps] = useState<{ title: string; dayOffset: string }[]>([{ title: "", dayOffset: "0" }]);
+  const [templateSteps, setTemplateSteps] = useState<{ title: string; dayOffset: string; pipelineStage: string }[]>([{ title: "", dayOffset: "0", pipelineStage: "" }]);
   const [assignDialog, setAssignDialog] = useState<{ templateId: number; templateTitle: string } | null>(null);
   const [assignContactId, setAssignContactId] = useState("none");
   const [assignReferralId, setAssignReferralId] = useState("none");
@@ -206,9 +207,9 @@ export default function FollowUpPlans() {
   }
 
   // ── Templates ──
-  function addTemplateStep() { setTemplateSteps(s => [...s, { title: "", dayOffset: "0" }]); }
+  function addTemplateStep() { setTemplateSteps(s => [...s, { title: "", dayOffset: "0", pipelineStage: "" }]); }
   function removeTemplateStep(i: number) { setTemplateSteps(s => s.filter((_, idx) => idx !== i)); }
-  function updateTemplateStep(i: number, field: "title" | "dayOffset", value: string) {
+  function updateTemplateStep(i: number, field: "title" | "dayOffset" | "pipelineStage", value: string) {
     setTemplateSteps(s => s.map((st, idx) => idx === i ? { ...st, [field]: value } : st));
   }
 
@@ -221,6 +222,7 @@ export default function FollowUpPlans() {
         steps: validSteps.map(s => ({
           title: s.title.trim(),
           dayOffset: parseInt(s.dayOffset, 10) || 0,
+          ...(s.pipelineStage ? { pipelineStage: s.pipelineStage as PlanTemplateInputStepsItemPipelineStage } : {}),
         })),
       }
     }, {
@@ -228,7 +230,7 @@ export default function FollowUpPlans() {
         queryClient.invalidateQueries({ queryKey: tKey });
         toast({ title: "Template created" });
         templateForm.reset();
-        setTemplateSteps([{ title: "", dayOffset: "0" }]);
+        setTemplateSteps([{ title: "", dayOffset: "0", pipelineStage: "" }]);
         setCreateTemplateOpen(false);
       },
       onError: () => toast({ title: "Failed to create template", variant: "destructive" }),
@@ -747,7 +749,7 @@ export default function FollowUpPlans() {
       </Dialog>
 
       {/* ── Create template dialog ── */}
-      <Dialog open={createTemplateOpen} onOpenChange={open => { setCreateTemplateOpen(open); if (!open) { templateForm.reset(); setTemplateSteps([{ title: "", dayOffset: "0" }]); }}}>
+      <Dialog open={createTemplateOpen} onOpenChange={open => { setCreateTemplateOpen(open); if (!open) { templateForm.reset(); setTemplateSteps([{ title: "", dayOffset: "0", pipelineStage: "" }]); }}}>
         <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>New Plan Template</DialogTitle></DialogHeader>
           <Form {...templateForm}>
@@ -805,6 +807,26 @@ export default function FollowUpPlans() {
                           placeholder="0"
                         />
                         <span className="text-xs text-muted-foreground/60">after assignment</span>
+                      </div>
+                      <div className="flex items-center gap-2 pl-7">
+                        <span className="text-xs text-muted-foreground whitespace-nowrap">Pipeline stage</span>
+                        <Select
+                          value={step.pipelineStage || "none"}
+                          onValueChange={v => updateTemplateStep(i, "pipelineStage", v === "none" ? "" : v)}
+                        >
+                          <SelectTrigger className="h-7 text-xs flex-1">
+                            <SelectValue placeholder="Any stage" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Any stage</SelectItem>
+                            <SelectItem value="initial contact">Initial contact</SelectItem>
+                            <SelectItem value="needs assessment">Needs assessment</SelectItem>
+                            <SelectItem value="showing/meeting scheduled">Showing / meeting scheduled</SelectItem>
+                            <SelectItem value="under contract">Under contract</SelectItem>
+                            <SelectItem value="closed won">Closed won</SelectItem>
+                            <SelectItem value="closed dead">Closed dead</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
                     </div>
                   ))}

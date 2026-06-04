@@ -5,10 +5,12 @@
  * Referral CRM API
  * OpenAPI spec version: 0.1.0
  */
+import type { FollowUpPlanInputStepsItemPipelineStage } from "./followUpPlanInputStepsItemPipelineStage";
 
 export type FollowUpPlanInputStepsItem = {
   title: string;
   notes?: string;
+  pipelineStage?: FollowUpPlanInputStepsItemPipelineStage;
   dueDate?: Date;
   scheduledSendDate?: Date;
 };

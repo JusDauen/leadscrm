@@ -21,10 +21,12 @@ export const followUpStepsTable = pgTable("follow_up_steps", {
   notes: text("notes"),
   sortOrder: integer("sort_order").notNull().default(0),
   status: text("status").notNull().default("pending"),
+  pipelineStage: text("pipeline_stage"),
   dueDate: timestamp("due_date"),
   scheduledSendDate: timestamp("scheduled_send_date"),
   emailSentAt: timestamp("email_sent_at"),
   completedAt: timestamp("completed_at"),
+  completedBy: integer("completed_by"),
   completionNote: text("completion_note"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -48,6 +50,7 @@ export const planTemplateStepsTable = pgTable("plan_template_steps", {
   notes: text("notes"),
   dayOffset: integer("day_offset").notNull().default(0),
   sortOrder: integer("sort_order").notNull().default(0),
+  pipelineStage: text("pipeline_stage"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
