@@ -97,7 +97,12 @@ export function Sidebar() {
   const [location, setLocation] = useLocation();
   const { session } = useSession();
   const [bellOpen, setBellOpen] = useState(false);
-  const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
+  const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => {
+    try {
+      const stored = sessionStorage.getItem("dismissedAlertIds");
+      return stored ? new Set<string>(JSON.parse(stored) as string[]) : new Set<string>();
+    } catch { return new Set<string>(); }
+  });
 
   const { data: notifCount } = useGetNotificationUnreadCount(
     undefined,
@@ -119,7 +124,11 @@ export function Sidebar() {
   const totalBadge = pendingCount + totalAlertCount;
 
   function dismiss(id: string) {
-    setDismissedIds(prev => new Set([...prev, id]));
+    setDismissedIds(prev => {
+      const next = new Set([...prev, id]);
+      try { sessionStorage.setItem("dismissedAlertIds", JSON.stringify([...next])); } catch { /* ignore */ }
+      return next;
+    });
   }
 
   function logout() {

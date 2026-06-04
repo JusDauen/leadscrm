@@ -16,7 +16,8 @@ import {
 
 const router: IRouter = Router();
 
-router.get("/communications", requireAdmin, async (req, res): Promise<void> => {
+router.get("/communications", async (req, res): Promise<void> => {
+  const session = req.appSession!;
   const query = ListCommunicationsQueryParams.safeParse(req.query);
   if (!query.success) {
     res.status(400).json({ error: query.error.message });
@@ -24,9 +25,34 @@ router.get("/communications", requireAdmin, async (req, res): Promise<void> => {
   }
 
   const whereConditions = [];
-  if (query.data.contactId) whereConditions.push(eq(communicationsTable.contactId, query.data.contactId));
-  if (query.data.referralId) whereConditions.push(eq(communicationsTable.referralId, query.data.referralId));
   if (query.data.type) whereConditions.push(eq(communicationsTable.type, query.data.type));
+
+  if (session.role === "agent" && session.contactId) {
+    // Scope to communications linked to this agent's referrals
+    const ownRefs = await db
+      .select({ id: referralsTable.id })
+      .from(referralsTable)
+      .where(eq(referralsTable.agentId, session.contactId));
+    const ownReferralIds = ownRefs.map(r => r.id);
+
+    // If a specific referralId is requested, validate it belongs to agent
+    if (query.data.referralId) {
+      if (!ownReferralIds.includes(query.data.referralId)) {
+        res.json([]);
+        return;
+      }
+      whereConditions.push(eq(communicationsTable.referralId, query.data.referralId));
+    } else if (ownReferralIds.length > 0) {
+      whereConditions.push(inArray(communicationsTable.referralId, ownReferralIds));
+    } else {
+      res.json([]);
+      return;
+    }
+    if (query.data.contactId) whereConditions.push(eq(communicationsTable.contactId, query.data.contactId));
+  } else {
+    if (query.data.contactId) whereConditions.push(eq(communicationsTable.contactId, query.data.contactId));
+    if (query.data.referralId) whereConditions.push(eq(communicationsTable.referralId, query.data.referralId));
+  }
 
   const rawComms = await db
     .select()
@@ -63,7 +89,8 @@ router.post("/communications", requireAdmin, async (req, res): Promise<void> => 
   }));
 });
 
-router.get("/communications/:id", requireAdmin, async (req, res): Promise<void> => {
+router.get("/communications/:id", async (req, res): Promise<void> => {
+  const session = req.appSession!;
   const params = GetCommunicationParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -75,6 +102,15 @@ router.get("/communications/:id", requireAdmin, async (req, res): Promise<void> 
   if (!comm) {
     res.status(404).json({ error: "Communication not found" });
     return;
+  }
+
+  // Agent ownership check: agents can only read comms for their own referrals
+  if (session.role === "agent" && session.contactId && comm.referralId) {
+    const [ref] = await db.select({ agentId: referralsTable.agentId }).from(referralsTable).where(eq(referralsTable.id, comm.referralId));
+    if (!ref || ref.agentId !== session.contactId) {
+      res.status(403).json({ error: "Access denied" });
+      return;
+    }
   }
 
   const [contact] = await db.select().from(contactsTable).where(eq(contactsTable.id, comm.contactId));

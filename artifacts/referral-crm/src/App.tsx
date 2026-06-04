@@ -31,7 +31,7 @@ const queryClient = new QueryClient({
   },
 });
 
-const AGENT_FORBIDDEN_PATHS = ["/contacts", "/finances", "/reports", "/settings"];
+const AGENT_FORBIDDEN_PATHS = ["/contacts", "/finances", "/reports", "/settings", "/follow-up-plans"];
 
 function SessionGuard({ children }: { children: React.ReactNode }) {
   const { session, loading } = useSession();

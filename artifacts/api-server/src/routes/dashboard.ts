@@ -11,7 +11,22 @@ import { requireAdmin } from "../middleware/auth";
 
 const router: IRouter = Router();
 
-router.get("/dashboard/summary", requireAdmin, async (_req, res): Promise<void> => {
+router.get("/dashboard/summary", async (req, res): Promise<void> => {
+  const session = req.appSession!;
+
+  if (session.role === "agent" && session.contactId) {
+    // Scoped to agent's own referrals only
+    const agentRefs = await db
+      .select({ status: referralsTable.status, dealValue: referralsTable.dealValue })
+      .from(referralsTable)
+      .where(eq(referralsTable.agentId, session.contactId));
+    const total = agentRefs.length;
+    const active = agentRefs.filter(r => r.status === "active").length;
+    const dealValue = agentRefs.reduce((s, r) => s + (r.dealValue ? parseFloat(r.dealValue) : 0), 0);
+    res.json(GetDashboardSummaryResponse.parse({ totalReferrals: total, activeReferrals: active, totalContacts: 0, totalFeesOwed: 0, totalFeesPaid: 0, totalDealValue: dealValue, overdueFeesCount: 0 }));
+    return;
+  }
+
   const [totalReferrals] = await db.select({ count: count() }).from(referralsTable);
   const [activeReferrals] = await db.select({ count: count() }).from(referralsTable).where(eq(referralsTable.status, "active"));
   const [totalContacts] = await db.select({ count: count() }).from(contactsTable);
@@ -43,10 +58,16 @@ router.get("/dashboard/summary", requireAdmin, async (_req, res): Promise<void> 
   }));
 });
 
-router.get("/dashboard/recent-activity", requireAdmin, async (_req, res): Promise<void> => {
+router.get("/dashboard/recent-activity", async (req, res): Promise<void> => {
+  const session = req.appSession!;
+  const agentFilter = (session.role === "agent" && session.contactId)
+    ? eq(referralsTable.agentId, session.contactId)
+    : undefined;
+
   const recentReferrals = await db
     .select({ id: referralsTable.id, title: referralsTable.title, status: referralsTable.status, createdAt: referralsTable.createdAt })
     .from(referralsTable)
+    .where(agentFilter)
     .orderBy(referralsTable.createdAt)
     .limit(5);
 
@@ -131,8 +152,14 @@ router.get("/dashboard/referral-pipeline", requireAdmin, async (_req, res): Prom
 });
 
 // ---- Pipeline view ----
-router.get("/dashboard/pipeline", requireAdmin, async (req, res): Promise<void> => {
+router.get("/dashboard/pipeline", async (req, res): Promise<void> => {
+  const session = req.appSession!;
   const { stage, agentId, officeId, brand, leadSource, dateFrom, dateTo } = req.query;
+
+  // Agents are always scoped to their own referrals
+  if (session.role === "agent" && session.contactId) {
+    req.query.agentId = String(session.contactId);
+  }
 
   const allReferrals = await db
     .select({
@@ -301,7 +328,20 @@ router.get("/dashboard/office-rollup", requireAdmin, async (_req, res): Promise<
 });
 
 // ---- Activity feed ----
-router.get("/dashboard/activity-feed", requireAdmin, async (_req, res): Promise<void> => {
+router.get("/dashboard/activity-feed", async (req, res): Promise<void> => {
+  const session = req.appSession!;
+
+  // If agent, scope to their own referrals
+  let allowedReferralIds: number[] | null = null;
+  if (session.role === "agent" && session.contactId) {
+    const ownRefs = await db
+      .select({ id: referralsTable.id })
+      .from(referralsTable)
+      .where(eq(referralsTable.agentId, session.contactId));
+    allowedReferralIds = ownRefs.map(r => r.id);
+    if (allowedReferralIds.length === 0) { res.json([]); return; }
+  }
+
   const logs = await db
     .select({
       id: activityLogsTable.id,
@@ -314,6 +354,7 @@ router.get("/dashboard/activity-feed", requireAdmin, async (_req, res): Promise<
       loggedByName: activityLogsTable.loggedByName,
     })
     .from(activityLogsTable)
+    .where(allowedReferralIds ? inArray(activityLogsTable.referralId, allowedReferralIds) : undefined)
     .orderBy(desc(activityLogsTable.loggedAt))
     .limit(50);
 
