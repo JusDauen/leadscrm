@@ -35,6 +35,7 @@ export * from "./alertType";
 export * from "./assignmentHistoryRecord";
 export * from "./assignmentHistoryRecordAction";
 export * from "./assignPlanTemplateInput";
+export * from "./closingDetailsInput";
 export * from "./communication";
 export * from "./communicationDirection";
 export * from "./communicationInput";

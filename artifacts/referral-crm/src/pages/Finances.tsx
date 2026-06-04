@@ -87,6 +87,7 @@ function pctOf(base: number | null | undefined, pct: number | null | undefined) 
 
 export default function Finances() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [referralSearch, setReferralSearch] = useState<string>("");
   const [expandedFees, setExpandedFees] = useState<Set<number>>(new Set());
   const [editFee, setEditFee] = useState<Fee | null>(null);
   const [showFee2, setShowFee2] = useState(false);
@@ -98,8 +99,14 @@ export default function Finances() {
   const params = statusFilter && statusFilter !== "all"
     ? { status: statusFilter as "pending" | "paid" | "overdue" | "waived" }
     : {};
-  const { data: fees, isLoading } = useListFees(params);
+  const { data: feesRaw, isLoading } = useListFees(params);
   const { data: feeSummary, isLoading: summaryLoading } = useGetFeeSummary();
+
+  const fees = referralSearch.trim()
+    ? feesRaw?.filter(f =>
+        f.referralTitle?.toLowerCase().includes(referralSearch.toLowerCase())
+      )
+    : feesRaw;
 
   const editForm = useForm<FeeEditData>({
     resolver: zodResolver(feeEditSchema),
@@ -299,7 +306,7 @@ export default function Finances() {
         ))}
       </div>
       {/* Filter */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 flex-wrap">
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger data-testid="select-fee-status-filter" className="w-44">
             <SelectValue placeholder="All statuses" />
@@ -312,6 +319,21 @@ export default function Finances() {
             <SelectItem value="waived">Waived</SelectItem>
           </SelectContent>
         </Select>
+        <Input
+          className="w-56 h-9 text-sm"
+          placeholder="Filter by referral name…"
+          value={referralSearch}
+          onChange={e => setReferralSearch(e.target.value)}
+          data-testid="input-referral-search"
+        />
+        {referralSearch && (
+          <button
+            className="text-xs text-muted-foreground hover:text-foreground underline"
+            onClick={() => setReferralSearch("")}
+          >
+            Clear
+          </button>
+        )}
         <p className="text-sm text-muted-foreground">{fees?.length ?? 0} records</p>
       </div>
       {/* Fees list */}

@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, and, desc } from "drizzle-orm";
 import { db, referralsTable, contactsTable, feesTable, referralAcceptanceRequestsTable, referralAssignmentHistoryTable, activityLogsTable, followUpPlansTable, followUpStepsTable } from "@workspace/db";
+import { requireAdmin } from "../middleware/auth";
 import {
   CreateReferralBody,
   UpdateReferralBody,
@@ -11,6 +12,9 @@ import {
   ListReferralsResponse,
   GetReferralResponse,
   UpdateReferralResponse,
+  CloseReferralParams,
+  CloseReferralBody,
+  GetFeeResponse,
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
@@ -350,6 +354,91 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
   }
 
   res.json(UpdateReferralResponse.parse(await enrichReferral(referral)));
+});
+
+router.post("/referrals/:id/close", requireAdmin, async (req, res): Promise<void> => {
+  const params = CloseReferralParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+
+  const parsed = CloseReferralBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const [existing] = await db.select().from(referralsTable).where(eq(referralsTable.id, params.data.id));
+  if (!existing) {
+    res.status(404).json({ error: "Referral not found" });
+    return;
+  }
+
+  const { salePrice, grossCommissionPercent, transactionCommissionPercent, referralFeePercent, payableTo, payToAddress, advanceStage } = parsed.data;
+
+  const transCommAmt = (salePrice * transactionCommissionPercent) / 100;
+  const feeAmt = (transCommAmt * referralFeePercent) / 100;
+  const agciAmt = transCommAmt - feeAmt;
+
+  const feeData = {
+    salePrice: String(salePrice),
+    grossCommissionPercent: String(grossCommissionPercent),
+    transactionCommissionPercent: String(transactionCommissionPercent),
+    referralFeePercent: String(referralFeePercent),
+    amount: String(feeAmt.toFixed(2)),
+    payableTo,
+    payToAddress: payToAddress ?? null,
+    companyAmount: String(agciAmt.toFixed(2)),
+    type: "referral_fee" as const,
+    status: "pending" as const,
+  };
+
+  const [existingFee] = await db
+    .select()
+    .from(feesTable)
+    .where(eq(feesTable.referralId, params.data.id))
+    .orderBy(feesTable.createdAt)
+    .limit(1);
+
+  let fee;
+  if (existingFee) {
+    [fee] = await db.update(feesTable).set(feeData).where(eq(feesTable.id, existingFee.id)).returning();
+  } else {
+    [fee] = await db.insert(feesTable).values({ ...feeData, referralId: params.data.id }).returning();
+  }
+
+  if (advanceStage && existing.stage !== "closed won") {
+    await db.update(referralsTable).set({
+      stage: "closed won",
+      status: "closed",
+      closedAt: new Date(),
+      dealValue: String(salePrice),
+      stageChangedAt: new Date(),
+    }).where(eq(referralsTable.id, params.data.id));
+  }
+
+  const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, params.data.id));
+
+  const serialized = {
+    ...fee,
+    amount: parseFloat(fee.amount),
+    salePrice: fee.salePrice != null ? parseFloat(fee.salePrice) : null,
+    grossCommissionPercent: fee.grossCommissionPercent != null ? parseFloat(fee.grossCommissionPercent) : null,
+    transactionCommissionPercent: fee.transactionCommissionPercent != null ? parseFloat(fee.transactionCommissionPercent) : null,
+    referralFeePercent: fee.referralFeePercent != null ? parseFloat(fee.referralFeePercent) : null,
+    amount2: fee.amount2 != null ? parseFloat(fee.amount2) : null,
+    referralFeePercent2: fee.referralFeePercent2 != null ? parseFloat(fee.referralFeePercent2) : null,
+    amount3: fee.amount3 != null ? parseFloat(fee.amount3) : null,
+    referralFeePercent3: fee.referralFeePercent3 != null ? parseFloat(fee.referralFeePercent3) : null,
+    companyAmount: fee.companyAmount != null ? parseFloat(fee.companyAmount) : null,
+    payToAddress: fee.payToAddress,
+    payToAddress2: fee.payToAddress2,
+    payToAddress3: fee.payToAddress3,
+    referralTitle: referral?.title ?? null,
+  };
+
+  res.json(GetFeeResponse.parse(serialized));
 });
 
 router.delete("/referrals/:id", async (req, res): Promise<void> => {

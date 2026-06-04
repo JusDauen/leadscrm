@@ -31,6 +31,7 @@ import type {
   AlertsResponse,
   AssignPlanTemplateInput,
   AssignmentHistoryRecord,
+  ClosingDetailsInput,
   Communication,
   CommunicationInput,
   CommunicationUpdate,
@@ -2020,6 +2021,93 @@ export const useAdvanceStage = <
   TContext
 > => {
   return useMutation(getAdvanceStageMutationOptions(options));
+};
+
+/**
+ * @summary Record closing details — upserts commission/fee data on the referral's primary fee
+ */
+export const getCloseReferralUrl = (id: number) => {
+  return `/api/referrals/${id}/close`;
+};
+
+export const closeReferral = async (
+  id: number,
+  closingDetailsInput: ClosingDetailsInput,
+  options?: RequestInit,
+): Promise<Fee> => {
+  return customFetch<Fee>(getCloseReferralUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(closingDetailsInput),
+  });
+};
+
+export const getCloseReferralMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof closeReferral>>,
+    TError,
+    { id: number; data: BodyType<ClosingDetailsInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof closeReferral>>,
+  TError,
+  { id: number; data: BodyType<ClosingDetailsInput> },
+  TContext
+> => {
+  const mutationKey = ["closeReferral"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof closeReferral>>,
+    { id: number; data: BodyType<ClosingDetailsInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return closeReferral(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CloseReferralMutationResult = NonNullable<
+  Awaited<ReturnType<typeof closeReferral>>
+>;
+export type CloseReferralMutationBody = BodyType<ClosingDetailsInput>;
+export type CloseReferralMutationError = ErrorType<void>;
+
+/**
+ * @summary Record closing details — upserts commission/fee data on the referral's primary fee
+ */
+export const useCloseReferral = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof closeReferral>>,
+    TError,
+    { id: number; data: BodyType<ClosingDetailsInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof closeReferral>>,
+  TError,
+  { id: number; data: BodyType<ClosingDetailsInput> },
+  TContext
+> => {
+  return useMutation(getCloseReferralMutationOptions(options));
 };
 
 /**

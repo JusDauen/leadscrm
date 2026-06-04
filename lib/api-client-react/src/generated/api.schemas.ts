@@ -1248,6 +1248,26 @@ export interface FeeUpdate {
   purpose?: string | null;
 }
 
+export interface ClosingDetailsInput {
+  /** Final sale / transaction price */
+  salePrice: number;
+  /** Gross commission % of sale price */
+  grossCommissionPercent: number;
+  /** Transaction commission % of sale price (the share flowing through this referral) */
+  transactionCommissionPercent: number;
+  /** Referral fee % of transaction commission */
+  referralFeePercent: number;
+  /** Name written on the referral fee check */
+  payableTo: string;
+  /**
+   * Pay-to address for the check
+   * @nullable
+   */
+  payToAddress?: string | null;
+  /** If true, advances the referral stage to "closed won" and marks status "closed" */
+  advanceStage?: boolean;
+}
+
 export interface DashboardSummary {
   totalReferrals: number;
   activeReferrals: number;

@@ -36,6 +36,7 @@ import {
   useListActivityLogs, getListActivityLogsQueryKey,
   useCreateActivityLog,
   useAdvanceStage,
+  useCloseReferral,
 } from "@workspace/api-client-react";
 import { FollowUpPlanPanel } from "@/components/FollowUpPlanPanel";
 import { useQueryClient } from "@tanstack/react-query";
@@ -164,6 +165,17 @@ const transactionSchema = z.object({
   specialInstructions: z.string().optional().nullable(),
 });
 type TransactionData = z.infer<typeof transactionSchema>;
+
+const closingDetailsSchema = z.object({
+  salePrice: z.coerce.number().min(0, "Required"),
+  grossCommissionPercent: z.coerce.number().min(0).max(100),
+  transactionCommissionPercent: z.coerce.number().min(0).max(100),
+  referralFeePercent: z.coerce.number().min(0).max(100),
+  payableTo: z.string().min(1, "Required"),
+  payToAddress: z.string().optional().nullable(),
+  advanceStage: z.boolean().default(false),
+});
+type ClosingDetailsData = z.infer<typeof closingDetailsSchema>;
 
 const STAGE_ORDER = [
   "initial contact",
@@ -348,6 +360,7 @@ export default function ReferralDetail() {
   const [showAssignPanel, setShowAssignPanel] = useState(false);
   const [agentSearch, setAgentSearch] = useState("");
   const [logActivityOpen, setLogActivityOpen] = useState(false);
+  const [closingDetailsOpen, setClosingDetailsOpen] = useState(false);
 
   const { data: referral, isLoading } = useGetReferral(id, {
     query: { enabled: !!id, queryKey: getGetReferralQueryKey(id) },
@@ -381,6 +394,7 @@ export default function ReferralDetail() {
   const sendAcceptance = useSendAcceptanceRequest();
   const createActivityLog = useCreateActivityLog();
   const advanceStage = useAdvanceStage();
+  const closeReferral = useCloseReferral();
   const { data: acceptanceRequests } = useListAcceptanceRequests(id, {
     query: { queryKey: getListAcceptanceRequestsQueryKey(id) },
   });
@@ -433,6 +447,26 @@ export default function ReferralDetail() {
       deadReasonNote: "",
     },
   });
+
+  const closingDetailsForm = useForm<ClosingDetailsData>({
+    resolver: zodResolver(closingDetailsSchema),
+    defaultValues: {
+      salePrice: 0,
+      grossCommissionPercent: 0,
+      transactionCommissionPercent: 0,
+      referralFeePercent: 0,
+      payableTo: "",
+      payToAddress: "",
+      advanceStage: false,
+    },
+  });
+  const [wSalePrice, wGrossPct, wTransPct, wRefPct] = closingDetailsForm.watch([
+    "salePrice", "grossCommissionPercent", "transactionCommissionPercent", "referralFeePercent",
+  ]);
+  const closingGrossAmt = wSalePrice && wGrossPct ? (wSalePrice * wGrossPct) / 100 : null;
+  const closingTransAmt = wSalePrice && wTransPct ? (wSalePrice * wTransPct) / 100 : null;
+  const closingRefAmt = closingTransAmt != null && wRefPct ? (closingTransAmt * wRefPct) / 100 : null;
+  const closingAgci = closingTransAmt != null && closingRefAmt != null ? closingTransAmt - closingRefAmt : null;
 
   const clientInfoForm = useForm<ClientInfoData>({
     resolver: zodResolver(clientInfoSchema),
@@ -735,6 +769,44 @@ export default function ReferralDetail() {
     });
   }
 
+  function openClosingDetails() {
+    if (!referral) return;
+    const primaryFee = fees?.[0];
+    closingDetailsForm.reset({
+      salePrice: primaryFee?.salePrice ?? referral.dealValue ?? 0,
+      grossCommissionPercent: primaryFee?.grossCommissionPercent ?? referral.feePercent ?? 0,
+      transactionCommissionPercent: primaryFee?.transactionCommissionPercent ?? referral.feePercent ?? 0,
+      referralFeePercent: primaryFee?.referralFeePercent ?? referral.feePercent ?? 0,
+      payableTo: primaryFee?.payableTo ?? referral.referralSourceName ?? "",
+      payToAddress: primaryFee?.payToAddress ?? "",
+      advanceStage: false,
+    });
+    setClosingDetailsOpen(true);
+  }
+
+  function onSaveClosingDetails(data: ClosingDetailsData) {
+    closeReferral.mutate({ id, data: {
+      salePrice: data.salePrice,
+      grossCommissionPercent: data.grossCommissionPercent,
+      transactionCommissionPercent: data.transactionCommissionPercent,
+      referralFeePercent: data.referralFeePercent,
+      payableTo: data.payableTo,
+      payToAddress: data.payToAddress || null,
+      advanceStage: data.advanceStage,
+    }}, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListFeesQueryKey({ referralId: id }) });
+        queryClient.invalidateQueries({ queryKey: getGetReferralQueryKey(id) });
+        queryClient.invalidateQueries({ queryKey: getListReferralsQueryKey() });
+        toast({ title: data.advanceStage ? "Closing details saved · Stage advanced to Closed Won" : "Closing details saved" });
+        setClosingDetailsOpen(false);
+      },
+      onError: (err: Error) => {
+        toast({ title: err.message || "Failed to save closing details", variant: "destructive" });
+      },
+    });
+  }
+
   function onTextUpdateLink() {
     const baseUrl = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
     sendUpdateSms.mutate({ data: { referralId: id, baseUrl } }, {
@@ -748,8 +820,9 @@ export default function ReferralDetail() {
     });
   }
 
-  const fmt = (n: number) =>
-    new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
+  const fmt = (n: number | null | undefined) =>
+    n != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n) : "—";
+  const fmtPct = (n: number | null | undefined) => n != null ? `${n}%` : "—";
 
   if (isLoading) return <div className="p-6"><Skeleton className="h-24 w-full" /></div>;
   if (!referral) return <div className="p-6"><p className="text-muted-foreground">Referral not found.</p></div>;
@@ -1547,6 +1620,60 @@ export default function ReferralDetail() {
           )}
         </CardContent>
       </Card>
+
+      {/* Closing Details */}
+      {isAdmin && (() => {
+        const primaryFee = fees?.[0];
+        const hasSalePrice = primaryFee?.salePrice != null;
+        const transAmt = hasSalePrice && primaryFee?.transactionCommissionPercent != null
+          ? (primaryFee.salePrice! * primaryFee.transactionCommissionPercent) / 100 : null;
+        const feeAmt = transAmt != null && primaryFee?.referralFeePercent != null
+          ? (transAmt * primaryFee.referralFeePercent) / 100 : null;
+        const agciAmt = transAmt != null
+          ? transAmt - (primaryFee?.amount ?? 0) : null;
+        return (
+          <Card className={hasSalePrice ? "border-green-200 bg-green-50/30" : "border-dashed"}>
+            <CardHeader className="pb-2 pt-4 flex flex-row items-center justify-between">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <DollarSign className="w-4 h-4 text-green-600" />
+                Closing Details
+                {hasSalePrice && (
+                  <span className="text-xs font-normal text-green-700 bg-green-100 px-2 py-0.5 rounded-full">Recorded</span>
+                )}
+              </CardTitle>
+              <Button size="sm" variant={hasSalePrice ? "outline" : "default"} className="h-7 text-xs"
+                data-testid="button-closing-details" onClick={openClosingDetails}>
+                {hasSalePrice ? <><Edit className="w-3 h-3 mr-1" /> Update</> : <><Plus className="w-3 h-3 mr-1" /> Enter Closing Details</>}
+              </Button>
+            </CardHeader>
+            <CardContent className="pb-4">
+              {hasSalePrice ? (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Sale Price</p>
+                    <p className="font-semibold text-foreground">{fmt(primaryFee!.salePrice!)}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Trans. Commission</p>
+                    <p className="font-medium">{fmtPct(primaryFee!.transactionCommissionPercent)}{transAmt != null ? <span className="text-muted-foreground text-xs ml-1">= {fmt(transAmt)}</span> : null}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Referral Fee {fmtPct(primaryFee!.referralFeePercent)}</p>
+                    <p className="font-bold text-primary">{fmt(feeAmt ?? primaryFee!.amount)}</p>
+                    <p className="text-xs text-muted-foreground">to {primaryFee!.payableTo}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">AGCI</p>
+                    <p className="font-semibold">{agciAmt != null ? fmt(agciAmt) : (primaryFee?.companyAmount != null ? fmt(primaryFee.companyAmount) : "—")}</p>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">No closing details recorded yet. Enter the sale price and commission percentages to auto-generate the fee record.</p>
+              )}
+            </CardContent>
+          </Card>
+        );
+      })()}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Fees */}
@@ -2346,6 +2473,114 @@ export default function ReferralDetail() {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Closing Details Dialog */}
+      <Dialog open={closingDetailsOpen} onOpenChange={setClosingDetailsOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Closing Details</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={closingDetailsForm.handleSubmit(onSaveClosingDetails)} className="space-y-4">
+            {/* Sale Price */}
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Sale / Transaction Price ($) *</label>
+              <Input
+                type="number" step="0.01" min="0" className="mt-1 h-9"
+                placeholder="e.g. 450000"
+                {...closingDetailsForm.register("salePrice", { valueAsNumber: true })}
+              />
+              {closingDetailsForm.formState.errors.salePrice && (
+                <p className="text-xs text-destructive mt-0.5">{closingDetailsForm.formState.errors.salePrice.message}</p>
+              )}
+            </div>
+
+            {/* Commission grid */}
+            <div className="rounded-lg border border-border overflow-hidden">
+              <div className="bg-muted px-3 py-2 border-b border-border">
+                <p className="text-xs font-semibold text-foreground uppercase tracking-wider">Commission Percentages</p>
+              </div>
+              <div className="p-3 space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs text-muted-foreground">Gross Commission %</label>
+                    <Input type="number" step="0.001" min="0" max="100" className="mt-0.5 h-8 text-xs"
+                      {...closingDetailsForm.register("grossCommissionPercent", { valueAsNumber: true })} />
+                    {closingGrossAmt != null && (
+                      <p className="text-xs text-muted-foreground mt-0.5">= {fmt(closingGrossAmt)}</p>
+                    )}
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted-foreground">Transaction Commission %</label>
+                    <Input type="number" step="0.001" min="0" max="100" className="mt-0.5 h-8 text-xs"
+                      {...closingDetailsForm.register("transactionCommissionPercent", { valueAsNumber: true })} />
+                    {closingTransAmt != null && (
+                      <p className="text-xs text-muted-foreground mt-0.5">= {fmt(closingTransAmt)}</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="rounded border border-primary/20 bg-primary/5 p-3 space-y-2">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs font-medium text-foreground">Referral Fee % *</label>
+                      <Input type="number" step="0.001" min="0" max="100" className="mt-0.5 h-8 text-xs"
+                        {...closingDetailsForm.register("referralFeePercent", { valueAsNumber: true })} />
+                      {closingRefAmt != null && (
+                        <p className="text-xs font-semibold text-primary mt-0.5">= {fmt(closingRefAmt)}</p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-foreground">AGCI (calculated)</label>
+                      <div className="mt-0.5 h-8 flex items-center px-2 rounded border border-border bg-muted text-xs font-bold">
+                        {closingAgci != null ? fmt(closingAgci) : "—"}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Payable To */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-medium text-muted-foreground">Written To (Payee) *</label>
+                <Input className="mt-1 h-9" placeholder="Payee name"
+                  {...closingDetailsForm.register("payableTo")} />
+                {closingDetailsForm.formState.errors.payableTo && (
+                  <p className="text-xs text-destructive mt-0.5">{closingDetailsForm.formState.errors.payableTo.message}</p>
+                )}
+              </div>
+              <div>
+                <label className="text-xs font-medium text-muted-foreground">Pay To Address</label>
+                <Input className="mt-1 h-9" placeholder="123 Main St, City, ST"
+                  {...closingDetailsForm.register("payToAddress")} />
+              </div>
+            </div>
+
+            {/* Advance Stage */}
+            {referral.stage !== "closed won" && (
+              <div className="flex items-center gap-3 rounded-lg border border-green-200 bg-green-50 px-3 py-3">
+                <input
+                  type="checkbox"
+                  id="advanceStage"
+                  className="w-4 h-4 rounded accent-primary"
+                  {...closingDetailsForm.register("advanceStage")}
+                />
+                <label htmlFor="advanceStage" className="text-sm font-medium text-green-800 cursor-pointer select-none">
+                  Mark referral as <strong>Closed Won</strong> and set status to "closed"
+                </label>
+              </div>
+            )}
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setClosingDetailsOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={closeReferral.isPending} data-testid="button-save-closing-details">
+                {closeReferral.isPending ? "Saving..." : "Save Closing Details"}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

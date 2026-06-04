@@ -1221,6 +1221,70 @@ export const AdvanceStageResponse = zod.object({
 });
 
 /**
+ * @summary Record closing details — upserts commission/fee data on the referral's primary fee
+ */
+export const CloseReferralParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CloseReferralBody = zod.object({
+  salePrice: zod.number().describe("Final sale \/ transaction price"),
+  grossCommissionPercent: zod
+    .number()
+    .describe("Gross commission % of sale price"),
+  transactionCommissionPercent: zod
+    .number()
+    .describe(
+      "Transaction commission % of sale price (the share flowing through this referral)",
+    ),
+  referralFeePercent: zod
+    .number()
+    .describe("Referral fee % of transaction commission"),
+  payableTo: zod.string().describe("Name written on the referral fee check"),
+  payToAddress: zod.string().nullish().describe("Pay-to address for the check"),
+  advanceStage: zod
+    .boolean()
+    .optional()
+    .describe(
+      'If true, advances the referral stage to \"closed won\" and marks status \"closed\"',
+    ),
+});
+
+export const CloseReferralResponse = zod.object({
+  id: zod.number(),
+  referralId: zod.number(),
+  type: zod.enum(["referral_fee", "commission", "bonus", "other"]),
+  amount: zod.number(),
+  currency: zod.string().optional(),
+  status: zod.enum(["pending", "paid", "overdue", "waived"]),
+  payableTo: zod.string().describe("Name or entity to receive the fee"),
+  payableToContactId: zod.number().nullish(),
+  dueDate: zod.coerce.date().nullish(),
+  paidAt: zod.coerce.date().nullish(),
+  notes: zod.string().nullish(),
+  salePrice: zod.number().nullish(),
+  grossCommissionPercent: zod.number().nullish(),
+  transactionCommissionPercent: zod.number().nullish(),
+  referralFeePercent: zod.number().nullish(),
+  payToAddress: zod.string().nullish(),
+  referralFeePercent2: zod.number().nullish(),
+  amount2: zod.number().nullish(),
+  payableTo2: zod.string().nullish(),
+  payToAddress2: zod.string().nullish(),
+  referralFeePercent3: zod.number().nullish(),
+  amount3: zod.number().nullish(),
+  payableTo3: zod.string().nullish(),
+  payToAddress3: zod.string().nullish(),
+  companyAmount: zod
+    .number()
+    .nullish()
+    .describe("AGCI — company amount after referral fees"),
+  purpose: zod.string().nullish(),
+  referralTitle: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
  * @summary Count of referrals assigned but not yet accepted
  */
 export const GetNotificationUnreadCountQueryParams = zod.object({

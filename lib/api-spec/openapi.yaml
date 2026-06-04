@@ -512,6 +512,35 @@ paths:
         "404":
           description: Referral not found
 
+  /referrals/{id}/close:
+    post:
+      operationId: closeReferral
+      tags: [referrals]
+      summary: Record closing details — upserts commission/fee data on the referral's primary fee
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClosingDetailsInput"
+      responses:
+        "200":
+          description: Upserted fee with commission breakdown
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Fee"
+        "400":
+          description: Validation error
+        "404":
+          description: Referral not found
+
   # ---- NOTIFICATIONS ----
   /notifications/unread-count:
     get:
@@ -2778,6 +2807,32 @@ components:
           type: ["number", "null"]
         purpose:
           type: ["string", "null"]
+
+    ClosingDetailsInput:
+      type: object
+      required: [salePrice, grossCommissionPercent, transactionCommissionPercent, referralFeePercent, payableTo]
+      properties:
+        salePrice:
+          type: number
+          description: Final sale / transaction price
+        grossCommissionPercent:
+          type: number
+          description: Gross commission % of sale price
+        transactionCommissionPercent:
+          type: number
+          description: Transaction commission % of sale price (the share flowing through this referral)
+        referralFeePercent:
+          type: number
+          description: Referral fee % of transaction commission
+        payableTo:
+          type: string
+          description: Name written on the referral fee check
+        payToAddress:
+          type: ["string", "null"]
+          description: Pay-to address for the check
+        advanceStage:
+          type: boolean
+          description: If true, advances the referral stage to "closed won" and marks status "closed"
 
     # --- Dashboard ---
     DashboardSummary:
