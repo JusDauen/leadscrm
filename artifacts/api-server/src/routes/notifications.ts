@@ -21,7 +21,11 @@ async function getPendingAssignments(agentId?: number) {
 }
 
 router.get("/notifications/unread-count", async (req, res): Promise<void> => {
-  const agentId = parseAgentIdQuery(req.query as Record<string, unknown>);
+  // Admins see all pending; agents scoped to their own contactId
+  const session = req.appSession;
+  const agentId = session?.role === "agent" && session.contactId !== null
+    ? session.contactId
+    : parseAgentIdQuery(req.query as Record<string, unknown>);
   const pending = await getPendingAssignments(agentId);
   res.json({ count: pending.length });
 });

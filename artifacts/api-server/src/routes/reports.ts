@@ -17,8 +17,17 @@ function conversionRate(total: number, converted: number) {
   return total === 0 ? 0 : Math.round((converted / total) * 1000) / 10;
 }
 
+// All reports are admin-only
+function requireAdmin(req: import("express").Request, res: import("express").Response, next: import("express").NextFunction): void {
+  if (req.appSession?.role === "agent") {
+    res.status(403).json({ error: "Admin access required" });
+    return;
+  }
+  next();
+}
+
 // ---- Conversion ----
-router.get("/reports/conversion", async (req, res): Promise<void> => {
+router.get("/reports/conversion", requireAdmin, async (req, res): Promise<void> => {
   const window = String(req.query.window ?? "30d");
   const since = windowStart(window);
 
@@ -87,7 +96,7 @@ router.get("/reports/conversion", async (req, res): Promise<void> => {
 });
 
 // ---- Response Time ----
-router.get("/reports/response-time", async (req, res): Promise<void> => {
+router.get("/reports/response-time", requireAdmin, async (req, res): Promise<void> => {
   const window = String(req.query.window ?? "30d");
   const since = windowStart(window);
 
@@ -151,7 +160,7 @@ router.get("/reports/response-time", async (req, res): Promise<void> => {
 });
 
 // ---- Stage Drop-off ----
-router.get("/reports/stage-dropoff", async (req, res): Promise<void> => {
+router.get("/reports/stage-dropoff", requireAdmin, async (req, res): Promise<void> => {
   const window = String(req.query.window ?? "30d");
   const since = windowStart(window);
 
@@ -182,7 +191,7 @@ router.get("/reports/stage-dropoff", async (req, res): Promise<void> => {
 });
 
 // ---- Dead Leads ----
-router.get("/reports/dead-leads", async (req, res): Promise<void> => {
+router.get("/reports/dead-leads", requireAdmin, async (req, res): Promise<void> => {
   const window = String(req.query.window ?? "30d");
   const since = windowStart(window);
 
@@ -205,7 +214,7 @@ router.get("/reports/dead-leads", async (req, res): Promise<void> => {
 });
 
 // ---- Fee Pipeline ----
-router.get("/reports/fee-pipeline", async (req, res): Promise<void> => {
+router.get("/reports/fee-pipeline", requireAdmin, async (req, res): Promise<void> => {
   const window = String(req.query.window ?? "30d");
   const since = windowStart(window);
 
@@ -251,7 +260,7 @@ router.get("/reports/fee-pipeline", async (req, res): Promise<void> => {
 });
 
 // ---- CSV Export ----
-router.get("/reports/export", async (req, res): Promise<void> => {
+router.get("/reports/export", requireAdmin, async (req, res): Promise<void> => {
   const type = String(req.query.type ?? "");
   const window = String(req.query.window ?? "30d");
   const since = windowStart(window);

@@ -108,7 +108,14 @@ router.get("/referrals", async (req, res): Promise<void> => {
     return;
   }
 
+  const session = req.appSession;
   const whereConditions = [];
+
+  // Agent scoping: agents only see referrals assigned to them
+  if (session?.role === "agent" && session.contactId !== null) {
+    whereConditions.push(eq(referralsTable.agentId, session.contactId));
+  }
+
   if (query.data.status) {
     whereConditions.push(eq(referralsTable.status, query.data.status));
   }
@@ -127,6 +134,11 @@ router.get("/referrals", async (req, res): Promise<void> => {
 });
 
 router.post("/referrals", async (req, res): Promise<void> => {
+  if (req.appSession?.role === "agent") {
+    res.status(403).json({ error: "Admin access required" });
+    return;
+  }
+
   const parsed = CreateReferralBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -194,6 +206,13 @@ router.get("/referrals/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  // Agent scoping: agents can only view referrals assigned to them
+  const session = req.appSession;
+  if (session?.role === "agent" && referral.agentId !== session.contactId) {
+    res.status(403).json({ error: "Access denied" });
+    return;
+  }
+
   res.json(GetReferralResponse.parse(await enrichReferral(referral)));
 });
 
@@ -207,6 +226,12 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
   const parsed = UpdateReferralBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  // Agents cannot reassign — only admins can change agentId
+  if (req.appSession?.role === "agent" && "agentId" in parsed.data) {
+    res.status(403).json({ error: "Only admins can change agent assignment" });
     return;
   }
 
@@ -322,6 +347,11 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
 });
 
 router.delete("/referrals/:id", async (req, res): Promise<void> => {
+  if (req.appSession?.role === "agent") {
+    res.status(403).json({ error: "Admin access required" });
+    return;
+  }
+
   const params = DeleteReferralParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

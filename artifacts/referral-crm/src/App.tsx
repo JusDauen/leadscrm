@@ -31,13 +31,24 @@ const queryClient = new QueryClient({
   },
 });
 
+const AGENT_FORBIDDEN_PATHS = ["/contacts", "/finances", "/reports", "/settings"];
+
 function SessionGuard({ children }: { children: React.ReactNode }) {
   const { session, loading } = useSession();
   const [location, setLocation] = useLocation();
 
   useEffect(() => {
-    if (!loading && !session && location !== "/login") {
-      setLocation("/login");
+    if (loading) return;
+    if (!session) {
+      if (location !== "/login") setLocation("/login");
+      return;
+    }
+    // Agent route guard: redirect agent away from admin-only pages
+    if (session.role === "agent") {
+      const isAdminPage = AGENT_FORBIDDEN_PATHS.some(p => location === p || location.startsWith(p + "/"));
+      if (isAdminPage) {
+        setLocation("/referrals");
+      }
     }
   }, [loading, session, location, setLocation]);
 

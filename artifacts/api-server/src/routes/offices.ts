@@ -36,6 +36,11 @@ router.get("/offices", async (req, res): Promise<void> => {
 });
 
 router.post("/offices", async (req, res): Promise<void> => {
+  if (req.appSession?.role === "agent") {
+    res.status(403).json({ error: "Admin access required" });
+    return;
+  }
+
   const parsed = CreateOfficeBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -63,6 +68,11 @@ router.get("/offices/:id", async (req, res): Promise<void> => {
 });
 
 router.patch("/offices/:id", async (req, res): Promise<void> => {
+  if (req.appSession?.role === "agent") {
+    res.status(403).json({ error: "Admin access required" });
+    return;
+  }
+
   const params = UpdateOfficeParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -90,6 +100,11 @@ router.patch("/offices/:id", async (req, res): Promise<void> => {
 });
 
 router.delete("/offices/:id", async (req, res): Promise<void> => {
+  if (req.appSession?.role === "agent") {
+    res.status(403).json({ error: "Admin access required" });
+    return;
+  }
+
   const params = DeleteOfficeParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

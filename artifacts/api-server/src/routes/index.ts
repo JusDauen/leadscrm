@@ -1,4 +1,5 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
+import { requireSession } from "../middleware/auth";
 import healthRouter from "./health";
 import officesRouter from "./offices";
 import contactsRouter from "./contacts";
@@ -21,6 +22,23 @@ import sessionRouter from "./session";
 import alertsRouter from "./alerts";
 
 const router: IRouter = Router();
+
+// Public paths — no session required
+const PUBLIC_PATH_PREFIXES = [
+  "/healthz",
+  "/session",
+  "/update-requests/",
+  "/acceptance-requests/",
+  "/sms",
+  "/emails",
+];
+
+router.use((req: Request, res: Response, next: NextFunction) => {
+  if (PUBLIC_PATH_PREFIXES.some(p => req.path.startsWith(p))) {
+    return next();
+  }
+  return requireSession(req, res, next);
+});
 
 router.use(healthRouter);
 router.use(officesRouter);

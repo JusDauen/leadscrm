@@ -64,6 +64,11 @@ router.get("/contacts", async (req, res): Promise<void> => {
 });
 
 router.post("/contacts", async (req, res): Promise<void> => {
+  if (req.appSession?.role === "agent") {
+    res.status(403).json({ error: "Admin access required" });
+    return;
+  }
+
   const parsed = CreateContactBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -100,6 +105,11 @@ router.get("/contacts/:id", async (req, res): Promise<void> => {
 });
 
 router.patch("/contacts/:id", async (req, res): Promise<void> => {
+  if (req.appSession?.role === "agent") {
+    res.status(403).json({ error: "Admin access required" });
+    return;
+  }
+
   const params = UpdateContactParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -132,6 +142,11 @@ router.patch("/contacts/:id", async (req, res): Promise<void> => {
 });
 
 router.delete("/contacts/:id", async (req, res): Promise<void> => {
+  if (req.appSession?.role === "agent") {
+    res.status(403).json({ error: "Admin access required" });
+    return;
+  }
+
   const params = DeleteContactParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
