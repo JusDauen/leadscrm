@@ -1,15 +1,15 @@
 ---
 name: Referral sources migration
-description: How legacy referral_source contacts were migrated to the dedicated referral_sources table, and the idempotency contract.
+description: Idempotent startup migration that promotes legacy contact records to the dedicated referral_sources table.
 ---
 
 ## Rule
-The startup migration (`artifacts/api-server/src/migrations/migrateReferralSources.ts`) runs every boot but is idempotent: it checks `count(*) from referral_sources` and exits immediately if > 0.
+A startup migration runs every boot but is idempotent: it checks whether `referral_sources` is empty and exits immediately if it already has rows.
 
-**Why:** Contacts with `type = 'referral_source'` were the original referral source entity. Task #30 replaced them with a dedicated `referral_sources` table. To avoid breaking existing data, a one-shot migration copies those contacts on first boot and re-points `referrals.referral_source_id` to the new IDs.
+**Why:** The original data model stored referral-sending entities as `contacts` with `type = 'referral_source'`. A dedicated `referral_sources` table was introduced to give them proper named-entity semantics (name, type enum, default fee %, website, active flag). The migration promotes those contacts automatically on first boot so no manual data entry is needed.
 
 **How to apply:**
-- Do NOT re-run or call the migration manually; it is purely startup-driven.
-- If the `referral_sources` table already has rows (normal state after first boot), the migration is a no-op.
-- `enrichReferral` and auto-fee generation in `referrals.ts` now query `referralSourcesTable`, never `contactsTable`, for the source entity. `referralSourceName` comes from `source.name`; `referralSourceType` from `source.type`.
-- The `referralSourceId` column on `referrals` still points to `referral_sources.id` (after migration). There is no FK constraint in the DB to allow the migration update to succeed without cascading issues.
+- The migration is startup-driven only — never call it manually.
+- `enrichReferral` and auto-fee generation query `referralSourcesTable`, never `contactsTable`, for the source entity. `referralSourceName` = `source.name`; `referralSourceType` = `source.type`.
+- `DELETE /referral-sources/:id` archives (sets `isActive = false`) rather than hard-deleting, preserving referential integrity for existing referrals.
+- The `referral_source_id` column on `referrals` has no DB-level FK constraint — this was intentional to allow the migration update to succeed without cascading complications.

@@ -248,7 +248,7 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
                         <SelectContent>
                           {(referralSources ?? []).length > 0 ? (
                             (referralSources ?? []).map(s => (
-                              <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
+                              <SelectItem key={s.id} value={String(s.id)}>{s.name} — {s.type}</SelectItem>
                             ))
                           ) : (
                             <SelectItem value="_none" disabled>No referral sources configured</SelectItem>

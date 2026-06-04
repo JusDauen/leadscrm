@@ -99,7 +99,8 @@ router.delete("/referral-sources/:id", requireAdmin, async (req, res): Promise<v
     return;
   }
   const [row] = await db
-    .delete(referralSourcesTable)
+    .update(referralSourcesTable)
+    .set({ isActive: false, updatedAt: new Date() })
     .where(eq(referralSourcesTable.id, params.data.id))
     .returning();
   if (!row) {
