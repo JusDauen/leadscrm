@@ -13,6 +13,12 @@ export interface Office {
   city: string;
   state: string;
   brand: OfficeBrand;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  /** @nullable */
+  replyTo?: string | null;
   createdAt: Date;
   updatedAt?: Date;
 }

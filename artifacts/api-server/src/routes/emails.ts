@@ -11,6 +11,7 @@ import {
 } from "@workspace/db";
 import { getUncachableResendClient } from "../email";
 import { processScheduledEmails } from "../emailScheduler";
+import { getOfficeForAgent, officeSenderName, officeReplyTo, officeFooterHtml } from "../lib/officeContext";
 
 const router: IRouter = Router();
 
@@ -26,6 +27,8 @@ router.post("/emails/send-update-request", async (req, res): Promise<void> => {
   const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
   if (!agent) { res.status(404).json({ error: "Agent contact not found" }); return; }
 
+  const office = await getOfficeForAgent(referral.agentId);
+
   // Create an update request token (same shape as the existing flow)
   const token = randomUUID();
   await db.insert(referralUpdateRequestsTable).values({
@@ -36,14 +39,19 @@ router.post("/emails/send-update-request", async (req, res): Promise<void> => {
   });
 
   const updateUrl = `${baseUrl ?? ""}/update/${token}`;
+  const senderName = officeSenderName(office);
+  const replyTo = officeReplyTo(office);
+  const footerHtml = officeFooterHtml(office);
 
   req.log.info({ referralId: referral.id, agentEmail: agent.email }, "Sending update request email");
 
   try {
     const { client, fromEmail } = await getUncachableResendClient();
+    const fromAddress = fromEmail.includes("<") ? fromEmail.replace(/^.*<(.+)>.*$/, `${senderName} <$1>`) : `${senderName} <${fromEmail}>`;
     const result = await client.emails.send({
-      from: fromEmail,
+      from: fromAddress,
       to: [agent.email],
+      ...(replyTo ? { replyTo } : {}),
       subject: `Progress update requested: ${referral.title}`,
       html: `
         <div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px">
@@ -62,6 +70,7 @@ router.post("/emails/send-update-request", async (req, res): Promise<void> => {
           <p style="color:#94a3b8;font-size:12px;margin-top:24px">
             This link is unique to you. If you have questions, please reply to this email.
           </p>
+          ${footerHtml}
         </div>
       `,
     });
@@ -80,7 +89,7 @@ router.post("/emails/send-update-request", async (req, res): Promise<void> => {
 
 // Send milestone reminder email for a follow-up plan
 router.post("/emails/send-milestone-reminder", async (req, res): Promise<void> => {
-  const { planId, agentEmail, agentName, baseUrl } = req.body ?? {};
+  const { planId, agentEmail, agentName, agentId: explicitAgentId, baseUrl } = req.body ?? {};
   if (!planId) { res.status(400).json({ error: "planId required" }); return; }
 
   const [plan] = await db.select().from(followUpPlansTable).where(eq(followUpPlansTable.id, parseInt(planId, 10)));
@@ -95,15 +104,16 @@ router.post("/emails/send-milestone-reminder", async (req, res): Promise<void> =
   const pendingSteps = steps.filter(s => s.status === "pending");
   const completedSteps = steps.filter(s => s.status === "completed");
 
-  // Resolve recipient: explicit arg, or look up from linked referral's agent
+  // Resolve recipient: explicit arg, referral agent, or contact
   let toEmail = agentEmail as string | undefined;
   let toName = (agentName as string | undefined) ?? "Agent";
+  let resolvedAgentId: number | null = typeof explicitAgentId === "number" ? explicitAgentId : null;
 
   if (!toEmail && plan.referralId) {
     const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, plan.referralId));
     if (referral?.agentId) {
       const [ag] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
-      if (ag) { toEmail = ag.email; toName = `${ag.firstName} ${ag.lastName}`; }
+      if (ag) { toEmail = ag.email; toName = `${ag.firstName} ${ag.lastName}`; resolvedAgentId = ag.id; }
     }
   }
   if (!toEmail) {
@@ -111,15 +121,23 @@ router.post("/emails/send-milestone-reminder", async (req, res): Promise<void> =
     return;
   }
 
-  // Context label for the email body
+  // Context label — also resolves contact ID for office lookup when plan is contact-linked
   let contextLabel = "";
   if (plan.referralId) {
     const [ref] = await db.select().from(referralsTable).where(eq(referralsTable.id, plan.referralId));
     if (ref) contextLabel = `Referral: ${ref.title}`;
   } else if (plan.contactId) {
     const [contact] = await db.select().from(contactsTable).where(eq(contactsTable.id, plan.contactId));
-    if (contact) contextLabel = `Contact: ${contact.firstName} ${contact.lastName}`;
+    if (contact) {
+      contextLabel = `Contact: ${contact.firstName} ${contact.lastName}`;
+      if (!resolvedAgentId) resolvedAgentId = contact.id;
+    }
   }
+
+  const office = resolvedAgentId ? await getOfficeForAgent(resolvedAgentId) : null;
+  const senderName = officeSenderName(office);
+  const replyTo = officeReplyTo(office);
+  const footerHtml = officeFooterHtml(office);
 
   const stepListHtml = pendingSteps.map((s, i) => `
     <li style="margin-bottom:8px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;list-style:none">
@@ -134,9 +152,11 @@ router.post("/emails/send-milestone-reminder", async (req, res): Promise<void> =
 
   try {
     const { client, fromEmail } = await getUncachableResendClient();
+    const fromAddress = fromEmail.includes("<") ? fromEmail.replace(/^.*<(.+)>.*$/, `${senderName} <$1>`) : `${senderName} <${fromEmail}>`;
     const result = await client.emails.send({
-      from: fromEmail,
+      from: fromAddress,
       to: [toEmail],
+      ...(replyTo ? { replyTo } : {}),
       subject: `Milestone reminder: ${plan.title}`,
       html: `
         <div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px">
@@ -168,6 +188,7 @@ router.post("/emails/send-milestone-reminder", async (req, res): Promise<void> =
           <p style="color:#94a3b8;font-size:12px;margin-top:24px">
             You're receiving this because you're assigned to this follow-up plan.
           </p>
+          ${footerHtml}
         </div>
       `,
     });

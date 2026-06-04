@@ -10,6 +10,7 @@ import {
   followUpStepsTable,
 } from "@workspace/db";
 import { sendSms } from "../sms";
+import { getOfficeForAgent, officeSmsPrefix } from "../lib/officeContext";
 
 const router: IRouter = Router();
 
@@ -26,6 +27,9 @@ router.post("/sms/send-update-request", async (req, res): Promise<void> => {
   if (!agent) { res.status(404).json({ error: "Agent contact not found" }); return; }
   if (!agent.phone) { res.status(400).json({ error: "Agent has no phone number on file" }); return; }
 
+  const office = await getOfficeForAgent(referral.agentId);
+  const officePrefix = officeSmsPrefix(office);
+
   const token = randomUUID();
   await db.insert(referralUpdateRequestsTable).values({
     referralId: referral.id,
@@ -35,7 +39,7 @@ router.post("/sms/send-update-request", async (req, res): Promise<void> => {
   });
 
   const updateUrl = `${baseUrl ?? ""}/update/${token}`;
-  const body = `Hi ${agent.firstName}, a progress update is requested for: ${referral.title}\n\nSubmit your update here: ${updateUrl}`;
+  const body = `${officePrefix}Hi ${agent.firstName}, a progress update is requested for: ${referral.title}\n\nSubmit your update here: ${updateUrl}`;
 
   req.log.info({ referralId: referral.id, agentPhone: agent.phone }, "Sending update request SMS");
 
@@ -51,7 +55,7 @@ router.post("/sms/send-update-request", async (req, res): Promise<void> => {
 
 // Send milestone reminder via SMS for a follow-up plan
 router.post("/sms/send-milestone-reminder", async (req, res): Promise<void> => {
-  const { planId, agentPhone: explicitPhone, agentName, baseUrl } = req.body ?? {};
+  const { planId, agentPhone: explicitPhone, agentName, agentId: explicitAgentId, baseUrl } = req.body ?? {};
   if (!planId) { res.status(400).json({ error: "planId required" }); return; }
 
   const [plan] = await db.select().from(followUpPlansTable).where(eq(followUpPlansTable.id, parseInt(planId, 10)));
@@ -67,12 +71,13 @@ router.post("/sms/send-milestone-reminder", async (req, res): Promise<void> => {
 
   let toPhone = explicitPhone as string | undefined;
   let toName = (agentName as string | undefined) ?? "Agent";
+  let resolvedAgentId: number | null = typeof explicitAgentId === "number" ? explicitAgentId : null;
 
   if (!toPhone && plan.referralId) {
     const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, plan.referralId));
     if (referral?.agentId) {
       const [ag] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
-      if (ag?.phone) { toPhone = ag.phone; toName = `${ag.firstName} ${ag.lastName}`; }
+      if (ag?.phone) { toPhone = ag.phone; toName = `${ag.firstName} ${ag.lastName}`; resolvedAgentId = ag.id; }
     }
   }
 
@@ -81,22 +86,29 @@ router.post("/sms/send-milestone-reminder", async (req, res): Promise<void> => {
     return;
   }
 
+  // Context label — also resolves contact ID for office lookup when plan is contact-linked
   let contextLabel = "";
   if (plan.referralId) {
     const [ref] = await db.select().from(referralsTable).where(eq(referralsTable.id, plan.referralId));
     if (ref) contextLabel = ref.title;
   } else if (plan.contactId) {
     const [contact] = await db.select().from(contactsTable).where(eq(contactsTable.id, plan.contactId));
-    if (contact) contextLabel = `${contact.firstName} ${contact.lastName}`;
+    if (contact) {
+      contextLabel = `${contact.firstName} ${contact.lastName}`;
+      if (!resolvedAgentId) resolvedAgentId = contact.id;
+    }
   }
+
+  const office = resolvedAgentId ? await getOfficeForAgent(resolvedAgentId) : null;
+  const officePrefix = officeSmsPrefix(office);
 
   const stepLines = pendingSteps.slice(0, 5).map((s, i) => `${i + 1}. ${s.title}`).join("\n");
   const moreCount = pendingSteps.length > 5 ? ` (+${pendingSteps.length - 5} more)` : "";
   const dashboardUrl = baseUrl ? `${baseUrl}/follow-up-plans` : "";
 
   const body = pendingSteps.length > 0
-    ? `Hi ${toName}, reminder for follow-up plan: ${plan.title}${contextLabel ? ` (${contextLabel})` : ""}\n\nPending:\n${stepLines}${moreCount}${dashboardUrl ? `\n\nView: ${dashboardUrl}` : ""}`
-    : `Hi ${toName}, all milestones in "${plan.title}" are complete!`;
+    ? `${officePrefix}Hi ${toName}, reminder for follow-up plan: ${plan.title}${contextLabel ? ` (${contextLabel})` : ""}\n\nPending:\n${stepLines}${moreCount}${dashboardUrl ? `\n\nView: ${dashboardUrl}` : ""}`
+    : `${officePrefix}Hi ${toName}, all milestones in "${plan.title}" are complete!`;
 
   req.log.info({ planId: plan.id, toPhone }, "Sending milestone reminder SMS");
 

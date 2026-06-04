@@ -11,6 +11,7 @@ import {
 } from "@workspace/db";
 import { sendSms } from "../sms";
 import { requireAdmin } from "../middleware/auth";
+import { getOfficeForAgent, officeSmsPrefix } from "../lib/officeContext";
 
 const router: IRouter = Router();
 
@@ -66,6 +67,9 @@ router.post("/referrals/:id/send-acceptance", requireAdmin, async (req, res): Pr
     return;
   }
 
+  const office = await getOfficeForAgent(referral.agentId);
+  const officePrefix = officeSmsPrefix(office);
+
   const token = randomUUID();
   const [acceptanceReq] = await db.insert(referralAcceptanceRequestsTable).values({
     referralId,
@@ -76,7 +80,7 @@ router.post("/referrals/:id/send-acceptance", requireAdmin, async (req, res): Pr
 
   const acceptUrl = `${baseUrl ?? ""}/accept/${token}`;
   const clientName = [referral.clientFirstName, referral.clientLastName].filter(Boolean).join(" ") || "a client";
-  const body = `Hi ${agent.firstName}, you have been assigned a new referral lead for ${clientName}. Please review the details and accept the referral here:\n\n${acceptUrl}`;
+  const body = `${officePrefix}Hi ${agent.firstName}, you have been assigned a new referral lead for ${clientName}. Please review the details and accept the referral here:\n\n${acceptUrl}`;
 
   req.log.info({ referralId, agentPhone: agent.phone }, "Sending acceptance request SMS");
 
@@ -202,6 +206,9 @@ router.post("/acceptance-requests/:token/accept", async (req, res): Promise<void
   const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, request.agentId));
 
   if (agent?.phone && referral) {
+    const office = await getOfficeForAgent(agent.id);
+    const officePrefix = officeSmsPrefix(office);
+
     const tenureMonths = referral.tenureMonths ?? 24;
     const expiryDate = fmtDate(addMonths(acceptedAt, tenureMonths));
     const clientName = [referral.clientFirstName, referral.clientLastName].filter(Boolean).join(" ") || "your client";
@@ -213,7 +220,7 @@ router.post("/acceptance-requests/:token/accept", async (req, res): Promise<void
     const primaryFee = fees.find(f => f.type === "referral_fee") ?? fees[0] ?? null;
 
     const lines = [
-      `Hi ${agent.firstName}, thank you for accepting the referral for ${clientName}.`,
+      `${officePrefix}Hi ${agent.firstName}, thank you for accepting the referral for ${clientName}.`,
       "",
       "=== Referral Details ===",
       `Client: ${clientName}`,

@@ -68,6 +68,12 @@ export interface Office {
   city: string;
   state: string;
   brand: OfficeBrand;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  /** @nullable */
+  replyTo?: string | null;
   createdAt: string;
   updatedAt?: string;
 }
@@ -86,6 +92,9 @@ export interface OfficeInput {
   city: string;
   state: string;
   brand: OfficeInputBrand;
+  email?: string;
+  phone?: string;
+  replyTo?: string;
 }
 
 export type OfficeUpdateBrand =
@@ -102,6 +111,12 @@ export interface OfficeUpdate {
   city?: string;
   state?: string;
   brand?: OfficeUpdateBrand;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  /** @nullable */
+  replyTo?: string | null;
 }
 
 export type ContactType = (typeof ContactType)[keyof typeof ContactType];

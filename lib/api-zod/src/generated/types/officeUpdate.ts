@@ -12,4 +12,10 @@ export interface OfficeUpdate {
   city?: string;
   state?: string;
   brand?: OfficeUpdateBrand;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  /** @nullable */
+  replyTo?: string | null;
 }

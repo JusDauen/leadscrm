@@ -7,6 +7,7 @@ import {
   contactsTable,
 } from "@workspace/db";
 import { getUncachableResendClient } from "./email";
+import { getOfficeForAgent, officeSenderName, officeReplyTo, officeFooterHtml } from "./lib/officeContext";
 import { logger } from "./lib/logger";
 
 export async function processScheduledEmails(): Promise<void> {
@@ -41,10 +42,11 @@ export async function processScheduledEmails(): Promise<void> {
     const [plan] = await db.select().from(followUpPlansTable).where(eq(followUpPlansTable.id, planId));
     if (!plan || plan.status !== "active") continue;
 
-    // Resolve agent email from linked referral
+    // Resolve agent email from linked referral or contact
     let toEmail: string | null = null;
     let toName = "Agent";
     let contextLabel = "";
+    let resolvedAgentId: number | null = null;
 
     if (plan.referralId) {
       const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, plan.referralId));
@@ -54,12 +56,14 @@ export async function processScheduledEmails(): Promise<void> {
           toEmail = agent.email;
           toName = `${agent.firstName} ${agent.lastName}`;
           contextLabel = `Referral: ${referral.title}`;
+          resolvedAgentId = agent.id;
         }
       }
     } else if (plan.contactId) {
       const [contact] = await db.select().from(contactsTable).where(eq(contactsTable.id, plan.contactId));
       if (contact) {
         contextLabel = `Contact: ${contact.firstName} ${contact.lastName}`;
+        resolvedAgentId = contact.id;
       }
     }
 
@@ -67,6 +71,11 @@ export async function processScheduledEmails(): Promise<void> {
       logger.warn({ planId }, "Scheduled email skipped — no agent email found");
       continue;
     }
+
+    const office = resolvedAgentId ? await getOfficeForAgent(resolvedAgentId) : null;
+    const senderName = officeSenderName(office);
+    const replyTo = officeReplyTo(office);
+    const footerHtml = officeFooterHtml(office);
 
     const stepListHtml = steps.map((s, i) => `
       <li style="margin-bottom:8px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;list-style:none">
@@ -76,9 +85,11 @@ export async function processScheduledEmails(): Promise<void> {
 
     try {
       const { client, fromEmail } = await getUncachableResendClient();
+      const fromAddress = fromEmail.includes("<") ? fromEmail.replace(/^.*<(.+)>.*$/, `${senderName} <$1>`) : `${senderName} <${fromEmail}>`;
       const result = await client.emails.send({
-        from: fromEmail,
+        from: fromAddress,
         to: [toEmail],
+        ...(replyTo ? { replyTo } : {}),
         subject: `Follow-up reminder: ${plan.title}`,
         html: `
           <div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px">
@@ -97,6 +108,7 @@ export async function processScheduledEmails(): Promise<void> {
             <p style="color:#94a3b8;font-size:12px;margin-top:24px">
               You're receiving this scheduled reminder because you're assigned to this follow-up plan.
             </p>
+            ${footerHtml}
           </div>
         `,
       });

@@ -7,6 +7,7 @@ import {
   contactsTable,
 } from "@workspace/db";
 import { sendSms } from "./sms";
+import { getOfficeForAgent, officeSmsPrefix } from "./lib/officeContext";
 import { logger } from "./lib/logger";
 
 export async function processScheduledSms(): Promise<void> {
@@ -44,6 +45,7 @@ export async function processScheduledSms(): Promise<void> {
     let toPhone: string | null = null;
     let toName = "Agent";
     let contextLabel = "";
+    let resolvedAgentId: number | null = null;
 
     if (plan.referralId) {
       const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, plan.referralId));
@@ -53,6 +55,7 @@ export async function processScheduledSms(): Promise<void> {
           toPhone = agent.phone;
           toName = `${agent.firstName} ${agent.lastName}`;
           contextLabel = referral.title;
+          resolvedAgentId = agent.id;
         }
       }
     } else if (plan.contactId) {
@@ -61,6 +64,7 @@ export async function processScheduledSms(): Promise<void> {
         toPhone = contact.phone;
         toName = `${contact.firstName} ${contact.lastName}`;
         contextLabel = `${contact.firstName} ${contact.lastName}`;
+        resolvedAgentId = contact.id;
       }
     }
 
@@ -69,9 +73,12 @@ export async function processScheduledSms(): Promise<void> {
       continue;
     }
 
+    const office = resolvedAgentId ? await getOfficeForAgent(resolvedAgentId) : null;
+    const officePrefix = officeSmsPrefix(office);
+
     const stepLines = steps.slice(0, 5).map((s, i) => `${i + 1}. ${s.title}`).join("\n");
     const moreCount = steps.length > 5 ? ` (+${steps.length - 5} more)` : "";
-    const body = `Hi ${toName}, follow-up reminder: ${plan.title}${contextLabel ? ` (${contextLabel})` : ""}\n\nDue today:\n${stepLines}${moreCount}`;
+    const body = `${officePrefix}Hi ${toName}, follow-up reminder: ${plan.title}${contextLabel ? ` (${contextLabel})` : ""}\n\nDue today:\n${stepLines}${moreCount}`;
 
     try {
       const sid = await sendSms(toPhone, body);

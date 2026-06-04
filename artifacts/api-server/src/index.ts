@@ -3,6 +3,7 @@ import { logger } from "./lib/logger";
 import { startSmsScheduler } from "./smsScheduler";
 import { migrateReferralSources } from "./migrations/migrateReferralSources";
 import { migrateContactsIsActive } from "./migrations/migrateContactsIsActive";
+import { migrateOfficesContactFields } from "./migrations/migrateOfficesContactFields";
 
 const rawPort = process.env["PORT"];
 
@@ -21,6 +22,7 @@ if (Number.isNaN(port) || port <= 0) {
 Promise.all([
   migrateReferralSources(),
   migrateContactsIsActive(),
+  migrateOfficesContactFields(),
 ])
   .then(() => {
     app.listen(port, (err) => {

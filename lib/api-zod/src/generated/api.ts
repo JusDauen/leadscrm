@@ -28,6 +28,9 @@ export const ListOfficesResponseItem = zod.object({
   city: zod.string(),
   state: zod.string(),
   brand: zod.enum(["CB", "C21", "SIR"]),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  replyTo: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });
@@ -41,6 +44,9 @@ export const CreateOfficeBody = zod.object({
   city: zod.string(),
   state: zod.string(),
   brand: zod.enum(["CB", "C21", "SIR"]),
+  email: zod.string().optional(),
+  phone: zod.string().optional(),
+  replyTo: zod.string().optional(),
 });
 
 /**
@@ -56,6 +62,9 @@ export const GetOfficeResponse = zod.object({
   city: zod.string(),
   state: zod.string(),
   brand: zod.enum(["CB", "C21", "SIR"]),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  replyTo: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });
@@ -72,6 +81,9 @@ export const UpdateOfficeBody = zod.object({
   city: zod.string().optional(),
   state: zod.string().optional(),
   brand: zod.enum(["CB", "C21", "SIR"]).optional(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  replyTo: zod.string().nullish(),
 });
 
 export const UpdateOfficeResponse = zod.object({
@@ -80,6 +92,9 @@ export const UpdateOfficeResponse = zod.object({
   city: zod.string(),
   state: zod.string(),
   brand: zod.enum(["CB", "C21", "SIR"]),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  replyTo: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });

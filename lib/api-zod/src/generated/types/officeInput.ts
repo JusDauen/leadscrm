@@ -12,4 +12,7 @@ export interface OfficeInput {
   city: string;
   state: string;
   brand: OfficeInputBrand;
+  email?: string;
+  phone?: string;
+  replyTo?: string;
 }

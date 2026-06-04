@@ -2042,6 +2042,12 @@ components:
         brand:
           type: string
           enum: [CB, C21, SIR]
+        email:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        replyTo:
+          type: ["string", "null"]
         createdAt:
           type: string
           format: date-time
@@ -2062,6 +2068,12 @@ components:
         brand:
           type: string
           enum: [CB, C21, SIR]
+        email:
+          type: string
+        phone:
+          type: string
+        replyTo:
+          type: string
 
     OfficeUpdate:
       type: object
@@ -2075,6 +2087,12 @@ components:
         brand:
           type: string
           enum: [CB, C21, SIR]
+        email:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        replyTo:
+          type: ["string", "null"]
 
     # --- Contact ---
     Contact:

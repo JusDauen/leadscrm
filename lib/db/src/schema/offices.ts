@@ -10,6 +10,9 @@ export const officesTable = pgTable("offices", {
   city: text("city").notNull(),
   state: text("state").notNull(),
   brand: text("brand").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  replyTo: text("reply_to"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
