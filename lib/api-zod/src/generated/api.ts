@@ -2851,6 +2851,94 @@ export const DeleteFollowUpPlanParams = zod.object({
 });
 
 /**
+ * @summary Mark a plan step as complete (nested path)
+ */
+export const CompleteFollowUpPlanStepParams = zod.object({
+  planId: zod.coerce.number(),
+  stepId: zod.coerce.number(),
+});
+
+export const CompleteFollowUpPlanStepBody = zod.object({
+  note: zod.string().optional(),
+});
+
+export const CompleteFollowUpPlanStepResponse = zod.object({
+  id: zod.number(),
+  planId: zod.number(),
+  title: zod.string(),
+  notes: zod.string().nullish(),
+  sortOrder: zod.number(),
+  status: zod.enum(["pending", "completed", "skipped"]),
+  pipelineStage: zod
+    .union([
+      zod.literal("initial contact"),
+      zod.literal("needs assessment"),
+      zod.literal("showing/meeting scheduled"),
+      zod.literal("under contract"),
+      zod.literal("closed won"),
+      zod.literal("closed dead"),
+      zod.literal(null),
+    ])
+    .nullish()
+    .describe(
+      "Pipeline stage this step is associated with; null means the step applies to all stages",
+    ),
+  dueDate: zod.coerce.date().nullish(),
+  scheduledSendDate: zod.coerce.date().nullish(),
+  emailSentAt: zod.coerce.date().nullish(),
+  completedAt: zod.coerce.date().nullish(),
+  completedBy: zod
+    .number()
+    .nullish()
+    .describe("Contact id of whoever completed this step"),
+  completionNote: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Mark a plan step as pending (nested path)
+ */
+export const UncompleteFollowUpPlanStepParams = zod.object({
+  planId: zod.coerce.number(),
+  stepId: zod.coerce.number(),
+});
+
+export const UncompleteFollowUpPlanStepResponse = zod.object({
+  id: zod.number(),
+  planId: zod.number(),
+  title: zod.string(),
+  notes: zod.string().nullish(),
+  sortOrder: zod.number(),
+  status: zod.enum(["pending", "completed", "skipped"]),
+  pipelineStage: zod
+    .union([
+      zod.literal("initial contact"),
+      zod.literal("needs assessment"),
+      zod.literal("showing/meeting scheduled"),
+      zod.literal("under contract"),
+      zod.literal("closed won"),
+      zod.literal("closed dead"),
+      zod.literal(null),
+    ])
+    .nullish()
+    .describe(
+      "Pipeline stage this step is associated with; null means the step applies to all stages",
+    ),
+  dueDate: zod.coerce.date().nullish(),
+  scheduledSendDate: zod.coerce.date().nullish(),
+  emailSentAt: zod.coerce.date().nullish(),
+  completedAt: zod.coerce.date().nullish(),
+  completedBy: zod
+    .number()
+    .nullish()
+    .describe("Contact id of whoever completed this step"),
+  completionNote: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
  * @summary Mark a step as complete
  */
 export const CompleteFollowUpStepParams = zod.object({

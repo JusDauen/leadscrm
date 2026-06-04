@@ -16,8 +16,8 @@ import {
   getListFollowUpPlansQueryKey,
   useCreateFollowUpPlan,
   useDeleteFollowUpPlan,
-  useCompleteFollowUpStep,
-  useUncompleteFollowUpStep,
+  useCompleteFollowUpPlanStep,
+  useUncompleteFollowUpPlanStep,
   type FollowUpPlanInputStepsItemPipelineStage,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -74,15 +74,17 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
   const { data: plans, isLoading } = useListFollowUpPlans(queryParams);
   const createPlan = useCreateFollowUpPlan();
   const deletePlan = useDeleteFollowUpPlan();
-  const completeStep = useCompleteFollowUpStep();
-  const uncompleteStep = useUncompleteFollowUpStep();
+  const completeStep = useCompleteFollowUpPlanStep();
+  const uncompleteStep = useUncompleteFollowUpPlanStep();
 
   const form = useForm<PlanFormData>({
     resolver: zodResolver(planSchema),
     defaultValues: { title: "", description: "" },
   });
 
-  // Collect all steps tagged to the current stage from active plans
+  const currentStageIdx = currentStage ? STAGE_OPTIONS.indexOf(currentStage as typeof STAGE_OPTIONS[number]) : -1;
+
+  // Steps tagged to the current stage from active plans
   const stageSteps = (plans ?? [])
     .filter(p => p.status === "active")
     .flatMap(p => p.steps.filter(s => s.pipelineStage === currentStage));
@@ -92,6 +94,22 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
 
   // Whether there are any stage-tagged steps at all across any stage
   const hasAnyStagedSteps = (plans ?? []).some(p => p.steps.some(s => s.pipelineStage));
+
+  // Steps from prior stages that are still pending (missed — not yet auto-skipped or completed)
+  const missedSteps = currentStageIdx > 0
+    ? (plans ?? [])
+      .filter(p => p.status === "active")
+      .flatMap(p =>
+        p.steps
+          .filter(s =>
+            s.pipelineStage &&
+            STAGE_OPTIONS.indexOf(s.pipelineStage as typeof STAGE_OPTIONS[number]) < currentStageIdx &&
+            STAGE_OPTIONS.indexOf(s.pipelineStage as typeof STAGE_OPTIONS[number]) >= 0 &&
+            s.status === "pending"
+          )
+          .map(s => ({ ...s, _planId: p.id }))
+      )
+    : [];
 
   function toggleExpand(id: number) {
     setExpanded(prev => {
@@ -147,18 +165,14 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
     });
   }
 
-  function handleToggleStep(stepId: number, currentStatus: string, planId?: number) {
+  function handleToggleStep(planId: number, stepId: number, currentStatus: string) {
     if (currentStatus === "completed") {
-      uncompleteStep.mutate({ id: stepId }, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: qKey });
-        },
+      uncompleteStep.mutate({ planId, stepId }, {
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: qKey }),
       });
     } else {
-      completeStep.mutate({ id: stepId, data: {} }, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: qKey });
-        },
+      completeStep.mutate({ planId, stepId, data: {} }, {
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: qKey }),
         onError: () => toast({ title: "Failed to complete step", variant: "destructive" }),
       });
     }
@@ -200,7 +214,7 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
                     <li key={step.id} className="flex items-start gap-2.5">
                       <button
                         className={`mt-0.5 shrink-0 transition-colors ${step.status === "completed" ? "text-green-600 hover:text-green-700" : "text-muted-foreground hover:text-primary"}`}
-                        onClick={() => handleToggleStep(step.id, step.status)}
+                        onClick={() => handleToggleStep(step.planId, step.id, step.status)}
                         title={step.status === "completed" ? "Mark incomplete" : "Mark complete"}
                       >
                         {step.status === "completed"
@@ -235,6 +249,33 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
                     )}
                   </Button>
                 )}
+              </div>
+            )}
+
+            {/* ── Missed prior-stage items ── */}
+            {missedSteps.length > 0 && (
+              <div className="px-5 py-3 border-b border-border bg-orange-50/50">
+                <p className="text-xs font-semibold text-orange-700 flex items-center gap-1.5 mb-2">
+                  <X className="w-3.5 h-3.5" />
+                  Missed from earlier stages ({missedSteps.length})
+                </p>
+                <ul className="space-y-1.5">
+                  {missedSteps.map(step => (
+                    <li key={step.id} className="flex items-start gap-2">
+                      <button
+                        className="mt-0.5 shrink-0 text-orange-500 hover:text-orange-700"
+                        onClick={() => handleToggleStep(step._planId, step.id, step.status)}
+                        title="Mark complete"
+                      >
+                        <Circle className="w-3.5 h-3.5" />
+                      </button>
+                      <div className="min-w-0">
+                        <p className="text-xs text-orange-800">{step.title}</p>
+                        <p className="text-[10px] text-orange-500/80">Stage: {step.pipelineStage}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 
@@ -317,7 +358,7 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
                                 <li key={step.id} className="flex items-start gap-2.5">
                                   <button
                                     className={`mt-0.5 shrink-0 transition-colors ${step.status === "completed" ? "text-green-600" : "text-muted-foreground hover:text-primary"}`}
-                                    onClick={() => handleToggleStep(step.id, step.status)}
+                                    onClick={() => handleToggleStep(plan.id, step.id, step.status)}
                                     title={step.status === "completed" ? "Mark incomplete" : "Mark complete"}
                                   >
                                     {step.status === "completed"

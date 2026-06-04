@@ -171,6 +171,63 @@ router.patch("/follow-up-steps/:id/complete", async (req, res): Promise<void> =>
   res.json(step);
 });
 
+// Nested complete/uncomplete (canonical path: /follow-up-plans/:planId/steps/:stepId/…)
+router.patch("/follow-up-plans/:planId/steps/:stepId/complete", async (req, res): Promise<void> => {
+  const stepId = parseInt(req.params.stepId, 10);
+  if (isNaN(stepId)) { res.status(400).json({ error: "Invalid stepId" }); return; }
+  const { note } = req.body ?? {};
+  const completedBy = req.appSession?.contactId ?? null;
+
+  const [step] = await db
+    .update(followUpStepsTable)
+    .set({ status: "completed", completedAt: new Date(), completedBy, updatedAt: new Date(), completionNote: note ?? null })
+    .where(eq(followUpStepsTable.id, stepId))
+    .returning();
+  if (!step) { res.status(404).json({ error: "Step not found" }); return; }
+
+  const allSteps = await db.select().from(followUpStepsTable).where(eq(followUpStepsTable.planId, step.planId));
+  if (allSteps.every(s => s.status === "completed" || s.status === "skipped")) {
+    await db.update(followUpPlansTable).set({ status: "completed", updatedAt: new Date() }).where(eq(followUpPlansTable.id, step.planId));
+  }
+
+  const [plan] = await db.select().from(followUpPlansTable).where(eq(followUpPlansTable.id, step.planId));
+  if (plan?.referralId) {
+    let loggedByName: string | null = null;
+    if (completedBy) {
+      const [contact] = await db.select().from(contactsTable).where(eq(contactsTable.id, completedBy));
+      if (contact) loggedByName = `${contact.firstName} ${contact.lastName}`;
+    }
+    const [referral] = await db.select({ agentId: referralsTable.agentId, stage: referralsTable.stage }).from(referralsTable).where(eq(referralsTable.id, plan.referralId));
+    if (!loggedByName && referral?.agentId) {
+      const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
+      if (agent) loggedByName = `${agent.firstName} ${agent.lastName}`;
+    }
+    await db.insert(activityLogsTable).values({
+      referralId: plan.referralId,
+      contactType: "task",
+      loggedAt: new Date(),
+      note: `Checklist item completed: ${step.title}`,
+      outcome: "Step marked complete",
+      stageAtTime: referral?.stage ?? null,
+      loggedByName,
+    });
+  }
+  res.json(step);
+});
+
+router.patch("/follow-up-plans/:planId/steps/:stepId/uncomplete", async (req, res): Promise<void> => {
+  const stepId = parseInt(req.params.stepId, 10);
+  if (isNaN(stepId)) { res.status(400).json({ error: "Invalid stepId" }); return; }
+  const [step] = await db
+    .update(followUpStepsTable)
+    .set({ status: "pending", completedAt: null, completedBy: null, updatedAt: new Date() })
+    .where(eq(followUpStepsTable.id, stepId))
+    .returning();
+  if (!step) { res.status(404).json({ error: "Step not found" }); return; }
+  await db.update(followUpPlansTable).set({ status: "active", updatedAt: new Date() }).where(eq(followUpPlansTable.id, step.planId));
+  res.json(step);
+});
+
 // Uncomplete a step
 router.patch("/follow-up-steps/:id/uncomplete", async (req, res): Promise<void> => {
   const id = parseInt(req.params.id, 10);

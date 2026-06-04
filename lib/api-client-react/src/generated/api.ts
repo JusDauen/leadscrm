@@ -7461,6 +7461,192 @@ export const useDeleteFollowUpPlan = <
 };
 
 /**
+ * @summary Mark a plan step as complete (nested path)
+ */
+export const getCompleteFollowUpPlanStepUrl = (
+  planId: number,
+  stepId: number,
+) => {
+  return `/api/follow-up-plans/${planId}/steps/${stepId}/complete`;
+};
+
+export const completeFollowUpPlanStep = async (
+  planId: number,
+  stepId: number,
+  completeStepRequest?: CompleteStepRequest,
+  options?: RequestInit,
+): Promise<FollowUpStep> => {
+  return customFetch<FollowUpStep>(
+    getCompleteFollowUpPlanStepUrl(planId, stepId),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(completeStepRequest),
+    },
+  );
+};
+
+export const getCompleteFollowUpPlanStepMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof completeFollowUpPlanStep>>,
+    TError,
+    { planId: number; stepId: number; data: BodyType<CompleteStepRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof completeFollowUpPlanStep>>,
+  TError,
+  { planId: number; stepId: number; data: BodyType<CompleteStepRequest> },
+  TContext
+> => {
+  const mutationKey = ["completeFollowUpPlanStep"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof completeFollowUpPlanStep>>,
+    { planId: number; stepId: number; data: BodyType<CompleteStepRequest> }
+  > = (props) => {
+    const { planId, stepId, data } = props ?? {};
+
+    return completeFollowUpPlanStep(planId, stepId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CompleteFollowUpPlanStepMutationResult = NonNullable<
+  Awaited<ReturnType<typeof completeFollowUpPlanStep>>
+>;
+export type CompleteFollowUpPlanStepMutationBody =
+  BodyType<CompleteStepRequest>;
+export type CompleteFollowUpPlanStepMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Mark a plan step as complete (nested path)
+ */
+export const useCompleteFollowUpPlanStep = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof completeFollowUpPlanStep>>,
+    TError,
+    { planId: number; stepId: number; data: BodyType<CompleteStepRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof completeFollowUpPlanStep>>,
+  TError,
+  { planId: number; stepId: number; data: BodyType<CompleteStepRequest> },
+  TContext
+> => {
+  return useMutation(getCompleteFollowUpPlanStepMutationOptions(options));
+};
+
+/**
+ * @summary Mark a plan step as pending (nested path)
+ */
+export const getUncompleteFollowUpPlanStepUrl = (
+  planId: number,
+  stepId: number,
+) => {
+  return `/api/follow-up-plans/${planId}/steps/${stepId}/uncomplete`;
+};
+
+export const uncompleteFollowUpPlanStep = async (
+  planId: number,
+  stepId: number,
+  options?: RequestInit,
+): Promise<FollowUpStep> => {
+  return customFetch<FollowUpStep>(
+    getUncompleteFollowUpPlanStepUrl(planId, stepId),
+    {
+      ...options,
+      method: "PATCH",
+    },
+  );
+};
+
+export const getUncompleteFollowUpPlanStepMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uncompleteFollowUpPlanStep>>,
+    TError,
+    { planId: number; stepId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof uncompleteFollowUpPlanStep>>,
+  TError,
+  { planId: number; stepId: number },
+  TContext
+> => {
+  const mutationKey = ["uncompleteFollowUpPlanStep"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof uncompleteFollowUpPlanStep>>,
+    { planId: number; stepId: number }
+  > = (props) => {
+    const { planId, stepId } = props ?? {};
+
+    return uncompleteFollowUpPlanStep(planId, stepId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UncompleteFollowUpPlanStepMutationResult = NonNullable<
+  Awaited<ReturnType<typeof uncompleteFollowUpPlanStep>>
+>;
+
+export type UncompleteFollowUpPlanStepMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Mark a plan step as pending (nested path)
+ */
+export const useUncompleteFollowUpPlanStep = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uncompleteFollowUpPlanStep>>,
+    TError,
+    { planId: number; stepId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof uncompleteFollowUpPlanStep>>,
+  TError,
+  { planId: number; stepId: number },
+  TContext
+> => {
+  return useMutation(getUncompleteFollowUpPlanStepMutationOptions(options));
+};
+
+/**
  * @summary Mark a step as complete
  */
 export const getCompleteFollowUpStepUrl = (id: number) => {

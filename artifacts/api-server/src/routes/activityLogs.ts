@@ -239,6 +239,19 @@ router.post("/referrals/:id/advance-stage", async (req, res): Promise<void> => {
   });
 
   req.log.info({ activityLogId: log.id, newStage: nextStage }, "Stage advanced atomically");
+
+  // Auto-skip any remaining pending steps tagged to the now-previous stage
+  for (const plan of activePlans) {
+    await db
+      .update(followUpStepsTable)
+      .set({ status: "skipped", updatedAt: new Date() })
+      .where(and(
+        eq(followUpStepsTable.planId, plan.id),
+        eq(followUpStepsTable.pipelineStage, currentStage),
+        eq(followUpStepsTable.status, "pending"),
+      ));
+  }
+
   res.json(await enrichReferral(updated));
 });
 

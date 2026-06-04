@@ -1786,6 +1786,54 @@ paths:
       responses:
         "204":
           description: Deleted
+  /follow-up-plans/{planId}/steps/{stepId}/complete:
+    patch:
+      operationId: completeFollowUpPlanStep
+      tags: [follow-up-plans]
+      summary: Mark a plan step as complete (nested path)
+      parameters:
+        - name: planId
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: stepId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteStepRequest"
+      responses:
+        "200":
+          description: Updated step
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowUpStep"
+  /follow-up-plans/{planId}/steps/{stepId}/uncomplete:
+    patch:
+      operationId: uncompleteFollowUpPlanStep
+      tags: [follow-up-plans]
+      summary: Mark a plan step as pending (nested path)
+      parameters:
+        - name: planId
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: stepId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Updated step
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowUpStep"
   /follow-up-steps/{id}/complete:
     patch:
       operationId: completeFollowUpStep
