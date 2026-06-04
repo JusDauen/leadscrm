@@ -1,8 +1,10 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { useEffect } from "react";
+import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { SessionProvider, useSession } from "@/context/SessionContext";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/Dashboard";
 import Contacts from "@/pages/Contacts";
@@ -18,6 +20,7 @@ import Reminders from "@/pages/Reminders";
 import FollowUpPlans from "@/pages/FollowUpPlans";
 import PendingAssignments from "@/pages/PendingAssignments";
 import Reports from "@/pages/Reports";
+import Login from "@/pages/Login";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -28,29 +31,57 @@ const queryClient = new QueryClient({
   },
 });
 
+function SessionGuard({ children }: { children: React.ReactNode }) {
+  const { session, loading } = useSession();
+  const [location, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (!loading && !session && location !== "/login") {
+      setLocation("/login");
+    }
+  }, [loading, session, location, setLocation]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-sm text-muted-foreground">Loading…</div>
+      </div>
+    );
+  }
+
+  if (!session) {
+    return null;
+  }
+
+  return <>{children}</>;
+}
+
 function Router() {
   return (
     <Switch>
       <Route path="/update/:token" component={AgentUpdateForm} />
       <Route path="/accept/:token" component={AgentAcceptanceForm} />
+      <Route path="/login" component={Login} />
       <Route>
-        <AppLayout>
-          <Switch>
-            <Route path="/" component={Dashboard} />
-            <Route path="/contacts" component={Contacts} />
-            <Route path="/contacts/:id" component={ContactDetail} />
-            <Route path="/referrals" component={Referrals} />
-            <Route path="/referrals/:id" component={ReferralDetail} />
-            <Route path="/communications" component={Communications} />
-            <Route path="/reminders" component={Reminders} />
-            <Route path="/follow-up-plans" component={FollowUpPlans} />
-            <Route path="/notifications" component={PendingAssignments} />
-            <Route path="/finances" component={Finances} />
-            <Route path="/reports" component={Reports} />
-            <Route path="/settings" component={Settings} />
-            <Route component={NotFound} />
-          </Switch>
-        </AppLayout>
+        <SessionGuard>
+          <AppLayout>
+            <Switch>
+              <Route path="/" component={Dashboard} />
+              <Route path="/contacts" component={Contacts} />
+              <Route path="/contacts/:id" component={ContactDetail} />
+              <Route path="/referrals" component={Referrals} />
+              <Route path="/referrals/:id" component={ReferralDetail} />
+              <Route path="/communications" component={Communications} />
+              <Route path="/reminders" component={Reminders} />
+              <Route path="/follow-up-plans" component={FollowUpPlans} />
+              <Route path="/notifications" component={PendingAssignments} />
+              <Route path="/finances" component={Finances} />
+              <Route path="/reports" component={Reports} />
+              <Route path="/settings" component={Settings} />
+              <Route component={NotFound} />
+            </Switch>
+          </AppLayout>
+        </SessionGuard>
       </Route>
     </Switch>
   );
@@ -61,7 +92,9 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
+          <SessionProvider>
+            <Router />
+          </SessionProvider>
         </WouterRouter>
         <Toaster />
       </TooltipProvider>

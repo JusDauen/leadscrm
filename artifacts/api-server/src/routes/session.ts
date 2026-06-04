@@ -1,0 +1,44 @@
+import { Router, type IRouter } from "express";
+import { db, contactsTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { getSession, setSession, clearSession } from "../lib/session";
+
+const router: IRouter = Router();
+
+router.post("/session", async (req, res): Promise<void> => {
+  const { role, contactId } = req.body ?? {};
+  if (role !== "admin" && role !== "agent") {
+    res.status(400).json({ error: "role must be 'admin' or 'agent'" });
+    return;
+  }
+  if (role === "agent") {
+    if (!contactId || typeof contactId !== "number") {
+      res.status(400).json({ error: "contactId required for agent role" });
+      return;
+    }
+    const [contact] = await db.select().from(contactsTable).where(eq(contactsTable.id, contactId));
+    if (!contact || contact.type !== "agent") {
+      res.status(400).json({ error: "Contact not found or not an agent" });
+      return;
+    }
+  }
+  const session = { role, contactId: role === "agent" ? (contactId as number) : null };
+  setSession(res, session);
+  res.json(session);
+});
+
+router.get("/session", (req, res): void => {
+  const session = getSession(req);
+  if (!session) {
+    res.status(401).json({ error: "No session" });
+    return;
+  }
+  res.json(session);
+});
+
+router.delete("/session", (_req, res): void => {
+  clearSession(res);
+  res.sendStatus(204);
+});
+
+export default router;

@@ -127,6 +127,17 @@ export const ContactBrand = {
   SIR: "SIR",
 } as const;
 
+/**
+ * App role for agent-type contacts
+ * @nullable
+ */
+export type ContactRole = (typeof ContactRole)[keyof typeof ContactRole] | null;
+
+export const ContactRole = {
+  admin: "admin",
+  agent: "agent",
+} as const;
+
 export interface Contact {
   id: number;
   firstName: string;
@@ -151,6 +162,11 @@ export interface Contact {
   officeName?: string | null;
   /** @nullable */
   brand?: ContactBrand;
+  /**
+   * App role for agent-type contacts
+   * @nullable
+   */
+  role?: ContactRole;
   createdAt: string;
   updatedAt?: string;
 }
@@ -175,6 +191,14 @@ export const ContactInputBrand = {
   SIR: "SIR",
 } as const;
 
+export type ContactInputRole =
+  (typeof ContactInputRole)[keyof typeof ContactInputRole];
+
+export const ContactInputRole = {
+  admin: "admin",
+  agent: "agent",
+} as const;
+
 export interface ContactInput {
   firstName: string;
   lastName: string;
@@ -188,6 +212,7 @@ export interface ContactInput {
   defaultFeePercent?: number;
   officeId?: number;
   brand?: ContactInputBrand;
+  role?: ContactInputRole;
 }
 
 export type ContactUpdateType =
@@ -214,6 +239,18 @@ export const ContactUpdateBrand = {
   SIR: "SIR",
 } as const;
 
+/**
+ * @nullable
+ */
+export type ContactUpdateRole =
+  | (typeof ContactUpdateRole)[keyof typeof ContactUpdateRole]
+  | null;
+
+export const ContactUpdateRole = {
+  admin: "admin",
+  agent: "agent",
+} as const;
+
 export interface ContactUpdate {
   firstName?: string;
   lastName?: string;
@@ -235,6 +272,71 @@ export interface ContactUpdate {
   officeId?: number | null;
   /** @nullable */
   brand?: ContactUpdateBrand;
+  /** @nullable */
+  role?: ContactUpdateRole;
+}
+
+export type SessionInputRole =
+  (typeof SessionInputRole)[keyof typeof SessionInputRole];
+
+export const SessionInputRole = {
+  admin: "admin",
+  agent: "agent",
+} as const;
+
+export interface SessionInput {
+  role: SessionInputRole;
+  /** Required when role is agent */
+  contactId?: number;
+}
+
+export type SessionRole = (typeof SessionRole)[keyof typeof SessionRole];
+
+export const SessionRole = {
+  admin: "admin",
+  agent: "agent",
+} as const;
+
+export interface Session {
+  role: SessionRole;
+  /** @nullable */
+  contactId?: number | null;
+}
+
+export type AlertType = (typeof AlertType)[keyof typeof AlertType];
+
+export const AlertType = {
+  new_assignment: "new_assignment",
+  task_overdue: "task_overdue",
+  approaching_stale: "approaching_stale",
+  unaccepted_lead: "unaccepted_lead",
+  stale_lead: "stale_lead",
+  past_projected_close: "past_projected_close",
+} as const;
+
+export type AlertSeverity = (typeof AlertSeverity)[keyof typeof AlertSeverity];
+
+export const AlertSeverity = {
+  info: "info",
+  warning: "warning",
+  critical: "critical",
+} as const;
+
+export interface Alert {
+  id: string;
+  type: AlertType;
+  severity: AlertSeverity;
+  message: string;
+  /** @nullable */
+  referralId?: number | null;
+  /** @nullable */
+  referralTitle?: string | null;
+}
+
+export interface AlertsResponse {
+  agentAlerts: Alert[];
+  adminAlerts: Alert[];
+  total: number;
 }
 
 export type ReferralStatus =

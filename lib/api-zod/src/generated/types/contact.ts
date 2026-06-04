@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ContactBrand } from "./contactBrand";
+import type { ContactRole } from "./contactRole";
 import type { ContactType } from "./contactType";
 
 export interface Contact {
@@ -32,6 +33,11 @@ export interface Contact {
   officeName?: string | null;
   /** @nullable */
   brand?: ContactBrand;
+  /**
+   * App role for agent-type contacts
+   * @nullable
+   */
+  role?: ContactRole;
   createdAt: Date;
   updatedAt?: Date;
 }

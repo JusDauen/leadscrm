@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ContactInputBrand } from "./contactInputBrand";
+import type { ContactInputRole } from "./contactInputRole";
 import type { ContactInputType } from "./contactInputType";
 
 export interface ContactInput {
@@ -21,4 +22,5 @@ export interface ContactInput {
   defaultFeePercent?: number;
   officeId?: number;
   brand?: ContactInputBrand;
+  role?: ContactInputRole;
 }

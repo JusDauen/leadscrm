@@ -39,6 +39,10 @@ tags:
     description: Activity log entries and stage advancement
   - name: reports
     description: Reporting and analytics endpoints
+  - name: session
+    description: Session management (login / logout)
+  - name: alerts
+    description: In-app alert notifications
 
 paths:
   /healthz:
@@ -1130,6 +1134,64 @@ paths:
               schema:
                 type: string
 
+  # ---- SESSION ----
+  /session:
+    post:
+      operationId: createSession
+      tags: [session]
+      summary: Log in — create a session cookie
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionInput"
+      responses:
+        "200":
+          description: Session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          description: Invalid role or missing contactId
+    get:
+      operationId: getSession
+      tags: [session]
+      summary: Get the current session
+      responses:
+        "200":
+          description: Current session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "401":
+          description: No session
+    delete:
+      operationId: deleteSession
+      tags: [session]
+      summary: Log out — clear the session cookie
+      responses:
+        "204":
+          description: Session cleared
+
+  # ---- ALERTS ----
+  /alerts:
+    get:
+      operationId: getAlerts
+      tags: [alerts]
+      summary: Get categorized in-app alerts for the current session
+      responses:
+        "200":
+          description: Categorized alert arrays
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertsResponse"
+        "401":
+          description: Not authenticated
+
   /reminders:
     get:
       operationId: listReminders
@@ -1825,6 +1887,10 @@ components:
         brand:
           type: ["string", "null"]
           enum: [CB, C21, SIR, null]
+        role:
+          type: ["string", "null"]
+          enum: [admin, agent, null]
+          description: App role for agent-type contacts
         createdAt:
           type: string
           format: date-time
@@ -1862,6 +1928,9 @@ components:
         brand:
           type: string
           enum: [CB, C21, SIR]
+        role:
+          type: string
+          enum: [admin, agent]
 
     ContactUpdate:
       type: object
@@ -1892,6 +1961,66 @@ components:
         brand:
           type: ["string", "null"]
           enum: [CB, C21, SIR, null]
+        role:
+          type: ["string", "null"]
+          enum: [admin, agent, null]
+
+    # --- Session ---
+    SessionInput:
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [admin, agent]
+        contactId:
+          type: integer
+          description: Required when role is agent
+
+    Session:
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [admin, agent]
+        contactId:
+          type: ["integer", "null"]
+
+    # --- Alerts ---
+    Alert:
+      type: object
+      required: [id, type, severity, message]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [new_assignment, task_overdue, approaching_stale, unaccepted_lead, stale_lead, past_projected_close]
+        severity:
+          type: string
+          enum: [info, warning, critical]
+        message:
+          type: string
+        referralId:
+          type: ["integer", "null"]
+        referralTitle:
+          type: ["string", "null"]
+
+    AlertsResponse:
+      type: object
+      required: [agentAlerts, adminAlerts, total]
+      properties:
+        agentAlerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Alert"
+        adminAlerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Alert"
+        total:
+          type: integer
 
     # --- Referral ---
     Referral:

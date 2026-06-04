@@ -17,6 +17,8 @@ import assignmentsRouter from "./assignments";
 import notificationsRouter from "./notifications";
 import activityLogsRouter from "./activityLogs";
 import reportsRouter from "./reports";
+import sessionRouter from "./session";
+import alertsRouter from "./alerts";
 
 const router: IRouter = Router();
 
@@ -38,5 +40,7 @@ router.use(assignmentsRouter);
 router.use(notificationsRouter);
 router.use(activityLogsRouter);
 router.use(reportsRouter);
+router.use(sessionRouter);
+router.use(alertsRouter);
 
 export default router;

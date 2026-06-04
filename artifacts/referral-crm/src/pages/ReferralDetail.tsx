@@ -40,6 +40,7 @@ import {
 import { FollowUpPlanPanel } from "@/components/FollowUpPlanPanel";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { useSession } from "@/context/SessionContext";
 
 const statusColors: Record<string, string> = {
   pending: "bg-amber-100 text-amber-700",
@@ -337,6 +338,9 @@ export default function ReferralDetail() {
   const [acceptanceTenure, setAcceptanceTenure] = useState<number>(24);
   const [copiedAcceptToken, setCopiedAcceptToken] = useState<string | null>(null);
   const [declineOpen, setDeclineOpen] = useState(false);
+  const { session } = useSession();
+  const isAdmin = !session || session.role === "admin";
+
   const [declineReason, setDeclineReason] = useState("");
   const [showHistory, setShowHistory] = useState(false);
   const [officeFilter, setOfficeFilter] = useState<string>("all");
@@ -1085,15 +1089,17 @@ export default function ReferralDetail() {
                 )}
               </div>
               <div className="flex gap-2 shrink-0 flex-wrap justify-end">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-xs"
-                  onClick={() => { setShowAssignPanel(v => !v); setAgentSearch(""); }}
-                >
-                  <Filter className="w-3 h-3 mr-1" />
-                  {showAssignPanel ? "Hide" : "Reassign"}
-                </Button>
+                {isAdmin && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs"
+                    onClick={() => { setShowAssignPanel(v => !v); setAgentSearch(""); }}
+                  >
+                    <Filter className="w-3 h-3 mr-1" />
+                    {showAssignPanel ? "Hide" : "Reassign"}
+                  </Button>
+                )}
                 {!referral.acceptedAt && (
                   <Button
                     size="sm"
@@ -1160,15 +1166,17 @@ export default function ReferralDetail() {
             <div className="flex items-center gap-3">
               <UserCheck className="w-4 h-4 text-muted-foreground shrink-0" />
               <p className="text-sm text-muted-foreground flex-1">No agent assigned</p>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-xs"
-                onClick={() => setShowAssignPanel(v => !v)}
-              >
-                <Filter className="w-3 h-3 mr-1" />
-                {showAssignPanel ? "Hide Panel" : "Assign Agent"}
-              </Button>
+              {isAdmin && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={() => setShowAssignPanel(v => !v)}
+                >
+                  <Filter className="w-3 h-3 mr-1" />
+                  {showAssignPanel ? "Hide Panel" : "Assign Agent"}
+                </Button>
+              )}
             </div>
             {showAssignPanel && <AgentPickerPanel
               contacts={contacts}

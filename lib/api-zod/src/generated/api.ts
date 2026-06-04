@@ -123,6 +123,10 @@ export const ListContactsResponseItem = zod.object({
       zod.literal(null),
     ])
     .nullish(),
+  role: zod
+    .union([zod.literal("admin"), zod.literal("agent"), zod.literal(null)])
+    .nullish()
+    .describe("App role for agent-type contacts"),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });
@@ -144,6 +148,7 @@ export const CreateContactBody = zod.object({
   defaultFeePercent: zod.number().optional(),
   officeId: zod.number().optional(),
   brand: zod.enum(["CB", "C21", "SIR"]).optional(),
+  role: zod.enum(["admin", "agent"]).optional(),
 });
 
 /**
@@ -175,6 +180,10 @@ export const GetContactResponse = zod.object({
       zod.literal(null),
     ])
     .nullish(),
+  role: zod
+    .union([zod.literal("admin"), zod.literal("agent"), zod.literal(null)])
+    .nullish()
+    .describe("App role for agent-type contacts"),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });
@@ -208,6 +217,9 @@ export const UpdateContactBody = zod.object({
       zod.literal(null),
     ])
     .nullish(),
+  role: zod
+    .union([zod.literal("admin"), zod.literal("agent"), zod.literal(null)])
+    .nullish(),
 });
 
 export const UpdateContactResponse = zod.object({
@@ -232,6 +244,10 @@ export const UpdateContactResponse = zod.object({
       zod.literal(null),
     ])
     .nullish(),
+  role: zod
+    .union([zod.literal("admin"), zod.literal("agent"), zod.literal(null)])
+    .nullish()
+    .describe("App role for agent-type contacts"),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });
@@ -1925,6 +1941,68 @@ export const DownloadReportCsvQueryParams = zod.object({
   window: zod
     .enum(["30d", "90d", "12m"])
     .default(downloadReportCsvQueryWindowDefault),
+});
+
+/**
+ * @summary Log in — create a session cookie
+ */
+export const CreateSessionBody = zod.object({
+  role: zod.enum(["admin", "agent"]),
+  contactId: zod.number().optional().describe("Required when role is agent"),
+});
+
+export const CreateSessionResponse = zod.object({
+  role: zod.enum(["admin", "agent"]),
+  contactId: zod.number().nullish(),
+});
+
+/**
+ * @summary Get the current session
+ */
+export const GetSessionResponse = zod.object({
+  role: zod.enum(["admin", "agent"]),
+  contactId: zod.number().nullish(),
+});
+
+/**
+ * @summary Get categorized in-app alerts for the current session
+ */
+export const GetAlertsResponse = zod.object({
+  agentAlerts: zod.array(
+    zod.object({
+      id: zod.string(),
+      type: zod.enum([
+        "new_assignment",
+        "task_overdue",
+        "approaching_stale",
+        "unaccepted_lead",
+        "stale_lead",
+        "past_projected_close",
+      ]),
+      severity: zod.enum(["info", "warning", "critical"]),
+      message: zod.string(),
+      referralId: zod.number().nullish(),
+      referralTitle: zod.string().nullish(),
+    }),
+  ),
+  adminAlerts: zod.array(
+    zod.object({
+      id: zod.string(),
+      type: zod.enum([
+        "new_assignment",
+        "task_overdue",
+        "approaching_stale",
+        "unaccepted_lead",
+        "stale_lead",
+        "past_projected_close",
+      ]),
+      severity: zod.enum(["info", "warning", "critical"]),
+      message: zod.string(),
+      referralId: zod.number().nullish(),
+      referralTitle: zod.string().nullish(),
+    }),
+  ),
+  total: zod.number(),
 });
 
 /**

@@ -19,6 +19,7 @@ export const contactsTable = pgTable("contacts", {
   defaultFeePercent: numeric("default_fee_percent", { precision: 5, scale: 2 }),
   officeId: integer("office_id").references(() => officesTable.id, { onDelete: "set null" }),
   brand: text("brand"),
+  role: text("role"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

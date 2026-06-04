@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Settings as SettingsIcon, Building2, Plus, Edit, Trash2 } from "lucide-react";
+import { Settings as SettingsIcon, Building2, Plus, Edit, Trash2, Users, Shield, User } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -15,6 +16,8 @@ import {
   useCreateOffice,
   useUpdateOffice,
   useDeleteOffice,
+  useListContacts, getListContactsQueryKey,
+  useUpdateContact,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -48,9 +51,11 @@ export default function Settings() {
   const [brandFilter, setBrandFilter] = useState<string>("all");
 
   const { data: offices, isLoading } = useListOffices();
+  const { data: contacts, isLoading: contactsLoading } = useListContacts({ type: "agent" });
   const createOffice = useCreateOffice();
   const updateOffice = useUpdateOffice();
   const deleteOfficeMutation = useDeleteOffice();
+  const updateContact = useUpdateContact();
 
   const addForm = useForm<OfficeFormData>({
     resolver: zodResolver(officeSchema),
@@ -100,6 +105,16 @@ export default function Settings() {
         setDeleteOffice(null);
       },
       onError: () => toast({ title: "Failed to delete office", variant: "destructive" }),
+    });
+  }
+
+  function setRole(contactId: number, role: string | null) {
+    updateContact.mutate({ id: contactId, data: { role: role as "admin" | "agent" | null } }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListContactsQueryKey() });
+        toast({ title: "Role updated" });
+      },
+      onError: () => toast({ title: "Failed to update role", variant: "destructive" }),
     });
   }
 
@@ -157,12 +172,84 @@ export default function Settings() {
     );
   }
 
+  const ROLE_LABELS: Record<string, string> = { admin: "Admin", agent: "Agent" };
+  const ROLE_COLORS: Record<string, string> = {
+    admin: "bg-purple-100 text-purple-700 border-purple-200",
+    agent: "bg-blue-100 text-blue-700 border-blue-200",
+  };
+
   return (
     <div className="p-6 space-y-6">
       <div>
         <h1 className="text-xl font-bold text-foreground">Settings</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Manage offices and account configuration</p>
+        <p className="text-sm text-muted-foreground mt-0.5">Manage offices, user roles, and account configuration</p>
       </div>
+
+      {/* User Roles */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <Users className="w-4 h-4" /> User Roles
+          </CardTitle>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Control what each agent can access in the CRM. Admins have full access; agents see only their own referrals.
+          </p>
+        </CardHeader>
+        <CardContent className="p-0">
+          {contactsLoading ? (
+            <p className="px-5 py-6 text-sm text-muted-foreground">Loading agents…</p>
+          ) : !contacts?.length ? (
+            <div className="px-5 py-8 text-center">
+              <Users className="w-8 h-8 text-muted-foreground mx-auto mb-3" />
+              <p className="text-sm font-medium text-foreground">No agents found</p>
+              <p className="text-xs text-muted-foreground mt-1">Add agent contacts first, then assign roles here</p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-border">
+              {contacts.map(contact => (
+                <li key={contact.id} className="px-5 py-3 flex items-center gap-3">
+                  <div className="flex items-center justify-center w-7 h-7 rounded-full bg-muted shrink-0">
+                    {contact.role === "admin" ? (
+                      <Shield className="w-3.5 h-3.5 text-purple-600" />
+                    ) : (
+                      <User className="w-3.5 h-3.5 text-blue-600" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">
+                      {contact.firstName} {contact.lastName}
+                    </p>
+                    {contact.officeName && (
+                      <p className="text-xs text-muted-foreground truncate">{contact.officeName}</p>
+                    )}
+                  </div>
+                  {contact.role && (
+                    <Badge
+                      variant="outline"
+                      className={`text-xs shrink-0 ${ROLE_COLORS[contact.role] ?? ""}`}
+                    >
+                      {ROLE_LABELS[contact.role] ?? contact.role}
+                    </Badge>
+                  )}
+                  <Select
+                    value={contact.role ?? "__none__"}
+                    onValueChange={val => setRole(contact.id, val === "__none__" ? null : val)}
+                  >
+                    <SelectTrigger className="h-7 w-28 text-xs shrink-0">
+                      <SelectValue placeholder="No role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">No role</SelectItem>
+                      <SelectItem value="admin">Admin</SelectItem>
+                      <SelectItem value="agent">Agent</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Offices */}
       <Card>
