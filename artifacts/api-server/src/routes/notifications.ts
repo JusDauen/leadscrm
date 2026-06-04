@@ -31,7 +31,11 @@ router.get("/notifications/unread-count", async (req, res): Promise<void> => {
 });
 
 router.get("/notifications", async (req, res): Promise<void> => {
-  const agentId = parseAgentIdQuery(req.query as Record<string, unknown>);
+  // Agents are always scoped to their own contactId; admins may filter by query param
+  const session = req.appSession;
+  const agentId = session?.role === "agent" && session.contactId !== null
+    ? session.contactId
+    : parseAgentIdQuery(req.query as Record<string, unknown>);
   const pending = await getPendingAssignments(agentId);
 
   const enriched = await Promise.all(pending.map(async r => {

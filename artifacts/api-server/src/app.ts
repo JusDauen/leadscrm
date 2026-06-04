@@ -26,7 +26,21 @@ app.use(
     },
   }),
 );
-app.use(cors({ origin: true, credentials: true }));
+const allowedOrigins = new Set<string>(
+  (process.env.REPLIT_DOMAINS ?? "")
+    .split(",")
+    .map(d => d.trim())
+    .filter(Boolean)
+    .flatMap(d => [`https://${d}`, `http://${d}`])
+);
+app.use(cors({
+  origin: (origin, callback) => {
+    // Allow same-origin (no Origin header) and known Replit domains
+    if (!origin || allowedOrigins.has(origin)) callback(null, true);
+    else callback(null, false);
+  },
+  credentials: true,
+}));
 app.use(cookieParser(process.env.SESSION_SECRET ?? "dev-secret"));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

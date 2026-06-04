@@ -10,6 +10,7 @@ import {
   feesTable,
 } from "@workspace/db";
 import { sendSms } from "../sms";
+import { requireAdmin } from "../middleware/auth";
 
 const router: IRouter = Router();
 
@@ -33,8 +34,8 @@ function fmtCurrency(n: number | string | null | undefined): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(num);
 }
 
-router.post("/referrals/:id/send-acceptance", async (req, res): Promise<void> => {
-  const referralId = parseInt(req.params.id, 10);
+router.post("/referrals/:id/send-acceptance", requireAdmin, async (req, res): Promise<void> => {
+  const referralId = parseInt(req.params.id as string, 10);
   if (isNaN(referralId)) { res.status(400).json({ error: "Invalid id" }); return; }
 
   const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, referralId));
@@ -342,8 +343,18 @@ router.get("/acceptance-requests/:token/pdf", async (req, res): Promise<void> =>
 });
 
 router.get("/referrals/:id/acceptance-requests", async (req, res): Promise<void> => {
-  const referralId = parseInt(req.params.id, 10);
+  const referralId = parseInt(req.params.id as string, 10);
   if (isNaN(referralId)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  // Agents may only see acceptance requests for their own referrals
+  const session = req.appSession!;
+  if (session.role === "agent" && session.contactId) {
+    const [ref] = await db.select({ agentId: referralsTable.agentId }).from(referralsTable).where(eq(referralsTable.id, referralId));
+    if (!ref || ref.agentId !== session.contactId) {
+      res.status(403).json({ error: "Access denied" });
+      return;
+    }
+  }
 
   const requests = await db
     .select()
