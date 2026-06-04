@@ -1234,7 +1234,7 @@ export default function ReferralDetail() {
               </div>
             </div>
             {showAssignPanel && <AgentPickerPanel
-              contacts={contacts}
+              contacts={contacts?.filter(c => c.isActive)}
               offices={offices}
               officeFilter={officeFilter}
               brandFilter={brandFilter}
@@ -1278,7 +1278,7 @@ export default function ReferralDetail() {
               )}
             </div>
             {showAssignPanel && <AgentPickerPanel
-              contacts={contacts}
+              contacts={contacts?.filter(c => c.isActive)}
               offices={offices}
               officeFilter={officeFilter}
               brandFilter={brandFilter}

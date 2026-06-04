@@ -124,6 +124,11 @@ router.patch("/contacts/:id/deactivate", requireAdmin, async (req, res): Promise
     return;
   }
 
+  if (req.appSession?.contactId != null && req.appSession.contactId === params.data.id) {
+    res.status(403).json({ error: "You cannot deactivate your own account" });
+    return;
+  }
+
   const [contact] = await db
     .update(contactsTable)
     .set({ isActive: false, updatedAt: new Date() })
