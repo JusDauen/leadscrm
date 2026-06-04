@@ -21,6 +21,7 @@ import type {
   AcceptanceRequest,
   AcceptanceRequestPublic,
   AcceptanceSubmission,
+  ActivityFeedEntry,
   ActivityItem,
   ActivityLog,
   ActivityLogInput,
@@ -36,16 +37,26 @@ import type {
   Contact,
   ContactInput,
   ContactUpdate,
+  ConversionReport,
   DashboardSummary,
+  DeadLeadRow,
   DeclineAssignmentInput,
+  DownloadReportCsvParams,
   Fee,
   FeeInput,
+  FeePipelineReport,
   FeeSummary,
   FeeUpdate,
   FollowUpPlan,
   FollowUpPlanInput,
   FollowUpStep,
+  GetDashboardPipelineParams,
   GetNotificationUnreadCountParams,
+  GetReportsConversionParams,
+  GetReportsDeadLeadsParams,
+  GetReportsFeePipelineParams,
+  GetReportsResponseTimeParams,
+  GetReportsStageDropoffParams,
   HealthStatus,
   ListCommunicationsParams,
   ListContactsParams,
@@ -59,7 +70,9 @@ import type {
   NotificationItem,
   Office,
   OfficeInput,
+  OfficeRollupRow,
   OfficeUpdate,
+  PipelineReferral,
   PipelineStage,
   PlanTemplate,
   PlanTemplateInput,
@@ -70,6 +83,7 @@ import type {
   ReferralUpdateRequest,
   Reminder,
   ReminderInput,
+  ResponseTimeReport,
   SendAcceptanceInput,
   SendMilestoneReminderEmailResult,
   SendMilestoneReminderInput,
@@ -78,6 +92,7 @@ import type {
   SendUpdateRequestEmailResult,
   SendUpdateRequestInput,
   SendUpdateRequestSmsResult,
+  StageDropoffRow,
   UpdateRequestInput,
   UpdateRequestPublic,
 } from "./api.schemas";
@@ -3809,6 +3824,855 @@ export function useGetReferralPipeline<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetReferralPipelineQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Filterable pipeline view of all referrals with lead-age metrics
+ */
+export const getGetDashboardPipelineUrl = (
+  params?: GetDashboardPipelineParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/dashboard/pipeline?${stringifiedParams}`
+    : `/api/dashboard/pipeline`;
+};
+
+export const getDashboardPipeline = async (
+  params?: GetDashboardPipelineParams,
+  options?: RequestInit,
+): Promise<PipelineReferral[]> => {
+  return customFetch<PipelineReferral[]>(getGetDashboardPipelineUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetDashboardPipelineQueryKey = (
+  params?: GetDashboardPipelineParams,
+) => {
+  return [`/api/dashboard/pipeline`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetDashboardPipelineQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDashboardPipeline>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetDashboardPipelineParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDashboardPipeline>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetDashboardPipelineQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDashboardPipeline>>
+  > = ({ signal }) =>
+    getDashboardPipeline(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDashboardPipeline>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDashboardPipelineQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDashboardPipeline>>
+>;
+export type GetDashboardPipelineQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Filterable pipeline view of all referrals with lead-age metrics
+ */
+
+export function useGetDashboardPipeline<
+  TData = Awaited<ReturnType<typeof getDashboardPipeline>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetDashboardPipelineParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDashboardPipeline>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDashboardPipelineQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Per-office aggregate view — leads by stage, avg days to close, agent count
+ */
+export const getGetDashboardOfficeRollupUrl = () => {
+  return `/api/dashboard/office-rollup`;
+};
+
+export const getDashboardOfficeRollup = async (
+  options?: RequestInit,
+): Promise<OfficeRollupRow[]> => {
+  return customFetch<OfficeRollupRow[]>(getGetDashboardOfficeRollupUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetDashboardOfficeRollupQueryKey = () => {
+  return [`/api/dashboard/office-rollup`] as const;
+};
+
+export const getGetDashboardOfficeRollupQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDashboardOfficeRollup>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDashboardOfficeRollup>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetDashboardOfficeRollupQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDashboardOfficeRollup>>
+  > = ({ signal }) => getDashboardOfficeRollup({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDashboardOfficeRollup>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDashboardOfficeRollupQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDashboardOfficeRollup>>
+>;
+export type GetDashboardOfficeRollupQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Per-office aggregate view — leads by stage, avg days to close, agent count
+ */
+
+export function useGetDashboardOfficeRollup<
+  TData = Awaited<ReturnType<typeof getDashboardOfficeRollup>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDashboardOfficeRollup>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDashboardOfficeRollupQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Most recent 50 activity log entries across all referrals
+ */
+export const getGetDashboardActivityFeedUrl = () => {
+  return `/api/dashboard/activity-feed`;
+};
+
+export const getDashboardActivityFeed = async (
+  options?: RequestInit,
+): Promise<ActivityFeedEntry[]> => {
+  return customFetch<ActivityFeedEntry[]>(getGetDashboardActivityFeedUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetDashboardActivityFeedQueryKey = () => {
+  return [`/api/dashboard/activity-feed`] as const;
+};
+
+export const getGetDashboardActivityFeedQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDashboardActivityFeed>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDashboardActivityFeed>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetDashboardActivityFeedQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDashboardActivityFeed>>
+  > = ({ signal }) => getDashboardActivityFeed({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDashboardActivityFeed>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDashboardActivityFeedQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDashboardActivityFeed>>
+>;
+export type GetDashboardActivityFeedQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Most recent 50 activity log entries across all referrals
+ */
+
+export function useGetDashboardActivityFeed<
+  TData = Awaited<ReturnType<typeof getDashboardActivityFeed>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDashboardActivityFeed>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDashboardActivityFeedQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Conversion rate breakdown by lead source, agent, and office
+ */
+export const getGetReportsConversionUrl = (
+  params?: GetReportsConversionParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/reports/conversion?${stringifiedParams}`
+    : `/api/reports/conversion`;
+};
+
+export const getReportsConversion = async (
+  params?: GetReportsConversionParams,
+  options?: RequestInit,
+): Promise<ConversionReport> => {
+  return customFetch<ConversionReport>(getGetReportsConversionUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetReportsConversionQueryKey = (
+  params?: GetReportsConversionParams,
+) => {
+  return [`/api/reports/conversion`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetReportsConversionQueryOptions = <
+  TData = Awaited<ReturnType<typeof getReportsConversion>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetReportsConversionParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReportsConversion>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetReportsConversionQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getReportsConversion>>
+  > = ({ signal }) =>
+    getReportsConversion(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getReportsConversion>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetReportsConversionQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getReportsConversion>>
+>;
+export type GetReportsConversionQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Conversion rate breakdown by lead source, agent, and office
+ */
+
+export function useGetReportsConversion<
+  TData = Awaited<ReturnType<typeof getReportsConversion>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetReportsConversionParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReportsConversion>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetReportsConversionQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Average days from assignedAt to firstContactAt, by agent and office
+ */
+export const getGetReportsResponseTimeUrl = (
+  params?: GetReportsResponseTimeParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/reports/response-time?${stringifiedParams}`
+    : `/api/reports/response-time`;
+};
+
+export const getReportsResponseTime = async (
+  params?: GetReportsResponseTimeParams,
+  options?: RequestInit,
+): Promise<ResponseTimeReport> => {
+  return customFetch<ResponseTimeReport>(getGetReportsResponseTimeUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetReportsResponseTimeQueryKey = (
+  params?: GetReportsResponseTimeParams,
+) => {
+  return [`/api/reports/response-time`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetReportsResponseTimeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getReportsResponseTime>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetReportsResponseTimeParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReportsResponseTime>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetReportsResponseTimeQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getReportsResponseTime>>
+  > = ({ signal }) =>
+    getReportsResponseTime(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getReportsResponseTime>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetReportsResponseTimeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getReportsResponseTime>>
+>;
+export type GetReportsResponseTimeQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Average days from assignedAt to firstContactAt, by agent and office
+ */
+
+export function useGetReportsResponseTime<
+  TData = Awaited<ReturnType<typeof getReportsResponseTime>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetReportsResponseTimeParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReportsResponseTime>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetReportsResponseTimeQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Stage-by-stage funnel — how many leads entered vs advanced out
+ */
+export const getGetReportsStageDropoffUrl = (
+  params?: GetReportsStageDropoffParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/reports/stage-dropoff?${stringifiedParams}`
+    : `/api/reports/stage-dropoff`;
+};
+
+export const getReportsStageDropoff = async (
+  params?: GetReportsStageDropoffParams,
+  options?: RequestInit,
+): Promise<StageDropoffRow[]> => {
+  return customFetch<StageDropoffRow[]>(getGetReportsStageDropoffUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetReportsStageDropoffQueryKey = (
+  params?: GetReportsStageDropoffParams,
+) => {
+  return [`/api/reports/stage-dropoff`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetReportsStageDropoffQueryOptions = <
+  TData = Awaited<ReturnType<typeof getReportsStageDropoff>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetReportsStageDropoffParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReportsStageDropoff>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetReportsStageDropoffQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getReportsStageDropoff>>
+  > = ({ signal }) =>
+    getReportsStageDropoff(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getReportsStageDropoff>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetReportsStageDropoffQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getReportsStageDropoff>>
+>;
+export type GetReportsStageDropoffQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Stage-by-stage funnel — how many leads entered vs advanced out
+ */
+
+export function useGetReportsStageDropoff<
+  TData = Awaited<ReturnType<typeof getReportsStageDropoff>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetReportsStageDropoffParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReportsStageDropoff>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetReportsStageDropoffQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Breakdown of dead lead reasons
+ */
+export const getGetReportsDeadLeadsUrl = (
+  params?: GetReportsDeadLeadsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/reports/dead-leads?${stringifiedParams}`
+    : `/api/reports/dead-leads`;
+};
+
+export const getReportsDeadLeads = async (
+  params?: GetReportsDeadLeadsParams,
+  options?: RequestInit,
+): Promise<DeadLeadRow[]> => {
+  return customFetch<DeadLeadRow[]>(getGetReportsDeadLeadsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetReportsDeadLeadsQueryKey = (
+  params?: GetReportsDeadLeadsParams,
+) => {
+  return [`/api/reports/dead-leads`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetReportsDeadLeadsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getReportsDeadLeads>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetReportsDeadLeadsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReportsDeadLeads>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetReportsDeadLeadsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getReportsDeadLeads>>
+  > = ({ signal }) =>
+    getReportsDeadLeads(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getReportsDeadLeads>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetReportsDeadLeadsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getReportsDeadLeads>>
+>;
+export type GetReportsDeadLeadsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Breakdown of dead lead reasons
+ */
+
+export function useGetReportsDeadLeads<
+  TData = Awaited<ReturnType<typeof getReportsDeadLeads>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetReportsDeadLeadsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReportsDeadLeads>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetReportsDeadLeadsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Referral fee pipeline value for active leads
+ */
+export const getGetReportsFeePipelineUrl = (
+  params?: GetReportsFeePipelineParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/reports/fee-pipeline?${stringifiedParams}`
+    : `/api/reports/fee-pipeline`;
+};
+
+export const getReportsFeePipeline = async (
+  params?: GetReportsFeePipelineParams,
+  options?: RequestInit,
+): Promise<FeePipelineReport> => {
+  return customFetch<FeePipelineReport>(getGetReportsFeePipelineUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetReportsFeePipelineQueryKey = (
+  params?: GetReportsFeePipelineParams,
+) => {
+  return [`/api/reports/fee-pipeline`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetReportsFeePipelineQueryOptions = <
+  TData = Awaited<ReturnType<typeof getReportsFeePipeline>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetReportsFeePipelineParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReportsFeePipeline>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetReportsFeePipelineQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getReportsFeePipeline>>
+  > = ({ signal }) =>
+    getReportsFeePipeline(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getReportsFeePipeline>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetReportsFeePipelineQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getReportsFeePipeline>>
+>;
+export type GetReportsFeePipelineQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Referral fee pipeline value for active leads
+ */
+
+export function useGetReportsFeePipeline<
+  TData = Awaited<ReturnType<typeof getReportsFeePipeline>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetReportsFeePipelineParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReportsFeePipeline>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetReportsFeePipelineQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Download a report as CSV
+ */
+export const getDownloadReportCsvUrl = (params: DownloadReportCsvParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/reports/export?${stringifiedParams}`
+    : `/api/reports/export`;
+};
+
+export const downloadReportCsv = async (
+  params: DownloadReportCsvParams,
+  options?: RequestInit,
+): Promise<string> => {
+  return customFetch<string>(getDownloadReportCsvUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getDownloadReportCsvQueryKey = (
+  params?: DownloadReportCsvParams,
+) => {
+  return [`/api/reports/export`, ...(params ? [params] : [])] as const;
+};
+
+export const getDownloadReportCsvQueryOptions = <
+  TData = Awaited<ReturnType<typeof downloadReportCsv>>,
+  TError = ErrorType<unknown>,
+>(
+  params: DownloadReportCsvParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof downloadReportCsv>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getDownloadReportCsvQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof downloadReportCsv>>
+  > = ({ signal }) => downloadReportCsv(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof downloadReportCsv>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type DownloadReportCsvQueryResult = NonNullable<
+  Awaited<ReturnType<typeof downloadReportCsv>>
+>;
+export type DownloadReportCsvQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Download a report as CSV
+ */
+
+export function useDownloadReportCsv<
+  TData = Awaited<ReturnType<typeof downloadReportCsv>>,
+  TError = ErrorType<unknown>,
+>(
+  params: DownloadReportCsvParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof downloadReportCsv>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getDownloadReportCsvQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

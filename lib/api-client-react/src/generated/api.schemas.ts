@@ -1190,6 +1190,152 @@ export interface PipelineStage {
   totalValue: number;
 }
 
+export interface PipelineReferral {
+  id: number;
+  title: string;
+  stage: string;
+  /** @nullable */
+  leadSource: string | null;
+  /** @nullable */
+  leadType?: string | null;
+  /** @nullable */
+  agentName: string | null;
+  /** @nullable */
+  agentId?: number | null;
+  /** @nullable */
+  officeName: string | null;
+  /** @nullable */
+  officeId?: number | null;
+  /** @nullable */
+  brand?: string | null;
+  /** @nullable */
+  daysSinceAssignment: number | null;
+  /** @nullable */
+  daysSinceLastActivity: number | null;
+  /** @nullable */
+  daysSinceLastStageChange: number | null;
+  /** No activity in 7+ days */
+  isStale: boolean;
+  /** Internet lead with no contact in 3+ days */
+  isOverdueAssignment: boolean;
+  isPastProjectedClose: boolean;
+  /** @nullable */
+  receivedAt?: string | null;
+  /** @nullable */
+  assignedAt?: string | null;
+  /** @nullable */
+  projectedCloseDate?: string | null;
+  /** @nullable */
+  lastActivityAt?: string | null;
+}
+
+export type OfficeRollupRowByStage = { [key: string]: number };
+
+export interface OfficeRollupRow {
+  officeId: number;
+  officeName: string;
+  brand: string;
+  state: string;
+  totalLeads: number;
+  activeAgentCount: number;
+  /** @nullable */
+  avgDaysToClose: number | null;
+  byStage?: OfficeRollupRowByStage;
+}
+
+export interface ActivityFeedEntry {
+  id: number;
+  referralId: number;
+  referralTitle: string;
+  /** @nullable */
+  agentName: string | null;
+  contactType: string;
+  loggedAt: string;
+  note: string;
+  outcome: string;
+  /** @nullable */
+  stageAtTime?: string | null;
+}
+
+export type ConversionReportOverall = {
+  total: number;
+  converted: number;
+  conversionRate: number;
+};
+
+export type ConversionReportByLeadSourceItem = {
+  label: string;
+  total: number;
+  converted: number;
+  conversionRate: number;
+};
+
+export type ConversionReportByAgentItem = {
+  label: string;
+  total: number;
+  converted: number;
+  conversionRate: number;
+};
+
+export type ConversionReportByOfficeItem = {
+  label: string;
+  total: number;
+  converted: number;
+  conversionRate: number;
+};
+
+export interface ConversionReport {
+  overall: ConversionReportOverall;
+  byLeadSource: ConversionReportByLeadSourceItem[];
+  byAgent: ConversionReportByAgentItem[];
+  byOffice: ConversionReportByOfficeItem[];
+}
+
+export type ResponseTimeReportByAgentItem = {
+  label: string;
+  /** @nullable */
+  avgDays: number | null;
+  count: number;
+};
+
+export type ResponseTimeReportByOfficeItem = {
+  label: string;
+  /** @nullable */
+  avgDays: number | null;
+  count: number;
+};
+
+export interface ResponseTimeReport {
+  /** @nullable */
+  overallAvgDays: number | null;
+  byAgent: ResponseTimeReportByAgentItem[];
+  byOffice: ResponseTimeReportByOfficeItem[];
+}
+
+export interface StageDropoffRow {
+  stage: string;
+  entered: number;
+  advanced: number;
+  dropoffRate: number;
+}
+
+export interface DeadLeadRow {
+  reason: string;
+  count: number;
+  percentage: number;
+}
+
+export type FeePipelineReportByOfficeItem = {
+  officeName: string;
+  pipelineValue: number;
+  leadCount: number;
+};
+
+export interface FeePipelineReport {
+  totalPipelineValue: number;
+  byOffice: FeePipelineReportByOfficeItem[];
+}
+
 export type ReferralUpdateRequestStatus =
   (typeof ReferralUpdateRequestStatus)[keyof typeof ReferralUpdateRequestStatus];
 
@@ -1647,6 +1793,106 @@ export const ListFeesStatus = {
   paid: "paid",
   overdue: "overdue",
   waived: "waived",
+} as const;
+
+export type GetDashboardPipelineParams = {
+  stage?: string;
+  agentId?: number;
+  officeId?: number;
+  brand?: string;
+  leadSource?: string;
+  dateFrom?: string;
+  dateTo?: string;
+};
+
+export type GetReportsConversionParams = {
+  window?: GetReportsConversionWindow;
+};
+
+export type GetReportsConversionWindow =
+  (typeof GetReportsConversionWindow)[keyof typeof GetReportsConversionWindow];
+
+export const GetReportsConversionWindow = {
+  "30d": "30d",
+  "90d": "90d",
+  "12m": "12m",
+} as const;
+
+export type GetReportsResponseTimeParams = {
+  window?: GetReportsResponseTimeWindow;
+};
+
+export type GetReportsResponseTimeWindow =
+  (typeof GetReportsResponseTimeWindow)[keyof typeof GetReportsResponseTimeWindow];
+
+export const GetReportsResponseTimeWindow = {
+  "30d": "30d",
+  "90d": "90d",
+  "12m": "12m",
+} as const;
+
+export type GetReportsStageDropoffParams = {
+  window?: GetReportsStageDropoffWindow;
+};
+
+export type GetReportsStageDropoffWindow =
+  (typeof GetReportsStageDropoffWindow)[keyof typeof GetReportsStageDropoffWindow];
+
+export const GetReportsStageDropoffWindow = {
+  "30d": "30d",
+  "90d": "90d",
+  "12m": "12m",
+} as const;
+
+export type GetReportsDeadLeadsParams = {
+  window?: GetReportsDeadLeadsWindow;
+};
+
+export type GetReportsDeadLeadsWindow =
+  (typeof GetReportsDeadLeadsWindow)[keyof typeof GetReportsDeadLeadsWindow];
+
+export const GetReportsDeadLeadsWindow = {
+  "30d": "30d",
+  "90d": "90d",
+  "12m": "12m",
+} as const;
+
+export type GetReportsFeePipelineParams = {
+  window?: GetReportsFeePipelineWindow;
+};
+
+export type GetReportsFeePipelineWindow =
+  (typeof GetReportsFeePipelineWindow)[keyof typeof GetReportsFeePipelineWindow];
+
+export const GetReportsFeePipelineWindow = {
+  "30d": "30d",
+  "90d": "90d",
+  "12m": "12m",
+} as const;
+
+export type DownloadReportCsvParams = {
+  type: DownloadReportCsvType;
+  window?: DownloadReportCsvWindow;
+};
+
+export type DownloadReportCsvType =
+  (typeof DownloadReportCsvType)[keyof typeof DownloadReportCsvType];
+
+export const DownloadReportCsvType = {
+  conversion: "conversion",
+  "response-time": "response-time",
+  "stage-dropoff": "stage-dropoff",
+  "dead-leads": "dead-leads",
+  "fee-pipeline": "fee-pipeline",
+} as const;
+
+export type DownloadReportCsvWindow =
+  (typeof DownloadReportCsvWindow)[keyof typeof DownloadReportCsvWindow];
+
+export const DownloadReportCsvWindow = {
+  "30d": "30d",
+  "90d": "90d",
+  "12m": "12m",
 } as const;
 
 export type ListRemindersParams = {

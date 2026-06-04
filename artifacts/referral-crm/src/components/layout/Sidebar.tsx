@@ -9,6 +9,7 @@ import {
   TrendingUp,
   Bell,
   ListChecks,
+  BarChart2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useGetNotificationUnreadCount, getGetNotificationUnreadCountQueryKey } from "@workspace/api-client-react";
@@ -20,6 +21,7 @@ const navItems = [
   { href: "/communications", label: "Communications", icon: MessageSquare },
   { href: "/reminders", label: "Reminders", icon: Bell },
   { href: "/follow-up-plans", label: "Follow-up Plans", icon: ListChecks },
+  { href: "/reports", label: "Reports", icon: BarChart2 },
   { href: "/finances", label: "Finances", icon: DollarSign },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

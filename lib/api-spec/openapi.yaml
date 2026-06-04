@@ -37,6 +37,8 @@ tags:
     description: Assignment notification counts and list
   - name: activity-logs
     description: Activity log entries and stage advancement
+  - name: reports
+    description: Reporting and analytics endpoints
 
 paths:
   /healthz:
@@ -921,6 +923,212 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/PipelineStage"
+
+  /dashboard/pipeline:
+    get:
+      operationId: getDashboardPipeline
+      tags: [dashboard]
+      summary: Filterable pipeline view of all referrals with lead-age metrics
+      parameters:
+        - name: stage
+          in: query
+          schema:
+            type: string
+        - name: agentId
+          in: query
+          schema:
+            type: integer
+        - name: officeId
+          in: query
+          schema:
+            type: integer
+        - name: brand
+          in: query
+          schema:
+            type: string
+        - name: leadSource
+          in: query
+          schema:
+            type: string
+        - name: dateFrom
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: dateTo
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Pipeline referrals with lead-age metrics
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PipelineReferral"
+
+  /dashboard/office-rollup:
+    get:
+      operationId: getDashboardOfficeRollup
+      tags: [dashboard]
+      summary: Per-office aggregate view — leads by stage, avg days to close, agent count
+      responses:
+        "200":
+          description: Office rollup rows
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OfficeRollupRow"
+
+  /dashboard/activity-feed:
+    get:
+      operationId: getDashboardActivityFeed
+      tags: [dashboard]
+      summary: Most recent 50 activity log entries across all referrals
+      responses:
+        "200":
+          description: Activity feed entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityFeedEntry"
+
+  /reports/conversion:
+    get:
+      operationId: getReportsConversion
+      tags: [reports]
+      summary: Conversion rate breakdown by lead source, agent, and office
+      parameters:
+        - name: window
+          in: query
+          schema:
+            type: string
+            enum: [30d, 90d, 12m]
+            default: 30d
+      responses:
+        "200":
+          description: Conversion report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversionReport"
+
+  /reports/response-time:
+    get:
+      operationId: getReportsResponseTime
+      tags: [reports]
+      summary: Average days from assignedAt to firstContactAt, by agent and office
+      parameters:
+        - name: window
+          in: query
+          schema:
+            type: string
+            enum: [30d, 90d, 12m]
+            default: 30d
+      responses:
+        "200":
+          description: Response time report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResponseTimeReport"
+
+  /reports/stage-dropoff:
+    get:
+      operationId: getReportsStageDropoff
+      tags: [reports]
+      summary: Stage-by-stage funnel — how many leads entered vs advanced out
+      parameters:
+        - name: window
+          in: query
+          schema:
+            type: string
+            enum: [30d, 90d, 12m]
+            default: 30d
+      responses:
+        "200":
+          description: Stage drop-off funnel data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StageDropoffRow"
+
+  /reports/dead-leads:
+    get:
+      operationId: getReportsDeadLeads
+      tags: [reports]
+      summary: Breakdown of dead lead reasons
+      parameters:
+        - name: window
+          in: query
+          schema:
+            type: string
+            enum: [30d, 90d, 12m]
+            default: 30d
+      responses:
+        "200":
+          description: Dead lead breakdown
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DeadLeadRow"
+
+  /reports/fee-pipeline:
+    get:
+      operationId: getReportsFeePipeline
+      tags: [reports]
+      summary: Referral fee pipeline value for active leads
+      parameters:
+        - name: window
+          in: query
+          schema:
+            type: string
+            enum: [30d, 90d, 12m]
+            default: 30d
+      responses:
+        "200":
+          description: Fee pipeline report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeePipelineReport"
+
+  /reports/export:
+    get:
+      operationId: downloadReportCsv
+      tags: [reports]
+      summary: Download a report as CSV
+      parameters:
+        - name: type
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [conversion, response-time, stage-dropoff, dead-leads, fee-pipeline]
+        - name: window
+          in: query
+          schema:
+            type: string
+            enum: [30d, 90d, 12m]
+            default: 30d
+      responses:
+        "200":
+          description: CSV file download
+          content:
+            text/csv:
+              schema:
+                type: string
 
   /reminders:
     get:
@@ -2502,6 +2710,235 @@ components:
           type: integer
         totalValue:
           type: number
+
+    PipelineReferral:
+      type: object
+      required: [id, title, stage, leadSource, agentName, officeName, daysSinceAssignment, daysSinceLastActivity, daysSinceLastStageChange, isStale, isOverdueAssignment, isPastProjectedClose]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        stage:
+          type: string
+        leadSource:
+          type: ["string", "null"]
+        leadType:
+          type: ["string", "null"]
+        agentName:
+          type: ["string", "null"]
+        agentId:
+          type: ["integer", "null"]
+        officeName:
+          type: ["string", "null"]
+        officeId:
+          type: ["integer", "null"]
+        brand:
+          type: ["string", "null"]
+        daysSinceAssignment:
+          type: ["number", "null"]
+        daysSinceLastActivity:
+          type: ["number", "null"]
+        daysSinceLastStageChange:
+          type: ["number", "null"]
+        isStale:
+          type: boolean
+          description: No activity in 7+ days
+        isOverdueAssignment:
+          type: boolean
+          description: Internet lead with no contact in 3+ days
+        isPastProjectedClose:
+          type: boolean
+        receivedAt:
+          type: ["string", "null"]
+          format: date-time
+        assignedAt:
+          type: ["string", "null"]
+          format: date-time
+        projectedCloseDate:
+          type: ["string", "null"]
+          format: date-time
+        lastActivityAt:
+          type: ["string", "null"]
+          format: date-time
+
+    OfficeRollupRow:
+      type: object
+      required: [officeId, officeName, brand, state, totalLeads, activeAgentCount, avgDaysToClose]
+      properties:
+        officeId:
+          type: integer
+        officeName:
+          type: string
+        brand:
+          type: string
+        state:
+          type: string
+        totalLeads:
+          type: integer
+        activeAgentCount:
+          type: integer
+        avgDaysToClose:
+          type: ["number", "null"]
+        byStage:
+          type: object
+          additionalProperties:
+            type: integer
+
+    ActivityFeedEntry:
+      type: object
+      required: [id, referralId, referralTitle, agentName, contactType, loggedAt, note, outcome]
+      properties:
+        id:
+          type: integer
+        referralId:
+          type: integer
+        referralTitle:
+          type: string
+        agentName:
+          type: ["string", "null"]
+        contactType:
+          type: string
+        loggedAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+        outcome:
+          type: string
+        stageAtTime:
+          type: ["string", "null"]
+
+    ConversionReport:
+      type: object
+      required: [overall, byLeadSource, byAgent, byOffice]
+      properties:
+        overall:
+          type: object
+          required: [total, converted, conversionRate]
+          properties:
+            total:
+              type: integer
+            converted:
+              type: integer
+            conversionRate:
+              type: number
+        byLeadSource:
+          type: array
+          items:
+            type: object
+            required: [label, total, converted, conversionRate]
+            properties:
+              label:
+                type: string
+              total:
+                type: integer
+              converted:
+                type: integer
+              conversionRate:
+                type: number
+        byAgent:
+          type: array
+          items:
+            type: object
+            required: [label, total, converted, conversionRate]
+            properties:
+              label:
+                type: string
+              total:
+                type: integer
+              converted:
+                type: integer
+              conversionRate:
+                type: number
+        byOffice:
+          type: array
+          items:
+            type: object
+            required: [label, total, converted, conversionRate]
+            properties:
+              label:
+                type: string
+              total:
+                type: integer
+              converted:
+                type: integer
+              conversionRate:
+                type: number
+
+    ResponseTimeReport:
+      type: object
+      required: [overallAvgDays, byAgent, byOffice]
+      properties:
+        overallAvgDays:
+          type: ["number", "null"]
+        byAgent:
+          type: array
+          items:
+            type: object
+            required: [label, avgDays, count]
+            properties:
+              label:
+                type: string
+              avgDays:
+                type: ["number", "null"]
+              count:
+                type: integer
+        byOffice:
+          type: array
+          items:
+            type: object
+            required: [label, avgDays, count]
+            properties:
+              label:
+                type: string
+              avgDays:
+                type: ["number", "null"]
+              count:
+                type: integer
+
+    StageDropoffRow:
+      type: object
+      required: [stage, entered, advanced, dropoffRate]
+      properties:
+        stage:
+          type: string
+        entered:
+          type: integer
+        advanced:
+          type: integer
+        dropoffRate:
+          type: number
+
+    DeadLeadRow:
+      type: object
+      required: [reason, count, percentage]
+      properties:
+        reason:
+          type: string
+        count:
+          type: integer
+        percentage:
+          type: number
+
+    FeePipelineReport:
+      type: object
+      required: [totalPipelineValue, byOffice]
+      properties:
+        totalPipelineValue:
+          type: number
+        byOffice:
+          type: array
+          items:
+            type: object
+            required: [officeName, pipelineValue, leadCount]
+            properties:
+              officeName:
+                type: string
+              pipelineValue:
+                type: number
+              leadCount:
+                type: integer
 
     # --- Agent Update Requests ---
     ReferralUpdateRequest:

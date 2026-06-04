@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, count, sum } from "drizzle-orm";
-import { db, contactsTable, referralsTable, communicationsTable, feesTable } from "@workspace/db";
+import { eq, count, and, gte, lte, inArray, desc } from "drizzle-orm";
+import { db, contactsTable, referralsTable, communicationsTable, feesTable, activityLogsTable, officesTable } from "@workspace/db";
 import {
   GetDashboardSummaryResponse,
   GetRecentActivityResponse,
@@ -127,6 +127,225 @@ router.get("/dashboard/referral-pipeline", async (_req, res): Promise<void> => {
   });
 
   res.json(GetReferralPipelineResponse.parse(pipeline));
+});
+
+// ---- Pipeline view ----
+router.get("/dashboard/pipeline", async (req, res): Promise<void> => {
+  const { stage, agentId, officeId, brand, leadSource, dateFrom, dateTo } = req.query;
+
+  const allReferrals = await db
+    .select({
+      id: referralsTable.id,
+      title: referralsTable.title,
+      stage: referralsTable.stage,
+      leadSource: referralsTable.leadSource,
+      leadType: referralsTable.leadType,
+      agentId: referralsTable.agentId,
+      assignedAt: referralsTable.assignedAt,
+      firstContactAt: referralsTable.firstContactAt,
+      projectedCloseDate: referralsTable.projectedCloseDate,
+      receivedAt: referralsTable.receivedAt,
+      stageChangedAt: referralsTable.stageChangedAt,
+    })
+    .from(referralsTable);
+
+  const agents = await db
+    .select({ id: contactsTable.id, firstName: contactsTable.firstName, lastName: contactsTable.lastName, officeId: contactsTable.officeId })
+    .from(contactsTable)
+    .where(eq(contactsTable.type, "agent"));
+
+  const offices = await db.select({ id: officesTable.id, name: officesTable.name, brand: officesTable.brand, state: officesTable.state }).from(officesTable);
+
+  // Get latest activity per referral
+  const latestActivity = await db
+    .select({ referralId: activityLogsTable.referralId, loggedAt: activityLogsTable.loggedAt })
+    .from(activityLogsTable)
+    .orderBy(desc(activityLogsTable.loggedAt));
+
+  const latestActivityMap = new Map<number, Date>();
+  for (const a of latestActivity) {
+    if (!latestActivityMap.has(a.referralId)) {
+      latestActivityMap.set(a.referralId, new Date(a.loggedAt));
+    }
+  }
+
+  const agentMap = new Map(agents.map(a => [a.id, a]));
+  const officeMap = new Map(offices.map(o => [o.id, o]));
+  const now = new Date();
+  const msPerDay = 86400_000;
+
+  let referrals = allReferrals.filter(r => r.stage !== "closed dead" && r.stage !== "closed won");
+
+  if (stage) referrals = referrals.filter(r => r.stage === stage);
+  if (agentId) referrals = referrals.filter(r => r.agentId === parseInt(String(agentId)));
+  if (leadSource) referrals = referrals.filter(r => r.leadSource === leadSource);
+  if (dateFrom) referrals = referrals.filter(r => r.assignedAt && new Date(r.assignedAt) >= new Date(String(dateFrom)));
+  if (dateTo) referrals = referrals.filter(r => r.assignedAt && new Date(r.assignedAt) <= new Date(String(dateTo)));
+  if (officeId || brand) {
+    referrals = referrals.filter(r => {
+      if (!r.agentId) return false;
+      const agent = agentMap.get(r.agentId);
+      if (!agent?.officeId) return false;
+      const office = officeMap.get(agent.officeId);
+      if (!office) return false;
+      if (officeId && office.id !== parseInt(String(officeId))) return false;
+      if (brand && office.brand !== brand) return false;
+      return true;
+    });
+  }
+
+  const result = referrals.map(r => {
+    const agent = r.agentId ? agentMap.get(r.agentId) : null;
+    const office = agent?.officeId ? officeMap.get(agent.officeId) : null;
+    const lastActivityAt = latestActivityMap.get(r.id) ?? null;
+    const daysSinceAssignment = r.assignedAt ? (now.getTime() - new Date(r.assignedAt).getTime()) / msPerDay : null;
+    const daysSinceLastActivity = lastActivityAt ? (now.getTime() - lastActivityAt.getTime()) / msPerDay : (r.assignedAt ? daysSinceAssignment : null);
+    const daysSinceLastStageChange = r.stageChangedAt ? (now.getTime() - new Date(r.stageChangedAt).getTime()) / msPerDay : null;
+    const isStale = daysSinceLastActivity !== null && daysSinceLastActivity >= 7;
+    const isInternetLead = r.leadSource === "internet/e-commerce";
+    const isOverdueAssignment = isInternetLead && !r.firstContactAt && daysSinceAssignment !== null && daysSinceAssignment >= 3;
+    const isPastProjectedClose = r.projectedCloseDate ? now > new Date(r.projectedCloseDate) : false;
+    return {
+      id: r.id,
+      title: r.title,
+      stage: r.stage,
+      leadSource: r.leadSource ?? null,
+      leadType: r.leadType ?? null,
+      agentId: r.agentId ?? null,
+      agentName: agent ? `${agent.firstName} ${agent.lastName}` : null,
+      officeId: office?.id ?? null,
+      officeName: office?.name ?? null,
+      brand: office?.brand ?? null,
+      daysSinceAssignment: daysSinceAssignment !== null ? Math.round(daysSinceAssignment * 10) / 10 : null,
+      daysSinceLastActivity: daysSinceLastActivity !== null ? Math.round(daysSinceLastActivity * 10) / 10 : null,
+      daysSinceLastStageChange: daysSinceLastStageChange !== null ? Math.round(daysSinceLastStageChange * 10) / 10 : null,
+      isStale,
+      isOverdueAssignment,
+      isPastProjectedClose,
+      receivedAt: r.receivedAt?.toISOString() ?? null,
+      assignedAt: r.assignedAt?.toISOString() ?? null,
+      projectedCloseDate: r.projectedCloseDate?.toISOString() ?? null,
+      lastActivityAt: lastActivityAt?.toISOString() ?? null,
+    };
+  });
+
+  res.json(result);
+});
+
+// ---- Office rollup ----
+router.get("/dashboard/office-rollup", async (_req, res): Promise<void> => {
+  const referrals = await db
+    .select({ id: referralsTable.id, stage: referralsTable.stage, agentId: referralsTable.agentId, assignedAt: referralsTable.assignedAt, closedAt: referralsTable.closedAt })
+    .from(referralsTable);
+
+  const agents = await db
+    .select({ id: contactsTable.id, officeId: contactsTable.officeId })
+    .from(contactsTable)
+    .where(eq(contactsTable.type, "agent"));
+
+  const offices = await db.select({ id: officesTable.id, name: officesTable.name, brand: officesTable.brand, state: officesTable.state }).from(officesTable);
+
+  const agentOfficeMap = new Map(agents.map(a => [a.id, a.officeId]));
+  const officeMap = new Map(offices.map(o => [o.id, o]));
+  const msPerDay = 86400_000;
+
+  type OfficeBucket = {
+    officeName: string; brand: string; state: string;
+    agentIds: Set<number>; totalLeads: number; closeDays: number[];
+    byStage: Record<string, number>;
+  };
+  const buckets = new Map<number, OfficeBucket>();
+
+  for (const r of referrals) {
+    const officeId = r.agentId ? agentOfficeMap.get(r.agentId) : null;
+    if (!officeId) continue;
+    const office = officeMap.get(officeId);
+    if (!office) continue;
+    if (!buckets.has(officeId)) {
+      buckets.set(officeId, { officeName: office.name, brand: office.brand, state: office.state, agentIds: new Set(), totalLeads: 0, closeDays: [], byStage: {} });
+    }
+    const b = buckets.get(officeId)!;
+    b.totalLeads++;
+    if (r.agentId) b.agentIds.add(r.agentId);
+    b.byStage[r.stage] = (b.byStage[r.stage] ?? 0) + 1;
+    if (r.stage === "closed won" && r.assignedAt && r.closedAt) {
+      b.closeDays.push((new Date(r.closedAt).getTime() - new Date(r.assignedAt).getTime()) / msPerDay);
+    }
+  }
+
+  const result = offices
+    .filter(o => buckets.has(o.id))
+    .map(o => {
+      const b = buckets.get(o.id)!;
+      return {
+        officeId: o.id,
+        officeName: b.officeName,
+        brand: b.brand,
+        state: b.state,
+        totalLeads: b.totalLeads,
+        activeAgentCount: b.agentIds.size,
+        avgDaysToClose: b.closeDays.length > 0 ? Math.round((b.closeDays.reduce((a, v) => a + v, 0) / b.closeDays.length) * 10) / 10 : null,
+        byStage: b.byStage,
+      };
+    })
+    .sort((a, b) => b.totalLeads - a.totalLeads);
+
+  res.json(result);
+});
+
+// ---- Activity feed ----
+router.get("/dashboard/activity-feed", async (_req, res): Promise<void> => {
+  const logs = await db
+    .select({
+      id: activityLogsTable.id,
+      referralId: activityLogsTable.referralId,
+      contactType: activityLogsTable.contactType,
+      loggedAt: activityLogsTable.loggedAt,
+      note: activityLogsTable.note,
+      outcome: activityLogsTable.outcome,
+      stageAtTime: activityLogsTable.stageAtTime,
+      loggedByName: activityLogsTable.loggedByName,
+    })
+    .from(activityLogsTable)
+    .orderBy(desc(activityLogsTable.loggedAt))
+    .limit(50);
+
+  if (logs.length === 0) {
+    res.json([]);
+    return;
+  }
+
+  const referralIds = [...new Set(logs.map(l => l.referralId))];
+  const referrals = await db
+    .select({ id: referralsTable.id, title: referralsTable.title, agentId: referralsTable.agentId })
+    .from(referralsTable)
+    .where(inArray(referralsTable.id, referralIds));
+
+  const agents = await db
+    .select({ id: contactsTable.id, firstName: contactsTable.firstName, lastName: contactsTable.lastName })
+    .from(contactsTable)
+    .where(eq(contactsTable.type, "agent"));
+
+  const referralMap = new Map(referrals.map(r => [r.id, r]));
+  const agentMap = new Map(agents.map(a => [a.id, a]));
+
+  const result = logs.map(l => {
+    const referral = referralMap.get(l.referralId);
+    const agent = referral?.agentId ? agentMap.get(referral.agentId) : null;
+    return {
+      id: l.id,
+      referralId: l.referralId,
+      referralTitle: referral?.title ?? `Referral #${l.referralId}`,
+      agentName: agent ? `${agent.firstName} ${agent.lastName}` : (l.loggedByName ?? null),
+      contactType: l.contactType,
+      loggedAt: new Date(l.loggedAt).toISOString(),
+      note: l.note,
+      outcome: l.outcome,
+      stageAtTime: l.stageAtTime ?? null,
+    };
+  });
+
+  res.json(result);
 });
 
 export default router;

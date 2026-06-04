@@ -16,6 +16,7 @@ import planTemplatesRouter from "./planTemplates";
 import assignmentsRouter from "./assignments";
 import notificationsRouter from "./notifications";
 import activityLogsRouter from "./activityLogs";
+import reportsRouter from "./reports";
 
 const router: IRouter = Router();
 
@@ -36,5 +37,6 @@ router.use(planTemplatesRouter);
 router.use(assignmentsRouter);
 router.use(notificationsRouter);
 router.use(activityLogsRouter);
+router.use(reportsRouter);
 
 export default router;

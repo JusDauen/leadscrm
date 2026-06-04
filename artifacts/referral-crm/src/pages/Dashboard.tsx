@@ -1,11 +1,16 @@
+import { useState } from "react";
 import { Link } from "wouter";
 import {
   Users, Share2, DollarSign, TrendingUp, AlertCircle,
-  ArrowUpRight, Mail, Phone, MessageCircle, Clock
+  ArrowUpRight, Mail, Phone, MessageCircle, Clock, Building2,
+  Activity, Filter, X
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend
 } from "recharts";
@@ -14,6 +19,9 @@ import {
   useGetRecentActivity,
   useGetFeeSummary,
   useGetReferralPipeline,
+  useGetDashboardPipeline,
+  useGetDashboardOfficeRollup,
+  useGetDashboardActivityFeed,
 } from "@workspace/api-client-react";
 
 const PIPELINE_COLORS: Record<string, string> = {
@@ -22,8 +30,19 @@ const PIPELINE_COLORS: Record<string, string> = {
   closed: "#22c55e",
   lost: "#ef4444",
 };
-
+const STAGE_COLORS: Record<string, string> = {
+  "initial contact": "#f59e0b",
+  "needs assessment": "#3b82f6",
+  "showing/meeting scheduled": "#8b5cf6",
+  "under contract": "#06b6d4",
+  "closed won": "#22c55e",
+  "closed dead": "#ef4444",
+};
 const FEE_COLORS = ["#f59e0b", "#22c55e", "#ef4444", "#6b7280"];
+const BRAND_COLORS: Record<string, string> = { CB: "#003087", C21: "#c8a951", SIR: "#1d1d1b" };
+
+const STAGES = ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract"];
+const LEAD_SOURCES = ["brand website", "corporate relocation/RMC", "affinity partner", "broker-to-broker referral", "internet/e-commerce"];
 
 function StatCard({ title, value, icon: Icon, sub, loading }: {
   title: string; value: string | number; icon: React.ElementType; sub?: string; loading?: boolean;
@@ -50,12 +69,6 @@ function StatCard({ title, value, icon: Icon, sub, loading }: {
   );
 }
 
-const commIcons: Record<string, React.ElementType> = {
-  email: Mail,
-  call: Phone,
-  text: MessageCircle,
-};
-
 function activityIcon(type: string) {
   if (type === "communication_logged") return MessageCircle;
   if (type === "referral_created" || type === "referral_updated") return Share2;
@@ -64,14 +77,273 @@ function activityIcon(type: string) {
   return Clock;
 }
 
+const CONTACT_ICONS: Record<string, React.ElementType> = { email: Mail, call: Phone, text: MessageCircle };
+
+function staleVariant(days: number | null) {
+  if (days === null) return "outline";
+  if (days >= 7) return "destructive";
+  if (days >= 4) return "secondary";
+  return "outline";
+}
+
+function fmt(n: number) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
+}
+
+function PipelineView() {
+  const [stageFilter, setStageFilter] = useState<string>("__all__");
+  const [leadSourceFilter, setLeadSourceFilter] = useState<string>("__all__");
+
+  const { data, isLoading } = useGetDashboardPipeline({
+    stage: stageFilter === "__all__" ? undefined : stageFilter,
+    leadSource: leadSourceFilter === "__all__" ? undefined : leadSourceFilter,
+  });
+
+  const staleCount = data?.filter(r => r.isStale).length ?? 0;
+  const overdueCount = data?.filter(r => r.isOverdueAssignment).length ?? 0;
+
+  return (
+    <div className="space-y-4">
+      {/* Alert banner */}
+      {!isLoading && (staleCount > 0 || overdueCount > 0) && (
+        <div className="flex gap-3">
+          {staleCount > 0 && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span><strong>{staleCount}</strong> stale leads (no activity 7+ days)</span>
+            </div>
+          )}
+          {overdueCount > 0 && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span><strong>{overdueCount}</strong> overdue internet leads (3+ days no contact)</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Filters */}
+      <div className="flex gap-2 flex-wrap">
+        <Select value={stageFilter} onValueChange={setStageFilter}>
+          <SelectTrigger className="w-48">
+            <Filter className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
+            <SelectValue placeholder="All stages" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">All stages</SelectItem>
+            {STAGES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={leadSourceFilter} onValueChange={setLeadSourceFilter}>
+          <SelectTrigger className="w-52">
+            <Filter className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
+            <SelectValue placeholder="All lead sources" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">All lead sources</SelectItem>
+            {LEAD_SOURCES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        {(stageFilter !== "__all__" || leadSourceFilter !== "__all__") && (
+          <Button size="sm" variant="ghost" onClick={() => { setStageFilter("__all__"); setLeadSourceFilter("__all__"); }}>
+            <X className="w-3.5 h-3.5 mr-1" />Clear
+          </Button>
+        )}
+      </div>
+
+      {isLoading ? (
+        <div className="space-y-2">{[1,2,3,4,5].map(i => <Skeleton key={i} className="h-12 w-full" />)}</div>
+      ) : !data?.length ? (
+        <Card>
+          <CardContent className="py-10 text-center text-muted-foreground text-sm">
+            No active referrals found.
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/50">
+                  <tr>
+                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">Referral</th>
+                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">Stage</th>
+                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">Agent / Office</th>
+                    <th className="text-right px-4 py-3 font-medium text-muted-foreground">Assigned</th>
+                    <th className="text-right px-4 py-3 font-medium text-muted-foreground">Last Activity</th>
+                    <th className="text-right px-4 py-3 font-medium text-muted-foreground">Stage Age</th>
+                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">Flags</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {data.map(r => (
+                    <tr key={r.id} className="hover:bg-muted/30">
+                      <td className="px-4 py-3">
+                        <Link href={`/referrals/${r.id}`}>
+                          <span className="font-medium text-primary hover:underline cursor-pointer">{r.title}</span>
+                        </Link>
+                        {r.leadSource && (
+                          <p className="text-xs text-muted-foreground mt-0.5">{r.leadSource}</p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge
+                          style={{ backgroundColor: STAGE_COLORS[r.stage] + "22", color: STAGE_COLORS[r.stage], borderColor: STAGE_COLORS[r.stage] + "44" }}
+                          variant="outline"
+                          className="capitalize text-xs font-medium"
+                        >
+                          {r.stage}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3">
+                        {r.agentName ? (
+                          <div>
+                            <p className="font-medium">{r.agentName}</p>
+                            {r.officeName && (
+                              <p className="text-xs text-muted-foreground">{r.officeName}
+                                {r.brand && <span className="ml-1 font-semibold" style={{ color: BRAND_COLORS[r.brand] ?? "inherit" }}>{r.brand}</span>}
+                              </p>
+                            )}
+                          </div>
+                        ) : <span className="text-muted-foreground">Unassigned</span>}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {r.daysSinceAssignment !== null ? (
+                          <span className="text-muted-foreground">{Math.floor(r.daysSinceAssignment)}d ago</span>
+                        ) : <span className="text-muted-foreground">—</span>}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Badge variant={staleVariant(r.daysSinceLastActivity)}>
+                          {r.daysSinceLastActivity !== null ? `${Math.floor(r.daysSinceLastActivity)}d` : "—"}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {r.daysSinceLastStageChange !== null ? (
+                          <span className="text-muted-foreground">{Math.floor(r.daysSinceLastStageChange)}d</span>
+                        ) : <span className="text-muted-foreground">—</span>}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex gap-1 flex-wrap">
+                          {r.isStale && <Badge variant="secondary" className="bg-amber-100 text-amber-800 border-amber-300 text-xs">Stale</Badge>}
+                          {r.isOverdueAssignment && <Badge variant="destructive" className="text-xs">Overdue</Badge>}
+                          {r.isPastProjectedClose && <Badge variant="outline" className="border-red-300 text-red-700 text-xs">Past Close</Badge>}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function OfficeRollup() {
+  const { data, isLoading } = useGetDashboardOfficeRollup();
+
+  if (isLoading) return <div className="space-y-2">{[1,2,3].map(i => <Skeleton key={i} className="h-20 w-full" />)}</div>;
+  if (!data?.length) return <Card><CardContent className="py-10 text-center text-muted-foreground text-sm">No office data.</CardContent></Card>;
+
+  return (
+    <div className="space-y-3">
+      {data.map(office => (
+        <Card key={office.officeId}>
+          <CardContent className="p-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10 shrink-0">
+                  <Building2 className="w-4.5 h-4.5 text-primary" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="font-semibold text-sm truncate">{office.officeName}</p>
+                    <span className="text-xs font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: (BRAND_COLORS[office.brand] ?? "#6b7280") + "22", color: BRAND_COLORS[office.brand] ?? "#6b7280" }}>
+                      {office.brand}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{office.state} · {office.activeAgentCount} active agent{office.activeAgentCount !== 1 ? "s" : ""}</p>
+                </div>
+              </div>
+              <div className="flex gap-6 shrink-0 text-right">
+                <div>
+                  <p className="text-xl font-bold">{office.totalLeads}</p>
+                  <p className="text-xs text-muted-foreground">Total leads</p>
+                </div>
+                <div>
+                  <p className="text-xl font-bold">{office.avgDaysToClose !== null ? `${office.avgDaysToClose}d` : "—"}</p>
+                  <p className="text-xs text-muted-foreground">Avg days to close</p>
+                </div>
+              </div>
+            </div>
+            {office.byStage && Object.keys(office.byStage).length > 0 && (
+              <div className="flex gap-2 mt-3 flex-wrap">
+                {Object.entries(office.byStage as Record<string, number>).map(([stage, cnt]) => (
+                  <span key={stage} className="text-xs px-2 py-0.5 rounded-full capitalize font-medium"
+                    style={{ backgroundColor: (STAGE_COLORS[stage] ?? "#6b7280") + "22", color: STAGE_COLORS[stage] ?? "#6b7280" }}>
+                    {stage}: {cnt}
+                  </span>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function ActivityFeed() {
+  const { data, isLoading } = useGetDashboardActivityFeed();
+  const typeIcon = (t: string) => CONTACT_ICONS[t] ?? MessageCircle;
+
+  if (isLoading) return <div className="space-y-2">{[1,2,3,4,5].map(i => <Skeleton key={i} className="h-16 w-full" />)}</div>;
+  if (!data?.length) return <Card><CardContent className="py-10 text-center text-muted-foreground text-sm">No activity yet.</CardContent></Card>;
+
+  return (
+    <Card>
+      <CardContent className="p-0">
+        <ul className="divide-y divide-border">
+          {data.map(entry => {
+            const Icon = typeIcon(entry.contactType);
+            return (
+              <li key={entry.id} className="flex items-start gap-3 px-4 py-3 hover:bg-muted/20">
+                <div className="flex items-center justify-center w-8 h-8 rounded-full bg-muted shrink-0 mt-0.5">
+                  <Icon className="w-3.5 h-3.5 text-muted-foreground" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Link href={`/referrals/${entry.referralId}`}>
+                      <span className="font-medium text-sm text-primary hover:underline cursor-pointer truncate">{entry.referralTitle}</span>
+                    </Link>
+                    {entry.stageAtTime && (
+                      <span className="text-xs px-1.5 py-0.5 rounded capitalize" style={{ backgroundColor: (STAGE_COLORS[entry.stageAtTime] ?? "#6b7280") + "22", color: STAGE_COLORS[entry.stageAtTime] ?? "#6b7280" }}>
+                        {entry.stageAtTime}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-sm text-foreground leading-snug mt-0.5">{entry.note}</p>
+                  <div className="flex gap-3 mt-1 text-xs text-muted-foreground">
+                    {entry.agentName && <span>{entry.agentName}</span>}
+                    <span>{new Date(entry.loggedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · <span className="capitalize">{entry.outcome}</span></span>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function Dashboard() {
   const { data: summary, isLoading: summaryLoading } = useGetDashboardSummary();
   const { data: activity, isLoading: activityLoading } = useGetRecentActivity();
   const { data: feeSummary, isLoading: feeLoading } = useGetFeeSummary();
   const { data: pipeline, isLoading: pipelineLoading } = useGetReferralPipeline();
-
-  const fmt = (n: number) =>
-    new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
 
   const feePieData = feeSummary
     ? [
@@ -86,86 +358,46 @@ export default function Dashboard() {
     <div className="p-6 space-y-6">
       <div>
         <h1 className="text-xl font-bold text-foreground">Dashboard</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Your referral pipeline at a glance</p>
+        <p className="text-sm text-muted-foreground mt-0.5">Central office referral command center</p>
       </div>
 
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          title="Total Referrals"
-          value={summary?.totalReferrals ?? 0}
-          icon={Share2}
-          sub={`${summary?.activeReferrals ?? 0} active`}
-          loading={summaryLoading}
-        />
-        <StatCard
-          title="Contacts"
-          value={summary?.totalContacts ?? 0}
-          icon={Users}
-          loading={summaryLoading}
-        />
-        <StatCard
-          title="Fees Owed"
-          value={summary ? fmt(summary.totalFeesOwed) : "$0"}
-          icon={AlertCircle}
-          sub={summary?.overdueFeesCount ? `${summary.overdueFeesCount} overdue` : undefined}
-          loading={summaryLoading}
-        />
-        <StatCard
-          title="Deal Pipeline"
-          value={summary ? fmt(summary.totalDealValue) : "$0"}
-          icon={TrendingUp}
-          sub="Total deal value"
-          loading={summaryLoading}
-        />
+        <StatCard title="Total Referrals" value={summary?.totalReferrals ?? 0} icon={Share2} sub={`${summary?.activeReferrals ?? 0} active`} loading={summaryLoading} />
+        <StatCard title="Contacts" value={summary?.totalContacts ?? 0} icon={Users} loading={summaryLoading} />
+        <StatCard title="Fees Owed" value={summary ? fmt(summary.totalFeesOwed) : "$0"} icon={AlertCircle} sub={summary?.overdueFeesCount ? `${summary.overdueFeesCount} overdue` : undefined} loading={summaryLoading} />
+        <StatCard title="Deal Pipeline" value={summary ? fmt(summary.totalDealValue) : "$0"} icon={TrendingUp} sub="Total deal value" loading={summaryLoading} />
       </div>
 
+      {/* Charts row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Pipeline chart */}
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold">Referral Pipeline</CardTitle>
-          </CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold">Referral Pipeline</CardTitle></CardHeader>
           <CardContent>
-            {pipelineLoading ? (
-              <Skeleton className="h-48 w-full" />
-            ) : (
+            {pipelineLoading ? <Skeleton className="h-48 w-full" /> : (
               <ResponsiveContainer width="100%" height={200}>
                 <BarChart data={pipeline ?? []} barSize={28}>
                   <XAxis dataKey="status" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 12 }} axisLine={false} tickLine={false} allowDecimals={false} />
-                  <Tooltip
-                    formatter={(value: number, name: string) => [value, name === "count" ? "Referrals" : "Value"]}
-                    contentStyle={{ fontSize: 12, borderRadius: 6 }}
-                  />
+                  <Tooltip formatter={(v: number, n: string) => [v, n === "count" ? "Referrals" : "Value"]} contentStyle={{ fontSize: 12, borderRadius: 6 }} />
                   <Bar dataKey="count" radius={[4, 4, 0, 0]}>
-                    {(pipeline ?? []).map((entry) => (
-                      <Cell key={entry.status} fill={PIPELINE_COLORS[entry.status] ?? "#6b7280"} />
-                    ))}
+                    {(pipeline ?? []).map(entry => <Cell key={entry.status} fill={PIPELINE_COLORS[entry.status] ?? "#6b7280"} />)}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
             )}
           </CardContent>
         </Card>
-
-        {/* Fee breakdown */}
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold">Fee Breakdown</CardTitle>
-          </CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold">Fee Breakdown</CardTitle></CardHeader>
           <CardContent>
-            {feeLoading ? (
-              <Skeleton className="h-48 w-full" />
-            ) : feePieData.length === 0 ? (
+            {feeLoading ? <Skeleton className="h-48 w-full" /> : feePieData.length === 0 ? (
               <div className="h-48 flex items-center justify-center text-sm text-muted-foreground">No fees recorded</div>
             ) : (
               <ResponsiveContainer width="100%" height={200}>
                 <PieChart>
                   <Pie data={feePieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={70} innerRadius={40}>
-                    {feePieData.map((_, i) => (
-                      <Cell key={i} fill={FEE_COLORS[i % FEE_COLORS.length]} />
-                    ))}
+                    {feePieData.map((_, i) => <Cell key={i} fill={FEE_COLORS[i % FEE_COLORS.length]} />)}
                   </Pie>
                   <Tooltip formatter={(v: number) => fmt(v)} contentStyle={{ fontSize: 12, borderRadius: 6 }} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -176,45 +408,17 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      {/* Recent Activity */}
-      <Card>
-        <CardHeader className="pb-2 flex flex-row items-center justify-between">
-          <CardTitle className="text-sm font-semibold">Recent Activity</CardTitle>
-          <Link href="/referrals">
-            <span className="text-xs text-primary flex items-center gap-1 hover:underline cursor-pointer">
-              View all <ArrowUpRight className="w-3 h-3" />
-            </span>
-          </Link>
-        </CardHeader>
-        <CardContent className="p-0">
-          {activityLoading ? (
-            <div className="px-5 py-3 space-y-3">
-              {[1, 2, 3].map(i => <Skeleton key={i} className="h-10 w-full" />)}
-            </div>
-          ) : !activity?.length ? (
-            <p className="px-5 py-6 text-sm text-muted-foreground">No recent activity</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {activity.map((item) => {
-                const Icon = activityIcon(item.type);
-                return (
-                  <li key={item.id} className="flex items-start gap-3 px-5 py-3" data-testid={`activity-item-${item.id}`}>
-                    <div className="flex items-center justify-center w-7 h-7 rounded-full bg-muted shrink-0 mt-0.5">
-                      <Icon className="w-3.5 h-3.5 text-muted-foreground" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-foreground leading-snug">{item.description}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {new Date(item.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                      </p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+      {/* Detailed tabs */}
+      <Tabs defaultValue="pipeline">
+        <TabsList>
+          <TabsTrigger value="pipeline"><Share2 className="w-3.5 h-3.5 mr-1.5" />Pipeline View</TabsTrigger>
+          <TabsTrigger value="offices"><Building2 className="w-3.5 h-3.5 mr-1.5" />Office Rollup</TabsTrigger>
+          <TabsTrigger value="activity-feed"><Activity className="w-3.5 h-3.5 mr-1.5" />Activity Feed</TabsTrigger>
+        </TabsList>
+        <TabsContent value="pipeline" className="mt-4"><PipelineView /></TabsContent>
+        <TabsContent value="offices" className="mt-4"><OfficeRollup /></TabsContent>
+        <TabsContent value="activity-feed" className="mt-4"><ActivityFeed /></TabsContent>
+      </Tabs>
     </div>
   );
 }

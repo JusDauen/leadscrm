@@ -1694,6 +1694,235 @@ export const GetReferralPipelineResponse = zod.array(
 );
 
 /**
+ * @summary Filterable pipeline view of all referrals with lead-age metrics
+ */
+export const GetDashboardPipelineQueryParams = zod.object({
+  stage: zod.coerce.string().optional(),
+  agentId: zod.coerce.number().optional(),
+  officeId: zod.coerce.number().optional(),
+  brand: zod.coerce.string().optional(),
+  leadSource: zod.coerce.string().optional(),
+  dateFrom: zod.date().optional(),
+  dateTo: zod.date().optional(),
+});
+
+export const GetDashboardPipelineResponseItem = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  stage: zod.string(),
+  leadSource: zod.string().nullable(),
+  leadType: zod.string().nullish(),
+  agentName: zod.string().nullable(),
+  agentId: zod.number().nullish(),
+  officeName: zod.string().nullable(),
+  officeId: zod.number().nullish(),
+  brand: zod.string().nullish(),
+  daysSinceAssignment: zod.number().nullable(),
+  daysSinceLastActivity: zod.number().nullable(),
+  daysSinceLastStageChange: zod.number().nullable(),
+  isStale: zod.boolean().describe("No activity in 7+ days"),
+  isOverdueAssignment: zod
+    .boolean()
+    .describe("Internet lead with no contact in 3+ days"),
+  isPastProjectedClose: zod.boolean(),
+  receivedAt: zod.coerce.date().nullish(),
+  assignedAt: zod.coerce.date().nullish(),
+  projectedCloseDate: zod.coerce.date().nullish(),
+  lastActivityAt: zod.coerce.date().nullish(),
+});
+export const GetDashboardPipelineResponse = zod.array(
+  GetDashboardPipelineResponseItem,
+);
+
+/**
+ * @summary Per-office aggregate view — leads by stage, avg days to close, agent count
+ */
+export const GetDashboardOfficeRollupResponseItem = zod.object({
+  officeId: zod.number(),
+  officeName: zod.string(),
+  brand: zod.string(),
+  state: zod.string(),
+  totalLeads: zod.number(),
+  activeAgentCount: zod.number(),
+  avgDaysToClose: zod.number().nullable(),
+  byStage: zod.record(zod.string(), zod.number()).optional(),
+});
+export const GetDashboardOfficeRollupResponse = zod.array(
+  GetDashboardOfficeRollupResponseItem,
+);
+
+/**
+ * @summary Most recent 50 activity log entries across all referrals
+ */
+export const GetDashboardActivityFeedResponseItem = zod.object({
+  id: zod.number(),
+  referralId: zod.number(),
+  referralTitle: zod.string(),
+  agentName: zod.string().nullable(),
+  contactType: zod.string(),
+  loggedAt: zod.coerce.date(),
+  note: zod.string(),
+  outcome: zod.string(),
+  stageAtTime: zod.string().nullish(),
+});
+export const GetDashboardActivityFeedResponse = zod.array(
+  GetDashboardActivityFeedResponseItem,
+);
+
+/**
+ * @summary Conversion rate breakdown by lead source, agent, and office
+ */
+export const getReportsConversionQueryWindowDefault = `30d`;
+
+export const GetReportsConversionQueryParams = zod.object({
+  window: zod
+    .enum(["30d", "90d", "12m"])
+    .default(getReportsConversionQueryWindowDefault),
+});
+
+export const GetReportsConversionResponse = zod.object({
+  overall: zod.object({
+    total: zod.number(),
+    converted: zod.number(),
+    conversionRate: zod.number(),
+  }),
+  byLeadSource: zod.array(
+    zod.object({
+      label: zod.string(),
+      total: zod.number(),
+      converted: zod.number(),
+      conversionRate: zod.number(),
+    }),
+  ),
+  byAgent: zod.array(
+    zod.object({
+      label: zod.string(),
+      total: zod.number(),
+      converted: zod.number(),
+      conversionRate: zod.number(),
+    }),
+  ),
+  byOffice: zod.array(
+    zod.object({
+      label: zod.string(),
+      total: zod.number(),
+      converted: zod.number(),
+      conversionRate: zod.number(),
+    }),
+  ),
+});
+
+/**
+ * @summary Average days from assignedAt to firstContactAt, by agent and office
+ */
+export const getReportsResponseTimeQueryWindowDefault = `30d`;
+
+export const GetReportsResponseTimeQueryParams = zod.object({
+  window: zod
+    .enum(["30d", "90d", "12m"])
+    .default(getReportsResponseTimeQueryWindowDefault),
+});
+
+export const GetReportsResponseTimeResponse = zod.object({
+  overallAvgDays: zod.number().nullable(),
+  byAgent: zod.array(
+    zod.object({
+      label: zod.string(),
+      avgDays: zod.number().nullable(),
+      count: zod.number(),
+    }),
+  ),
+  byOffice: zod.array(
+    zod.object({
+      label: zod.string(),
+      avgDays: zod.number().nullable(),
+      count: zod.number(),
+    }),
+  ),
+});
+
+/**
+ * @summary Stage-by-stage funnel — how many leads entered vs advanced out
+ */
+export const getReportsStageDropoffQueryWindowDefault = `30d`;
+
+export const GetReportsStageDropoffQueryParams = zod.object({
+  window: zod
+    .enum(["30d", "90d", "12m"])
+    .default(getReportsStageDropoffQueryWindowDefault),
+});
+
+export const GetReportsStageDropoffResponseItem = zod.object({
+  stage: zod.string(),
+  entered: zod.number(),
+  advanced: zod.number(),
+  dropoffRate: zod.number(),
+});
+export const GetReportsStageDropoffResponse = zod.array(
+  GetReportsStageDropoffResponseItem,
+);
+
+/**
+ * @summary Breakdown of dead lead reasons
+ */
+export const getReportsDeadLeadsQueryWindowDefault = `30d`;
+
+export const GetReportsDeadLeadsQueryParams = zod.object({
+  window: zod
+    .enum(["30d", "90d", "12m"])
+    .default(getReportsDeadLeadsQueryWindowDefault),
+});
+
+export const GetReportsDeadLeadsResponseItem = zod.object({
+  reason: zod.string(),
+  count: zod.number(),
+  percentage: zod.number(),
+});
+export const GetReportsDeadLeadsResponse = zod.array(
+  GetReportsDeadLeadsResponseItem,
+);
+
+/**
+ * @summary Referral fee pipeline value for active leads
+ */
+export const getReportsFeePipelineQueryWindowDefault = `30d`;
+
+export const GetReportsFeePipelineQueryParams = zod.object({
+  window: zod
+    .enum(["30d", "90d", "12m"])
+    .default(getReportsFeePipelineQueryWindowDefault),
+});
+
+export const GetReportsFeePipelineResponse = zod.object({
+  totalPipelineValue: zod.number(),
+  byOffice: zod.array(
+    zod.object({
+      officeName: zod.string(),
+      pipelineValue: zod.number(),
+      leadCount: zod.number(),
+    }),
+  ),
+});
+
+/**
+ * @summary Download a report as CSV
+ */
+export const downloadReportCsvQueryWindowDefault = `30d`;
+
+export const DownloadReportCsvQueryParams = zod.object({
+  type: zod.enum([
+    "conversion",
+    "response-time",
+    "stage-dropoff",
+    "dead-leads",
+    "fee-pipeline",
+  ]),
+  window: zod
+    .enum(["30d", "90d", "12m"])
+    .default(downloadReportCsvQueryWindowDefault),
+});
+
+/**
  * @summary List reminders
  */
 export const ListRemindersQueryParams = zod.object({
