@@ -30,6 +30,17 @@ router.get("/referrals/:id/activity-logs", async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
+
+  // Agent ownership check
+  const session = req.appSession;
+  if (session?.role === "agent") {
+    const [referral] = await db.select({ agentId: referralsTable.agentId }).from(referralsTable).where(eq(referralsTable.id, params.data.id));
+    if (!referral || referral.agentId !== session.contactId) {
+      res.status(403).json({ error: "Access denied" });
+      return;
+    }
+  }
+
   const logs = await db
     .select()
     .from(activityLogsTable)
@@ -54,6 +65,13 @@ router.post("/referrals/:id/activity-logs", async (req, res): Promise<void> => {
   const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, params.data.id));
   if (!referral) {
     res.status(404).json({ error: "Referral not found" });
+    return;
+  }
+
+  // Agent ownership check
+  const actSession = req.appSession;
+  if (actSession?.role === "agent" && referral.agentId !== actSession.contactId) {
+    res.status(403).json({ error: "Access denied" });
     return;
   }
 
@@ -108,6 +126,13 @@ router.post("/referrals/:id/advance-stage", async (req, res): Promise<void> => {
   const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, params.data.id));
   if (!referral) {
     res.status(404).json({ error: "Referral not found" });
+    return;
+  }
+
+  // Agent ownership check: agents can only advance stages on their own referrals
+  const stgSession = req.appSession;
+  if (stgSession?.role === "agent" && referral.agentId !== stgSession.contactId) {
+    res.status(403).json({ error: "Access denied" });
     return;
   }
 

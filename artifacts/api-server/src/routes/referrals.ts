@@ -247,6 +247,12 @@ router.patch("/referrals/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  // Agent ownership check: agents can only update their own referrals
+  if (req.appSession?.role === "agent" && existing.agentId !== req.appSession.contactId) {
+    res.status(403).json({ error: "Access denied" });
+    return;
+  }
+
   const agentChanging = "agentId" in parsed.data && parsed.data.agentId !== existing.agentId;
   const newAgentId = agentChanging ? (parsed.data.agentId ?? null) : existing.agentId;
 

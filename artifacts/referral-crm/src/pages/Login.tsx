@@ -4,16 +4,31 @@ import { TrendingUp, Shield, User } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useCreateSession, useListContacts } from "@workspace/api-client-react";
+import { useCreateSession } from "@workspace/api-client-react";
+import { useQuery } from "@tanstack/react-query";
 import { useSession } from "@/context/SessionContext";
 import { useToast } from "@/hooks/use-toast";
+
+interface AgentOption { id: number; firstName: string; lastName: string; }
+
+function useAgents() {
+  return useQuery<AgentOption[]>({
+    queryKey: ["session-agents"],
+    queryFn: async () => {
+      const res = await fetch(`${import.meta.env.BASE_URL}api/session/agents`);
+      if (!res.ok) throw new Error("Failed to load agents");
+      return res.json() as Promise<AgentOption[]>;
+    },
+    staleTime: 60_000,
+  });
+}
 
 export default function Login() {
   const [, setLocation] = useLocation();
   const { refetch } = useSession();
   const { toast } = useToast();
   const createSession = useCreateSession();
-  const { data: agents, isLoading: agentsLoading } = useListContacts({ type: "agent" });
+  const { data: agents, isLoading: agentsLoading } = useAgents();
   const [selectedAgent, setSelectedAgent] = useState<string>("");
 
   function loginAdmin() {

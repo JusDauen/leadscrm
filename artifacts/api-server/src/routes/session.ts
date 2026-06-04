@@ -1,9 +1,19 @@
 import { Router, type IRouter } from "express";
 import { db, contactsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, asc } from "drizzle-orm";
 import { getSession, setSession, clearSession } from "../lib/session";
 
 const router: IRouter = Router();
+
+// Public — used by the login page before any session exists
+router.get("/session/agents", async (_req, res): Promise<void> => {
+  const agents = await db
+    .select({ id: contactsTable.id, firstName: contactsTable.firstName, lastName: contactsTable.lastName })
+    .from(contactsTable)
+    .where(eq(contactsTable.type, "agent"))
+    .orderBy(asc(contactsTable.lastName), asc(contactsTable.firstName));
+  res.json(agents);
+});
 
 router.post("/session", async (req, res): Promise<void> => {
   const { role, contactId } = req.body ?? {};
