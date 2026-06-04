@@ -540,6 +540,8 @@ paths:
           description: Validation error
         "404":
           description: Referral not found
+        "409":
+          description: Fee already exists with a non-zero amount — re-send with confirmRecalculate true to overwrite
 
   # ---- NOTIFICATIONS ----
   /notifications/unread-count:
@@ -2833,6 +2835,9 @@ components:
         advanceStage:
           type: boolean
           description: If true, advances the referral stage to "closed won" and marks status "closed"
+        confirmRecalculate:
+          type: boolean
+          description: Must be true if a non-zero fee already exists; omitting it when a fee exists returns 409 so the UI can prompt for confirmation
 
     # --- Dashboard ---
     DashboardSummary:

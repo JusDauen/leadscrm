@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { DollarSign, CheckCircle, AlertCircle, Clock, ChevronDown, ChevronUp, Edit2, ExternalLink, Plus, X } from "lucide-react";
+import { DollarSign, CheckCircle, AlertCircle, Clock, ChevronDown, ChevronUp, Edit2, ExternalLink, Plus, X, ArrowUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -88,6 +88,7 @@ function pctOf(base: number | null | undefined, pct: number | null | undefined) 
 export default function Finances() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [referralSearch, setReferralSearch] = useState<string>("");
+  const [referralSort, setReferralSort] = useState<"asc" | "desc" | null>(null);
   const [expandedFees, setExpandedFees] = useState<Set<number>>(new Set());
   const [editFee, setEditFee] = useState<Fee | null>(null);
   const [showFee2, setShowFee2] = useState(false);
@@ -102,11 +103,22 @@ export default function Finances() {
   const { data: feesRaw, isLoading } = useListFees(params);
   const { data: feeSummary, isLoading: summaryLoading } = useGetFeeSummary();
 
-  const fees = referralSearch.trim()
-    ? feesRaw?.filter(f =>
+  const fees = (() => {
+    let list = feesRaw ?? [];
+    if (referralSearch.trim()) {
+      list = list.filter(f =>
         f.referralTitle?.toLowerCase().includes(referralSearch.toLowerCase())
-      )
-    : feesRaw;
+      );
+    }
+    if (referralSort) {
+      list = [...list].sort((a, b) => {
+        const at = (a.referralTitle ?? "").toLowerCase();
+        const bt = (b.referralTitle ?? "").toLowerCase();
+        return referralSort === "asc" ? at.localeCompare(bt) : bt.localeCompare(at);
+      });
+    }
+    return list;
+  })();
 
   const editForm = useForm<FeeEditData>({
     resolver: zodResolver(feeEditSchema),
@@ -334,6 +346,15 @@ export default function Finances() {
             Clear
           </button>
         )}
+        <button
+          className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground border border-border rounded px-2 py-1.5"
+          onClick={() => setReferralSort(s => s === "asc" ? "desc" : s === "desc" ? null : "asc")}
+          data-testid="button-sort-referral"
+          title="Sort by referral name"
+        >
+          <ArrowUpDown className="w-3 h-3" />
+          Referral {referralSort === "asc" ? "↑" : referralSort === "desc" ? "↓" : ""}
+        </button>
         <p className="text-sm text-muted-foreground">{fees?.length ?? 0} records</p>
       </div>
       {/* Fees list */}

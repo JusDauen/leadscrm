@@ -1266,6 +1266,8 @@ export interface ClosingDetailsInput {
   payToAddress?: string | null;
   /** If true, advances the referral stage to "closed won" and marks status "closed" */
   advanceStage?: boolean;
+  /** Must be true if a non-zero fee already exists; omitting it when a fee exists returns 409 so the UI can prompt for confirmation */
+  confirmRecalculate?: boolean;
 }
 
 export interface DashboardSummary {

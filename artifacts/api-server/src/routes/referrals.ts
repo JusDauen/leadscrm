@@ -375,8 +375,12 @@ router.post("/referrals/:id/close", requireAdmin, async (req, res): Promise<void
     return;
   }
 
-  const { salePrice, grossCommissionPercent, transactionCommissionPercent, referralFeePercent, payableTo, payToAddress, advanceStage } = parsed.data;
+  const { salePrice, grossCommissionPercent, transactionCommissionPercent, referralFeePercent, payableTo, payToAddress, advanceStage, confirmRecalculate } = parsed.data;
 
+  // Formula: grossAmt = salePrice × grossCommPct/100
+  //          transCommAmt = salePrice × transCommPct/100
+  //          fee = transCommAmt × refFeePct/100
+  //          AGCI = transCommAmt − fee
   const transCommAmt = (salePrice * transactionCommissionPercent) / 100;
   const feeAmt = (transCommAmt * referralFeePercent) / 100;
   const agciAmt = transCommAmt - feeAmt;
@@ -400,6 +404,17 @@ router.post("/referrals/:id/close", requireAdmin, async (req, res): Promise<void
     .where(eq(feesTable.referralId, params.data.id))
     .orderBy(feesTable.createdAt)
     .limit(1);
+
+  // Guard: if a non-zero fee already exists the caller must explicitly confirm overwrite
+  const existingAmount = existingFee ? parseFloat(existingFee.amount ?? "0") : 0;
+  if (existingFee && existingAmount > 0 && !confirmRecalculate) {
+    res.status(409).json({
+      error: "existing_fee",
+      message: `A fee of $${existingAmount.toFixed(2)} already exists for this referral. Confirm to recalculate.`,
+      existingAmount: existingAmount,
+    });
+    return;
+  }
 
   let fee;
   if (existingFee) {

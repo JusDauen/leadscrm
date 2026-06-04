@@ -361,6 +361,9 @@ export default function ReferralDetail() {
   const [agentSearch, setAgentSearch] = useState("");
   const [logActivityOpen, setLogActivityOpen] = useState(false);
   const [closingDetailsOpen, setClosingDetailsOpen] = useState(false);
+  const [overwriteConfirmOpen, setOverwriteConfirmOpen] = useState(false);
+  const [pendingClosingData, setPendingClosingData] = useState<ClosingDetailsData | null>(null);
+  const [existingFeeAmount, setExistingFeeAmount] = useState<number | null>(null);
 
   const { data: referral, isLoading } = useGetReferral(id, {
     query: { enabled: !!id, queryKey: getGetReferralQueryKey(id) },
@@ -784,7 +787,7 @@ export default function ReferralDetail() {
     setClosingDetailsOpen(true);
   }
 
-  function onSaveClosingDetails(data: ClosingDetailsData) {
+  function submitClosingDetails(data: ClosingDetailsData, confirm = false) {
     closeReferral.mutate({ id, data: {
       salePrice: data.salePrice,
       grossCommissionPercent: data.grossCommissionPercent,
@@ -793,6 +796,7 @@ export default function ReferralDetail() {
       payableTo: data.payableTo,
       payToAddress: data.payToAddress || null,
       advanceStage: data.advanceStage,
+      confirmRecalculate: confirm || undefined,
     }}, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListFeesQueryKey({ referralId: id }) });
@@ -800,11 +804,33 @@ export default function ReferralDetail() {
         queryClient.invalidateQueries({ queryKey: getListReferralsQueryKey() });
         toast({ title: data.advanceStage ? "Closing details saved · Stage advanced to Closed Won" : "Closing details saved" });
         setClosingDetailsOpen(false);
+        setOverwriteConfirmOpen(false);
+        setPendingClosingData(null);
       },
-      onError: (err: Error) => {
-        toast({ title: err.message || "Failed to save closing details", variant: "destructive" });
+      onError: async (err: unknown) => {
+        // Check for 409 conflict (existing fee needs confirmation)
+        const anyErr = err as { response?: Response };
+        if (anyErr?.response?.status === 409) {
+          try {
+            const body = await anyErr.response.clone().json() as { existingAmount?: number };
+            setExistingFeeAmount(body.existingAmount ?? null);
+          } catch { /* ignore */ }
+          setPendingClosingData(data);
+          setOverwriteConfirmOpen(true);
+          return;
+        }
+        const msg = (err instanceof Error) ? err.message : "Failed to save closing details";
+        toast({ title: msg, variant: "destructive" });
       },
     });
+  }
+
+  function onSaveClosingDetails(data: ClosingDetailsData) {
+    submitClosingDetails(data, false);
+  }
+
+  function onConfirmOverwrite() {
+    if (pendingClosingData) submitClosingDetails(pendingClosingData, true);
   }
 
   function onTextUpdateLink() {
@@ -2475,6 +2501,35 @@ export default function ReferralDetail() {
           </Form>
         </DialogContent>
       </Dialog>
+
+      {/* Overwrite Confirmation Dialog */}
+      <AlertDialog open={overwriteConfirmOpen} onOpenChange={setOverwriteConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Overwrite existing fee?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This referral already has a fee of{" "}
+              <strong>
+                {existingFeeAmount != null
+                  ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(existingFeeAmount)
+                  : "a non-zero amount"}
+              </strong>. Saving will recalculate and overwrite it with the new values. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => { setOverwriteConfirmOpen(false); setPendingClosingData(null); }}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={onConfirmOverwrite}
+              disabled={closeReferral.isPending}
+              data-testid="button-confirm-overwrite-fee"
+            >
+              {closeReferral.isPending ? "Saving..." : "Yes, overwrite"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Closing Details Dialog */}
       <Dialog open={closingDetailsOpen} onOpenChange={setClosingDetailsOpen}>

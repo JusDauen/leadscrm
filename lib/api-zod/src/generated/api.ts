@@ -1248,6 +1248,12 @@ export const CloseReferralBody = zod.object({
     .describe(
       'If true, advances the referral stage to \"closed won\" and marks status \"closed\"',
     ),
+  confirmRecalculate: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Must be true if a non-zero fee already exists; omitting it when a fee exists returns 409 so the UI can prompt for confirmation",
+    ),
 });
 
 export const CloseReferralResponse = zod.object({
