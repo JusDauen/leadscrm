@@ -31,6 +31,11 @@ export const ListOfficesResponseItem = zod.object({
   email: zod.string().nullish(),
   phone: zod.string().nullish(),
   replyTo: zod.string().nullish(),
+  address: zod.string().nullish(),
+  managerName: zod.string().nullish(),
+  managerEmail: zod.string().nullish(),
+  salesProcessorName: zod.string().nullish(),
+  salesProcessorEmail: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });
@@ -47,6 +52,11 @@ export const CreateOfficeBody = zod.object({
   email: zod.string().optional(),
   phone: zod.string().optional(),
   replyTo: zod.string().optional(),
+  address: zod.string().optional(),
+  managerName: zod.string().optional(),
+  managerEmail: zod.string().optional(),
+  salesProcessorName: zod.string().optional(),
+  salesProcessorEmail: zod.string().optional(),
 });
 
 /**
@@ -65,6 +75,11 @@ export const GetOfficeResponse = zod.object({
   email: zod.string().nullish(),
   phone: zod.string().nullish(),
   replyTo: zod.string().nullish(),
+  address: zod.string().nullish(),
+  managerName: zod.string().nullish(),
+  managerEmail: zod.string().nullish(),
+  salesProcessorName: zod.string().nullish(),
+  salesProcessorEmail: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });
@@ -84,6 +99,11 @@ export const UpdateOfficeBody = zod.object({
   email: zod.string().nullish(),
   phone: zod.string().nullish(),
   replyTo: zod.string().nullish(),
+  address: zod.string().nullish(),
+  managerName: zod.string().nullish(),
+  managerEmail: zod.string().nullish(),
+  salesProcessorName: zod.string().nullish(),
+  salesProcessorEmail: zod.string().nullish(),
 });
 
 export const UpdateOfficeResponse = zod.object({
@@ -95,6 +115,11 @@ export const UpdateOfficeResponse = zod.object({
   email: zod.string().nullish(),
   phone: zod.string().nullish(),
   replyTo: zod.string().nullish(),
+  address: zod.string().nullish(),
+  managerName: zod.string().nullish(),
+  managerEmail: zod.string().nullish(),
+  salesProcessorName: zod.string().nullish(),
+  salesProcessorEmail: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });

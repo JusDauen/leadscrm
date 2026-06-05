@@ -15,4 +15,9 @@ export interface OfficeInput {
   email?: string;
   phone?: string;
   replyTo?: string;
+  address?: string;
+  managerName?: string;
+  managerEmail?: string;
+  salesProcessorName?: string;
+  salesProcessorEmail?: string;
 }

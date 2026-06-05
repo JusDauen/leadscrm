@@ -56,9 +56,14 @@ const officeSchema = z.object({
   city: z.string().min(1, "Required"),
   state: z.string().min(1, "Required"),
   brand: z.enum(["CB", "C21", "SIR"]),
+  address: z.string().optional(),
   email: z.string().email("Must be a valid email").optional().or(z.literal("")),
   phone: z.string().optional(),
   replyTo: z.string().email("Must be a valid email").optional().or(z.literal("")),
+  managerName: z.string().optional(),
+  managerEmail: z.string().email("Must be a valid email").optional().or(z.literal("")),
+  salesProcessorName: z.string().optional(),
+  salesProcessorEmail: z.string().email("Must be a valid email").optional().or(z.literal("")),
 });
 type OfficeFormData = z.infer<typeof officeSchema>;
 
@@ -77,7 +82,7 @@ export default function Settings() {
   const queryClient = useQueryClient();
   const { session } = useSession();
   const [addOpen, setAddOpen] = useState(false);
-  const [editOffice, setEditOffice] = useState<{ id: number; name: string; city: string; state: string; brand: string; email?: string | null; phone?: string | null; replyTo?: string | null } | null>(null);
+  const [editOffice, setEditOffice] = useState<{ id: number; name: string; city: string; state: string; brand: string; address?: string | null; email?: string | null; phone?: string | null; replyTo?: string | null; managerName?: string | null; managerEmail?: string | null; salesProcessorName?: string | null; salesProcessorEmail?: string | null } | null>(null);
   const [deleteOffice, setDeleteOffice] = useState<{ id: number; name: string } | null>(null);
   const [brandFilter, setBrandFilter] = useState<string>("all");
 
@@ -104,7 +109,7 @@ export default function Settings() {
 
   const addForm = useForm<OfficeFormData>({
     resolver: zodResolver(officeSchema),
-    defaultValues: { name: "", city: "", state: "", brand: "CB", email: "", phone: "", replyTo: "" },
+    defaultValues: { name: "", city: "", state: "", brand: "CB", address: "", email: "", phone: "", replyTo: "", managerName: "", managerEmail: "", salesProcessorName: "", salesProcessorEmail: "" },
   });
 
   const editForm = useForm<OfficeFormData>({
@@ -114,10 +119,15 @@ export default function Settings() {
       city: editOffice.city,
       state: editOffice.state,
       brand: editOffice.brand as "CB" | "C21" | "SIR",
+      address: editOffice.address ?? "",
       email: editOffice.email ?? "",
       phone: editOffice.phone ?? "",
       replyTo: editOffice.replyTo ?? "",
-    } : { name: "", city: "", state: "", brand: "CB", email: "", phone: "", replyTo: "" },
+      managerName: editOffice.managerName ?? "",
+      managerEmail: editOffice.managerEmail ?? "",
+      salesProcessorName: editOffice.salesProcessorName ?? "",
+      salesProcessorEmail: editOffice.salesProcessorEmail ?? "",
+    } : { name: "", city: "", state: "", brand: "CB", address: "", email: "", phone: "", replyTo: "", managerName: "", managerEmail: "", salesProcessorName: "", salesProcessorEmail: "" },
   });
 
   const addSourceForm = useForm<ReferralSourceFormData>({
@@ -143,15 +153,20 @@ export default function Settings() {
       city: data.city,
       state: data.state,
       brand: data.brand,
+      ...(data.address ? { address: data.address } : {}),
       ...(data.email ? { email: data.email } : {}),
       ...(data.phone ? { phone: data.phone } : {}),
       ...(data.replyTo ? { replyTo: data.replyTo } : {}),
+      ...(data.managerName ? { managerName: data.managerName } : {}),
+      ...(data.managerEmail ? { managerEmail: data.managerEmail } : {}),
+      ...(data.salesProcessorName ? { salesProcessorName: data.salesProcessorName } : {}),
+      ...(data.salesProcessorEmail ? { salesProcessorEmail: data.salesProcessorEmail } : {}),
     };
     createOffice.mutate({ data: payload }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListOfficesQueryKey() });
         toast({ title: "Office added" });
-        addForm.reset({ name: "", city: "", state: "", brand: "CB", email: "", phone: "", replyTo: "" });
+        addForm.reset({ name: "", city: "", state: "", brand: "CB", address: "", email: "", phone: "", replyTo: "", managerName: "", managerEmail: "", salesProcessorName: "", salesProcessorEmail: "" });
         setAddOpen(false);
       },
       onError: () => toast({ title: "Failed to add office", variant: "destructive" }),
@@ -165,9 +180,14 @@ export default function Settings() {
       city: data.city,
       state: data.state,
       brand: data.brand,
+      address: data.address || null,
       email: data.email || null,
       phone: data.phone || null,
       replyTo: data.replyTo || null,
+      managerName: data.managerName || null,
+      managerEmail: data.managerEmail || null,
+      salesProcessorName: data.salesProcessorName || null,
+      salesProcessorEmail: data.salesProcessorEmail || null,
     };
     updateOffice.mutate({ id: editOffice.id, data: payload }, {
       onSuccess: () => {
@@ -321,7 +341,35 @@ export default function Settings() {
             <FormMessage />
           </FormItem>
         )} />
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide pt-1">Contact info (used in notifications)</p>
+        <FormField control={form.control} name="address" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Address <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+            <FormControl><Input placeholder="e.g. 123 Main St, Boise, ID 83702" {...field} /></FormControl>
+            <FormMessage />
+          </FormItem>
+        )} />
+
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide pt-1">Manager</p>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField control={form.control} name="managerName" render={({ field }) => (
+            <FormItem><FormLabel>Name <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input placeholder="e.g. Jane Smith" {...field} /></FormControl><FormMessage /></FormItem>
+          )} />
+          <FormField control={form.control} name="managerEmail" render={({ field }) => (
+            <FormItem><FormLabel>Email <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input type="email" placeholder="jane@office.com" {...field} /></FormControl><FormMessage /></FormItem>
+          )} />
+        </div>
+
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide pt-1">Sales Processor</p>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField control={form.control} name="salesProcessorName" render={({ field }) => (
+            <FormItem><FormLabel>Name <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input placeholder="e.g. John Doe" {...field} /></FormControl><FormMessage /></FormItem>
+          )} />
+          <FormField control={form.control} name="salesProcessorEmail" render={({ field }) => (
+            <FormItem><FormLabel>Email <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input type="email" placeholder="john@office.com" {...field} /></FormControl><FormMessage /></FormItem>
+          )} />
+        </div>
+
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide pt-1">Office contact (used in notifications)</p>
         <FormField control={form.control} name="email" render={({ field }) => (
           <FormItem>
             <FormLabel>Office email <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
@@ -635,7 +683,7 @@ export default function Settings() {
                     <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${BRAND_COLORS[office.brand] ?? ""}`}>
                       {office.brand}
                     </span>
-                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => setEditOffice({ id: office.id, name: office.name, city: office.city, state: office.state, brand: office.brand, email: office.email, phone: office.phone, replyTo: office.replyTo })}>
+                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => setEditOffice({ id: office.id, name: office.name, city: office.city, state: office.state, brand: office.brand, address: office.address, email: office.email, phone: office.phone, replyTo: office.replyTo, managerName: office.managerName, managerEmail: office.managerEmail, salesProcessorName: office.salesProcessorName, salesProcessorEmail: office.salesProcessorEmail })}>
                       <Edit className="w-3.5 h-3.5" />
                     </Button>
                     <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10" onClick={() => setDeleteOffice({ id: office.id, name: office.name })}>
@@ -661,7 +709,7 @@ export default function Settings() {
                           <p className="text-xs text-muted-foreground mt-0.5">{office.city}, {office.state}</p>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => setEditOffice({ id: office.id, name: office.name, city: office.city, state: office.state, brand: office.brand, email: office.email, phone: office.phone, replyTo: office.replyTo })}>
+                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => setEditOffice({ id: office.id, name: office.name, city: office.city, state: office.state, brand: office.brand, address: office.address, email: office.email, phone: office.phone, replyTo: office.replyTo, managerName: office.managerName, managerEmail: office.managerEmail, salesProcessorName: office.salesProcessorName, salesProcessorEmail: office.salesProcessorEmail })}>
                             <Edit className="w-3.5 h-3.5" />
                           </Button>
                           <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10" onClick={() => setDeleteOffice({ id: office.id, name: office.name })}>
@@ -687,7 +735,7 @@ export default function Settings() {
 
       {/* Add Office dialog */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Add Office</DialogTitle></DialogHeader>
           <Form {...addForm}>
             <form onSubmit={addForm.handleSubmit(onAdd)}>
@@ -703,7 +751,7 @@ export default function Settings() {
 
       {/* Edit Office dialog */}
       <Dialog open={!!editOffice} onOpenChange={open => { if (!open) setEditOffice(null); }}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Edit Office</DialogTitle></DialogHeader>
           <Form {...editForm}>
             <form onSubmit={editForm.handleSubmit(onEdit)}>

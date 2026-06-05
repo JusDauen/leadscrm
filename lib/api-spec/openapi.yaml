@@ -2071,6 +2071,16 @@ components:
           type: ["string", "null"]
         replyTo:
           type: ["string", "null"]
+        address:
+          type: ["string", "null"]
+        managerName:
+          type: ["string", "null"]
+        managerEmail:
+          type: ["string", "null"]
+        salesProcessorName:
+          type: ["string", "null"]
+        salesProcessorEmail:
+          type: ["string", "null"]
         createdAt:
           type: string
           format: date-time
@@ -2097,6 +2107,16 @@ components:
           type: string
         replyTo:
           type: string
+        address:
+          type: string
+        managerName:
+          type: string
+        managerEmail:
+          type: string
+        salesProcessorName:
+          type: string
+        salesProcessorEmail:
+          type: string
 
     OfficeUpdate:
       type: object
@@ -2115,6 +2135,16 @@ components:
         phone:
           type: ["string", "null"]
         replyTo:
+          type: ["string", "null"]
+        address:
+          type: ["string", "null"]
+        managerName:
+          type: ["string", "null"]
+        managerEmail:
+          type: ["string", "null"]
+        salesProcessorName:
+          type: ["string", "null"]
+        salesProcessorEmail:
           type: ["string", "null"]
 
     # --- Contact ---

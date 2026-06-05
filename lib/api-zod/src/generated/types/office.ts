@@ -19,6 +19,16 @@ export interface Office {
   phone?: string | null;
   /** @nullable */
   replyTo?: string | null;
+  /** @nullable */
+  address?: string | null;
+  /** @nullable */
+  managerName?: string | null;
+  /** @nullable */
+  managerEmail?: string | null;
+  /** @nullable */
+  salesProcessorName?: string | null;
+  /** @nullable */
+  salesProcessorEmail?: string | null;
   createdAt: Date;
   updatedAt?: Date;
 }
