@@ -398,9 +398,12 @@ router.post("/emails/send-accounting-sheet", async (req, res): Promise<void> => 
             ${row("Trans Comm", fmtPct(transPct), fmt(transAmt), "")}
             ${row("Co-Broker Comm", "", "—", "")}
             ${row("Referral Fee 1", fmtPct(fee1Pct), fmt(fee1Amt), fee?.payableTo ?? "—", true)}
-            ${fee?.purpose ? `<tr><td colspan="4" style="padding:2px 8px;font-size:11px;color:#64748b;font-style:italic">Purpose: ${fee.purpose}</td></tr>` : ""}
+            ${fee?.payToAddress ? `<tr><td colspan="4" style="padding:1px 8px 4px;font-size:11px;color:#475569">Pay to: ${fee.payToAddress}</td></tr>` : ""}
+            ${fee?.purpose ? `<tr><td colspan="4" style="padding:1px 8px 4px;font-size:11px;color:#64748b;font-style:italic">Purpose: ${fee.purpose}</td></tr>` : ""}
             ${row("Referral Fee 2", fmtPct(fee2Pct), fmt(fee2Amt), fee?.payableTo2 ?? "—")}
+            ${fee?.payToAddress2 ? `<tr><td colspan="4" style="padding:1px 8px 4px;font-size:11px;color:#475569">Pay to: ${fee.payToAddress2}</td></tr>` : ""}
             ${row("Referral Fee 3", fmtPct(fee3Pct), fmt(fee3Amt), fee?.payableTo3 ?? "—")}
+            ${fee?.payToAddress3 ? `<tr><td colspan="4" style="padding:1px 8px 4px;font-size:11px;color:#475569">Pay to: ${fee.payToAddress3}</td></tr>` : ""}
             ${row("Company Amt (AGCI)", "", fmt(companyAmt), "", true)}
           </tbody>
         </table>
