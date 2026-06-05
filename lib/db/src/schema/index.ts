@@ -12,3 +12,4 @@ export * from "./officeStaff";
 export * from "./assignmentHistory";
 export * from "./activityLogs";
 export * from "./forms";
+export * from "./intake";

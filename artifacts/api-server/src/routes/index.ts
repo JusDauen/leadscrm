@@ -22,6 +22,7 @@ import sessionRouter from "./session";
 import alertsRouter from "./alerts";
 import referralSourcesRouter from "./referralSources";
 import formsRouter from "./forms";
+import intakeRouter from "./intake";
 
 const router: IRouter = Router();
 
@@ -32,6 +33,7 @@ const PUBLIC_PATH_PREFIXES = [
   "/update-requests/",
   "/acceptance-requests/",
   "/form-submissions/",
+  "/intake/webhook",
   "/sms",
   "/emails",
 ];
@@ -65,5 +67,6 @@ router.use(sessionRouter);
 router.use(alertsRouter);
 router.use(referralSourcesRouter);
 router.use(formsRouter);
+router.use(intakeRouter);
 
 export default router;

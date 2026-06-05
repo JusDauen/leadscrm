@@ -2169,6 +2169,81 @@ export interface FormSubmitInput {
   responses: FormSubmitInputResponsesItem[];
 }
 
+export type IntakeSubmissionStatus =
+  (typeof IntakeSubmissionStatus)[keyof typeof IntakeSubmissionStatus];
+
+export const IntakeSubmissionStatus = {
+  pending: "pending",
+  reviewing: "reviewing",
+  converted: "converted",
+  rejected: "rejected",
+} as const;
+
+export interface IntakeSubmission {
+  id: number;
+  status: IntakeSubmissionStatus;
+  /** @nullable */
+  clientFirstName?: string | null;
+  /** @nullable */
+  clientLastName?: string | null;
+  /** @nullable */
+  clientEmail?: string | null;
+  /** @nullable */
+  clientPhone?: string | null;
+  /** @nullable */
+  referralSource?: string | null;
+  /** @nullable */
+  fileType?: string | null;
+  /** @nullable */
+  comments?: string | null;
+  /** @nullable */
+  rawEmailFrom?: string | null;
+  /** @nullable */
+  rawEmailSubject?: string | null;
+  /** @nullable */
+  rawEmailBody?: string | null;
+  /** @nullable */
+  convertedReferralId?: string | null;
+  /** @nullable */
+  reviewedAt?: string | null;
+  /** @nullable */
+  reviewedBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type IntakeSubmissionUpdateStatus =
+  (typeof IntakeSubmissionUpdateStatus)[keyof typeof IntakeSubmissionUpdateStatus];
+
+export const IntakeSubmissionUpdateStatus = {
+  pending: "pending",
+  reviewing: "reviewing",
+  converted: "converted",
+  rejected: "rejected",
+} as const;
+
+export interface IntakeSubmissionUpdate {
+  status?: IntakeSubmissionUpdateStatus;
+  clientFirstName?: string;
+  clientLastName?: string;
+  clientEmail?: string;
+  clientPhone?: string;
+  referralSource?: string;
+  fileType?: string;
+  comments?: string;
+}
+
+export interface IntakeConvertInput {
+  referralSourceId: number;
+  agentId?: number;
+  notes?: string;
+}
+
+export interface IntakeConvertResult {
+  referralId: number;
+  intakeId: number;
+}
+
 export type ListOfficesParams = {
   brand?: ListOfficesBrand;
   state?: string;
@@ -2414,3 +2489,24 @@ export const ListFollowUpPlansStatus = {
 export type SubmitForm201 = {
   success?: boolean;
 };
+
+export type IntakeWebhookBody = {
+  from?: string;
+  subject?: string;
+  text?: string;
+  html?: string;
+};
+
+export type ListIntakeSubmissionsParams = {
+  status?: ListIntakeSubmissionsStatus;
+};
+
+export type ListIntakeSubmissionsStatus =
+  (typeof ListIntakeSubmissionsStatus)[keyof typeof ListIntakeSubmissionsStatus];
+
+export const ListIntakeSubmissionsStatus = {
+  pending: "pending",
+  reviewing: "reviewing",
+  converted: "converted",
+  rejected: "rejected",
+} as const;

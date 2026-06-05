@@ -69,10 +69,16 @@ import type {
   GetReportsResponseTimeParams,
   GetReportsStageDropoffParams,
   HealthStatus,
+  IntakeConvertInput,
+  IntakeConvertResult,
+  IntakeSubmission,
+  IntakeSubmissionUpdate,
+  IntakeWebhookBody,
   ListCommunicationsParams,
   ListContactsParams,
   ListFeesParams,
   ListFollowUpPlansParams,
+  ListIntakeSubmissionsParams,
   ListNotificationsParams,
   ListOfficesParams,
   ListReferralSourcesParams,
@@ -9712,4 +9718,553 @@ export const useSubmitForm = <
   TContext
 > => {
   return useMutation(getSubmitFormMutationOptions(options));
+};
+
+/**
+ * @summary SendGrid Inbound Parse webhook — creates intake record from parsed email
+ */
+export const getIntakeWebhookUrl = () => {
+  return `/api/intake/webhook`;
+};
+
+export const intakeWebhook = async (
+  intakeWebhookBody: IntakeWebhookBody,
+  options?: RequestInit,
+): Promise<void> => {
+  const formUrlEncoded = new URLSearchParams();
+  if (intakeWebhookBody.from !== undefined) {
+    formUrlEncoded.append(`from`, intakeWebhookBody.from);
+  }
+  if (intakeWebhookBody.subject !== undefined) {
+    formUrlEncoded.append(`subject`, intakeWebhookBody.subject);
+  }
+  if (intakeWebhookBody.text !== undefined) {
+    formUrlEncoded.append(`text`, intakeWebhookBody.text);
+  }
+  if (intakeWebhookBody.html !== undefined) {
+    formUrlEncoded.append(`html`, intakeWebhookBody.html);
+  }
+
+  return customFetch<void>(getIntakeWebhookUrl(), {
+    ...options,
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      ...options?.headers,
+    },
+    body: formUrlEncoded,
+  });
+};
+
+export const getIntakeWebhookMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof intakeWebhook>>,
+    TError,
+    { data: BodyType<IntakeWebhookBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof intakeWebhook>>,
+  TError,
+  { data: BodyType<IntakeWebhookBody> },
+  TContext
+> => {
+  const mutationKey = ["intakeWebhook"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof intakeWebhook>>,
+    { data: BodyType<IntakeWebhookBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return intakeWebhook(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type IntakeWebhookMutationResult = NonNullable<
+  Awaited<ReturnType<typeof intakeWebhook>>
+>;
+export type IntakeWebhookMutationBody = BodyType<IntakeWebhookBody>;
+export type IntakeWebhookMutationError = ErrorType<unknown>;
+
+/**
+ * @summary SendGrid Inbound Parse webhook — creates intake record from parsed email
+ */
+export const useIntakeWebhook = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof intakeWebhook>>,
+    TError,
+    { data: BodyType<IntakeWebhookBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof intakeWebhook>>,
+  TError,
+  { data: BodyType<IntakeWebhookBody> },
+  TContext
+> => {
+  return useMutation(getIntakeWebhookMutationOptions(options));
+};
+
+/**
+ * @summary List all intake submissions
+ */
+export const getListIntakeSubmissionsUrl = (
+  params?: ListIntakeSubmissionsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/intake?${stringifiedParams}`
+    : `/api/intake`;
+};
+
+export const listIntakeSubmissions = async (
+  params?: ListIntakeSubmissionsParams,
+  options?: RequestInit,
+): Promise<IntakeSubmission[]> => {
+  return customFetch<IntakeSubmission[]>(getListIntakeSubmissionsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListIntakeSubmissionsQueryKey = (
+  params?: ListIntakeSubmissionsParams,
+) => {
+  return [`/api/intake`, ...(params ? [params] : [])] as const;
+};
+
+export const getListIntakeSubmissionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listIntakeSubmissions>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListIntakeSubmissionsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listIntakeSubmissions>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListIntakeSubmissionsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listIntakeSubmissions>>
+  > = ({ signal }) =>
+    listIntakeSubmissions(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listIntakeSubmissions>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListIntakeSubmissionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listIntakeSubmissions>>
+>;
+export type ListIntakeSubmissionsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all intake submissions
+ */
+
+export function useListIntakeSubmissions<
+  TData = Awaited<ReturnType<typeof listIntakeSubmissions>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListIntakeSubmissionsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listIntakeSubmissions>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListIntakeSubmissionsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get a single intake submission
+ */
+export const getGetIntakeSubmissionUrl = (id: number) => {
+  return `/api/intake/${id}`;
+};
+
+export const getIntakeSubmission = async (
+  id: number,
+  options?: RequestInit,
+): Promise<IntakeSubmission> => {
+  return customFetch<IntakeSubmission>(getGetIntakeSubmissionUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetIntakeSubmissionQueryKey = (id: number) => {
+  return [`/api/intake/${id}`] as const;
+};
+
+export const getGetIntakeSubmissionQueryOptions = <
+  TData = Awaited<ReturnType<typeof getIntakeSubmission>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getIntakeSubmission>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetIntakeSubmissionQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getIntakeSubmission>>
+  > = ({ signal }) => getIntakeSubmission(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getIntakeSubmission>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetIntakeSubmissionQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getIntakeSubmission>>
+>;
+export type GetIntakeSubmissionQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get a single intake submission
+ */
+
+export function useGetIntakeSubmission<
+  TData = Awaited<ReturnType<typeof getIntakeSubmission>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getIntakeSubmission>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetIntakeSubmissionQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update an intake submission (edit fields, change status)
+ */
+export const getUpdateIntakeSubmissionUrl = (id: number) => {
+  return `/api/intake/${id}`;
+};
+
+export const updateIntakeSubmission = async (
+  id: number,
+  intakeSubmissionUpdate: IntakeSubmissionUpdate,
+  options?: RequestInit,
+): Promise<IntakeSubmission> => {
+  return customFetch<IntakeSubmission>(getUpdateIntakeSubmissionUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(intakeSubmissionUpdate),
+  });
+};
+
+export const getUpdateIntakeSubmissionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateIntakeSubmission>>,
+    TError,
+    { id: number; data: BodyType<IntakeSubmissionUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateIntakeSubmission>>,
+  TError,
+  { id: number; data: BodyType<IntakeSubmissionUpdate> },
+  TContext
+> => {
+  const mutationKey = ["updateIntakeSubmission"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateIntakeSubmission>>,
+    { id: number; data: BodyType<IntakeSubmissionUpdate> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateIntakeSubmission(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateIntakeSubmissionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateIntakeSubmission>>
+>;
+export type UpdateIntakeSubmissionMutationBody =
+  BodyType<IntakeSubmissionUpdate>;
+export type UpdateIntakeSubmissionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update an intake submission (edit fields, change status)
+ */
+export const useUpdateIntakeSubmission = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateIntakeSubmission>>,
+    TError,
+    { id: number; data: BodyType<IntakeSubmissionUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateIntakeSubmission>>,
+  TError,
+  { id: number; data: BodyType<IntakeSubmissionUpdate> },
+  TContext
+> => {
+  return useMutation(getUpdateIntakeSubmissionMutationOptions(options));
+};
+
+/**
+ * @summary Delete (reject/discard) an intake submission
+ */
+export const getDeleteIntakeSubmissionUrl = (id: number) => {
+  return `/api/intake/${id}`;
+};
+
+export const deleteIntakeSubmission = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteIntakeSubmissionUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteIntakeSubmissionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteIntakeSubmission>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteIntakeSubmission>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteIntakeSubmission"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteIntakeSubmission>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteIntakeSubmission(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteIntakeSubmissionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteIntakeSubmission>>
+>;
+
+export type DeleteIntakeSubmissionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete (reject/discard) an intake submission
+ */
+export const useDeleteIntakeSubmission = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteIntakeSubmission>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteIntakeSubmission>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteIntakeSubmissionMutationOptions(options));
+};
+
+/**
+ * @summary Convert an intake submission into a full referral
+ */
+export const getConvertIntakeToReferralUrl = (id: number) => {
+  return `/api/intake/${id}/convert`;
+};
+
+export const convertIntakeToReferral = async (
+  id: number,
+  intakeConvertInput: IntakeConvertInput,
+  options?: RequestInit,
+): Promise<IntakeConvertResult> => {
+  return customFetch<IntakeConvertResult>(getConvertIntakeToReferralUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(intakeConvertInput),
+  });
+};
+
+export const getConvertIntakeToReferralMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof convertIntakeToReferral>>,
+    TError,
+    { id: number; data: BodyType<IntakeConvertInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof convertIntakeToReferral>>,
+  TError,
+  { id: number; data: BodyType<IntakeConvertInput> },
+  TContext
+> => {
+  const mutationKey = ["convertIntakeToReferral"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof convertIntakeToReferral>>,
+    { id: number; data: BodyType<IntakeConvertInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return convertIntakeToReferral(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ConvertIntakeToReferralMutationResult = NonNullable<
+  Awaited<ReturnType<typeof convertIntakeToReferral>>
+>;
+export type ConvertIntakeToReferralMutationBody = BodyType<IntakeConvertInput>;
+export type ConvertIntakeToReferralMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Convert an intake submission into a full referral
+ */
+export const useConvertIntakeToReferral = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof convertIntakeToReferral>>,
+    TError,
+    { id: number; data: BodyType<IntakeConvertInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof convertIntakeToReferral>>,
+  TError,
+  { id: number; data: BodyType<IntakeConvertInput> },
+  TContext
+> => {
+  return useMutation(getConvertIntakeToReferralMutationOptions(options));
 };

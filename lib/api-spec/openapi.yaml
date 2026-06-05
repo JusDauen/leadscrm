@@ -43,6 +43,8 @@ tags:
     description: Session management (login / logout)
   - name: alerts
     description: In-app alert notifications
+  - name: intake
+    description: Email intake queue — inbound parsed emails become intake records for admin review
 
 paths:
   /healthz:
@@ -2316,6 +2318,123 @@ paths:
                   success:
                     type: boolean
 
+  /intake/webhook:
+    post:
+      operationId: intakeWebhook
+      tags: [intake]
+      summary: SendGrid Inbound Parse webhook — creates intake record from parsed email
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                from: { type: string }
+                subject: { type: string }
+                text: { type: string }
+                html: { type: string }
+      responses:
+        "200":
+          description: Accepted
+
+  /intake:
+    get:
+      operationId: listIntakeSubmissions
+      tags: [intake]
+      summary: List all intake submissions
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, reviewing, converted, rejected]
+      responses:
+        "200":
+          description: List of intake submissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IntakeSubmission"
+
+  /intake/{id}:
+    get:
+      operationId: getIntakeSubmission
+      tags: [intake]
+      summary: Get a single intake submission
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Intake submission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeSubmission"
+    patch:
+      operationId: updateIntakeSubmission
+      tags: [intake]
+      summary: Update an intake submission (edit fields, change status)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IntakeSubmissionUpdate"
+      responses:
+        "200":
+          description: Updated intake submission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeSubmission"
+    delete:
+      operationId: deleteIntakeSubmission
+      tags: [intake]
+      summary: Delete (reject/discard) an intake submission
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
+  /intake/{id}/convert:
+    post:
+      operationId: convertIntakeToReferral
+      tags: [intake]
+      summary: Convert an intake submission into a full referral
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IntakeConvertInput"
+      responses:
+        "201":
+          description: Referral created from intake
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeConvertResult"
+
 components:
   schemas:
     # --- Email ---
@@ -4469,3 +4588,87 @@ components:
                 type: string
               value:
                 type: string
+
+    IntakeSubmission:
+      type: object
+      required: [id, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+          enum: [pending, reviewing, converted, rejected]
+        clientFirstName:
+          type: ["string", "null"]
+        clientLastName:
+          type: ["string", "null"]
+        clientEmail:
+          type: ["string", "null"]
+        clientPhone:
+          type: ["string", "null"]
+        referralSource:
+          type: ["string", "null"]
+        fileType:
+          type: ["string", "null"]
+        comments:
+          type: ["string", "null"]
+        rawEmailFrom:
+          type: ["string", "null"]
+        rawEmailSubject:
+          type: ["string", "null"]
+        rawEmailBody:
+          type: ["string", "null"]
+        convertedReferralId:
+          type: ["string", "null"]
+        reviewedAt:
+          type: ["string", "null"]
+          format: date-time
+        reviewedBy:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    IntakeSubmissionUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [pending, reviewing, converted, rejected]
+        clientFirstName:
+          type: string
+        clientLastName:
+          type: string
+        clientEmail:
+          type: string
+        clientPhone:
+          type: string
+        referralSource:
+          type: string
+        fileType:
+          type: string
+        comments:
+          type: string
+
+    IntakeConvertInput:
+      type: object
+      required: [referralSourceId]
+      properties:
+        referralSourceId:
+          type: integer
+        agentId:
+          type: integer
+        notes:
+          type: string
+
+    IntakeConvertResult:
+      type: object
+      required: [referralId, intakeId]
+      properties:
+        referralId:
+          type: integer
+        intakeId:
+          type: integer

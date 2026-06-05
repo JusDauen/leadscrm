@@ -3581,3 +3581,122 @@ export const SubmitFormBody = zod.object({
     }),
   ),
 });
+
+/**
+ * @summary List all intake submissions
+ */
+export const ListIntakeSubmissionsQueryParams = zod.object({
+  status: zod
+    .enum(["pending", "reviewing", "converted", "rejected"])
+    .optional(),
+});
+
+export const ListIntakeSubmissionsResponseItem = zod.object({
+  id: zod.number(),
+  status: zod.enum(["pending", "reviewing", "converted", "rejected"]),
+  clientFirstName: zod.string().nullish(),
+  clientLastName: zod.string().nullish(),
+  clientEmail: zod.string().nullish(),
+  clientPhone: zod.string().nullish(),
+  referralSource: zod.string().nullish(),
+  fileType: zod.string().nullish(),
+  comments: zod.string().nullish(),
+  rawEmailFrom: zod.string().nullish(),
+  rawEmailSubject: zod.string().nullish(),
+  rawEmailBody: zod.string().nullish(),
+  convertedReferralId: zod.string().nullish(),
+  reviewedAt: zod.coerce.date().nullish(),
+  reviewedBy: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+export const ListIntakeSubmissionsResponse = zod.array(
+  ListIntakeSubmissionsResponseItem,
+);
+
+/**
+ * @summary Get a single intake submission
+ */
+export const GetIntakeSubmissionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetIntakeSubmissionResponse = zod.object({
+  id: zod.number(),
+  status: zod.enum(["pending", "reviewing", "converted", "rejected"]),
+  clientFirstName: zod.string().nullish(),
+  clientLastName: zod.string().nullish(),
+  clientEmail: zod.string().nullish(),
+  clientPhone: zod.string().nullish(),
+  referralSource: zod.string().nullish(),
+  fileType: zod.string().nullish(),
+  comments: zod.string().nullish(),
+  rawEmailFrom: zod.string().nullish(),
+  rawEmailSubject: zod.string().nullish(),
+  rawEmailBody: zod.string().nullish(),
+  convertedReferralId: zod.string().nullish(),
+  reviewedAt: zod.coerce.date().nullish(),
+  reviewedBy: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Update an intake submission (edit fields, change status)
+ */
+export const UpdateIntakeSubmissionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateIntakeSubmissionBody = zod.object({
+  status: zod
+    .enum(["pending", "reviewing", "converted", "rejected"])
+    .optional(),
+  clientFirstName: zod.string().optional(),
+  clientLastName: zod.string().optional(),
+  clientEmail: zod.string().optional(),
+  clientPhone: zod.string().optional(),
+  referralSource: zod.string().optional(),
+  fileType: zod.string().optional(),
+  comments: zod.string().optional(),
+});
+
+export const UpdateIntakeSubmissionResponse = zod.object({
+  id: zod.number(),
+  status: zod.enum(["pending", "reviewing", "converted", "rejected"]),
+  clientFirstName: zod.string().nullish(),
+  clientLastName: zod.string().nullish(),
+  clientEmail: zod.string().nullish(),
+  clientPhone: zod.string().nullish(),
+  referralSource: zod.string().nullish(),
+  fileType: zod.string().nullish(),
+  comments: zod.string().nullish(),
+  rawEmailFrom: zod.string().nullish(),
+  rawEmailSubject: zod.string().nullish(),
+  rawEmailBody: zod.string().nullish(),
+  convertedReferralId: zod.string().nullish(),
+  reviewedAt: zod.coerce.date().nullish(),
+  reviewedBy: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete (reject/discard) an intake submission
+ */
+export const DeleteIntakeSubmissionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Convert an intake submission into a full referral
+ */
+export const ConvertIntakeToReferralParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ConvertIntakeToReferralBody = zod.object({
+  referralSourceId: zod.number(),
+  agentId: zod.number().optional(),
+  notes: zod.string().optional(),
+});
