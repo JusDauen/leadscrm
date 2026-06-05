@@ -2411,10 +2411,6 @@ export const ListFollowUpPlansStatus = {
   cancelled: "cancelled",
 } as const;
 
-export type ReorderFormFieldsBody = {
-  fieldIds: number[];
-};
-
 export type SubmitForm201 = {
   success?: boolean;
 };

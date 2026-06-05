@@ -2229,36 +2229,6 @@ paths:
         "204":
           description: Deleted
 
-  /form-templates/{id}/reorder-fields:
-    post:
-      operationId: reorderFormFields
-      tags: [form-templates]
-      summary: Reorder fields in a form template
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: integer }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [fieldIds]
-              properties:
-                fieldIds:
-                  type: array
-                  items:
-                    type: integer
-      responses:
-        "200":
-          description: Reordered fields
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/FormTemplate"
-
   /referrals/{id}/form-submissions:
     get:
       operationId: listFormSubmissions

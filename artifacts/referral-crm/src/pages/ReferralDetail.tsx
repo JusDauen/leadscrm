@@ -40,6 +40,7 @@ import {
   useSendAccountingSheetEmail,
 } from "@workspace/api-client-react";
 import { FollowUpPlanPanel } from "@/components/FollowUpPlanPanel";
+import { ReferralFormsPanel } from "@/components/ReferralFormsPanel";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { useSession } from "@/context/SessionContext";
@@ -1854,6 +1855,11 @@ export default function ReferralDetail() {
           logActivityForm.setValue("nextStage", nextStage as Stage);
           setLogActivityOpen(true);
         }}
+      />
+
+      <ReferralFormsPanel
+        referralId={id}
+        referralTitle={[referral?.clientFirstName, referral?.clientLastName].filter(Boolean).join(" ") || `Referral #${id}`}
       />
 
       {/* Log Activity modal */}

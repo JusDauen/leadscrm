@@ -21,6 +21,7 @@ import reportsRouter from "./reports";
 import sessionRouter from "./session";
 import alertsRouter from "./alerts";
 import referralSourcesRouter from "./referralSources";
+import formsRouter from "./forms";
 
 const router: IRouter = Router();
 
@@ -30,6 +31,7 @@ const PUBLIC_PATH_PREFIXES = [
   "/session",
   "/update-requests/",
   "/acceptance-requests/",
+  "/form-submissions/",
   "/sms",
   "/emails",
 ];
@@ -62,5 +64,6 @@ router.use(reportsRouter);
 router.use(sessionRouter);
 router.use(alertsRouter);
 router.use(referralSourcesRouter);
+router.use(formsRouter);
 
 export default router;

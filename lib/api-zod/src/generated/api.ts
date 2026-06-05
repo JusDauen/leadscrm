@@ -3483,50 +3483,6 @@ export const DeleteFormFieldParams = zod.object({
 });
 
 /**
- * @summary Reorder fields in a form template
- */
-export const ReorderFormFieldsParams = zod.object({
-  id: zod.coerce.number(),
-});
-
-export const ReorderFormFieldsBody = zod.object({
-  fieldIds: zod.array(zod.number()),
-});
-
-export const ReorderFormFieldsResponse = zod.object({
-  id: zod.number(),
-  title: zod.string(),
-  description: zod.string().nullish(),
-  createdAt: zod.coerce.date(),
-  updatedAt: zod.coerce.date(),
-  fields: zod.array(
-    zod.object({
-      id: zod.number(),
-      templateId: zod.number(),
-      label: zod.string(),
-      fieldType: zod.enum([
-        "text",
-        "textarea",
-        "date",
-        "number",
-        "select",
-        "checkbox",
-        "email",
-        "phone",
-      ]),
-      options: zod
-        .string()
-        .nullish()
-        .describe("JSON array of strings for select fields"),
-      placeholder: zod.string().nullish(),
-      required: zod.boolean(),
-      sortOrder: zod.number(),
-      createdAt: zod.coerce.date(),
-    }),
-  ),
-});
-
-/**
  * @summary List form submissions for a referral
  */
 export const ListFormSubmissionsParams = zod.object({

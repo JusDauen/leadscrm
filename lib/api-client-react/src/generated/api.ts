@@ -99,7 +99,6 @@ import type {
   ReferralUpdateRequest,
   Reminder,
   ReminderInput,
-  ReorderFormFieldsBody,
   ResponseTimeReport,
   SendAcceptanceInput,
   SendAccountingSheetInput,
@@ -9365,93 +9364,6 @@ export const useDeleteFormField = <
   TContext
 > => {
   return useMutation(getDeleteFormFieldMutationOptions(options));
-};
-
-/**
- * @summary Reorder fields in a form template
- */
-export const getReorderFormFieldsUrl = (id: number) => {
-  return `/api/form-templates/${id}/reorder-fields`;
-};
-
-export const reorderFormFields = async (
-  id: number,
-  reorderFormFieldsBody: ReorderFormFieldsBody,
-  options?: RequestInit,
-): Promise<FormTemplate> => {
-  return customFetch<FormTemplate>(getReorderFormFieldsUrl(id), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(reorderFormFieldsBody),
-  });
-};
-
-export const getReorderFormFieldsMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof reorderFormFields>>,
-    TError,
-    { id: number; data: BodyType<ReorderFormFieldsBody> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof reorderFormFields>>,
-  TError,
-  { id: number; data: BodyType<ReorderFormFieldsBody> },
-  TContext
-> => {
-  const mutationKey = ["reorderFormFields"];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof reorderFormFields>>,
-    { id: number; data: BodyType<ReorderFormFieldsBody> }
-  > = (props) => {
-    const { id, data } = props ?? {};
-
-    return reorderFormFields(id, data, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type ReorderFormFieldsMutationResult = NonNullable<
-  Awaited<ReturnType<typeof reorderFormFields>>
->;
-export type ReorderFormFieldsMutationBody = BodyType<ReorderFormFieldsBody>;
-export type ReorderFormFieldsMutationError = ErrorType<unknown>;
-
-/**
- * @summary Reorder fields in a form template
- */
-export const useReorderFormFields = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof reorderFormFields>>,
-    TError,
-    { id: number; data: BodyType<ReorderFormFieldsBody> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof reorderFormFields>>,
-  TError,
-  { id: number; data: BodyType<ReorderFormFieldsBody> },
-  TContext
-> => {
-  return useMutation(getReorderFormFieldsMutationOptions(options));
 };
 
 /**

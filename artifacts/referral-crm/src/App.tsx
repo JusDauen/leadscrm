@@ -16,6 +16,8 @@ import Finances from "@/pages/Finances";
 import Settings from "@/pages/Settings";
 import AgentUpdateForm from "@/pages/AgentUpdateForm";
 import AgentAcceptanceForm from "@/pages/AgentAcceptanceForm";
+import AgentFormFill from "@/pages/AgentFormFill";
+import FormBuilder from "@/pages/FormBuilder";
 import Reminders from "@/pages/Reminders";
 import FollowUpPlans from "@/pages/FollowUpPlans";
 import PendingAssignments from "@/pages/PendingAssignments";
@@ -72,6 +74,7 @@ function Router() {
     <Switch>
       <Route path="/update/:token" component={AgentUpdateForm} />
       <Route path="/accept/:token" component={AgentAcceptanceForm} />
+      <Route path="/form/:token" component={AgentFormFill} />
       <Route path="/login" component={Login} />
       <Route>
         <SessionGuard>
@@ -88,6 +91,7 @@ function Router() {
               <Route path="/notifications" component={PendingAssignments} />
               <Route path="/finances" component={Finances} />
               <Route path="/reports" component={Reports} />
+              <Route path="/form-builder" component={FormBuilder} />
               <Route path="/settings" component={Settings} />
               <Route component={NotFound} />
             </Switch>

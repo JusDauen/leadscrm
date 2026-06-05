@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, Users, Share2, MessageSquare, DollarSign,
   Settings, TrendingUp, Bell, ListChecks, BarChart2,
-  AlertCircle, CheckCircle, AlertTriangle, LogOut, ChevronRight,
+  AlertCircle, CheckCircle, AlertTriangle, LogOut, ChevronRight, FormInput,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -25,6 +25,7 @@ const adminNavItems = [
   { href: "/communications", label: "Communications", icon: MessageSquare },
   { href: "/reminders", label: "Reminders", icon: Bell },
   { href: "/follow-up-plans", label: "Follow-up Plans", icon: ListChecks },
+  { href: "/form-builder", label: "Form Builder", icon: FormInput },
   { href: "/reports", label: "Reports", icon: BarChart2 },
   { href: "/finances", label: "Finances", icon: DollarSign },
   { href: "/settings", label: "Settings", icon: Settings },

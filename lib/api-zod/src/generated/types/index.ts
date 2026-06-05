@@ -184,7 +184,6 @@ export * from "./reminderInput";
 export * from "./reminderInputType";
 export * from "./reminderStatus";
 export * from "./reminderType";
-export * from "./reorderFormFieldsBody";
 export * from "./responseTimeReport";
 export * from "./responseTimeReportByAgentItem";
 export * from "./responseTimeReportByOfficeItem";
