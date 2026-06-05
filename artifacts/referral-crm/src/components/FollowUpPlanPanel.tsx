@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, ChevronDown, ChevronUp, CheckCircle2, Circle, Trash2, ListChecks, X, ChevronRight, Lock } from "lucide-react";
+import { Plus, ChevronDown, ChevronUp, CheckCircle2, Circle, Trash2, ListChecks, X, ChevronRight, Lock, LayoutTemplate, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +18,8 @@ import {
   useDeleteFollowUpPlan,
   useCompleteFollowUpPlanStep,
   useUncompleteFollowUpPlanStep,
+  useListPlanTemplates,
+  useAssignPlanTemplate,
   type FollowUpPlanInputStepsItemPipelineStage,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -46,11 +48,6 @@ const planSchema = z.object({
 });
 type PlanFormData = z.infer<typeof planSchema>;
 
-const stepSchema = z.object({
-  title: z.string().min(1, "Required"),
-  pipelineStage: z.string().optional(),
-});
-
 const statusConfig: Record<string, { label: string; cls: string }> = {
   active: { label: "Active", cls: "bg-blue-100 text-blue-700" },
   completed: { label: "Completed", cls: "bg-green-100 text-green-700" },
@@ -60,7 +57,8 @@ const statusConfig: Record<string, { label: string; cls: string }> = {
 export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextStage, onAdvanceStage }: Props) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [createOpen, setCreateOpen] = useState(false);
+  const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
+  const [customPlanOpen, setCustomPlanOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [steps, setSteps] = useState<{ title: string; pipelineStage: string }[]>([{ title: "", pipelineStage: "" }]);
   const [plansCollapsed, setPlansCollapsed] = useState(false);
@@ -72,10 +70,12 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
   const qKey = getListFollowUpPlansQueryKey(queryParams);
 
   const { data: plans, isLoading } = useListFollowUpPlans(queryParams);
+  const { data: templates, isLoading: templatesLoading } = useListPlanTemplates();
   const createPlan = useCreateFollowUpPlan();
   const deletePlan = useDeleteFollowUpPlan();
   const completeStep = useCompleteFollowUpPlanStep();
   const uncompleteStep = useUncompleteFollowUpPlanStep();
+  const assignTemplate = useAssignPlanTemplate();
 
   const form = useForm<PlanFormData>({
     resolver: zodResolver(planSchema),
@@ -84,7 +84,6 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
 
   const currentStageIdx = currentStage ? STAGE_OPTIONS.indexOf(currentStage as typeof STAGE_OPTIONS[number]) : -1;
 
-  // Steps tagged to the current stage from active plans
   const stageSteps = (plans ?? [])
     .filter(p => p.status === "active")
     .flatMap(p => p.steps.filter(s => s.pipelineStage === currentStage));
@@ -92,10 +91,8 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
   const completedCount = stageSteps.filter(s => s.status === "completed" || s.status === "skipped").length;
   const allStageStepsDone = stageSteps.length === 0 || completedCount === stageSteps.length;
 
-  // Whether there are any stage-tagged steps at all across any stage
   const hasAnyStagedSteps = (plans ?? []).some(p => p.steps.some(s => s.pipelineStage));
 
-  // Steps from prior stages that are still pending (missed — not yet auto-skipped or completed)
   const missedSteps = currentStageIdx > 0
     ? (plans ?? [])
       .filter(p => p.status === "active")
@@ -119,16 +116,30 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
     });
   }
 
-  function addStep() {
-    setSteps(s => [...s, { title: "", pipelineStage: "" }]);
-  }
-
-  function removeStep(i: number) {
-    setSteps(s => s.filter((_, idx) => idx !== i));
-  }
-
+  function addStep() { setSteps(s => [...s, { title: "", pipelineStage: "" }]); }
+  function removeStep(i: number) { setSteps(s => s.filter((_, idx) => idx !== i)); }
   function updateStep(i: number, field: "title" | "pipelineStage", value: string) {
     setSteps(s => s.map((st, idx) => idx === i ? { ...st, [field]: value } : st));
+  }
+
+  function handleApplyTemplate(templateId: number) {
+    assignTemplate.mutate({
+      id: templateId,
+      data: {
+        ...(referralId ? { referralId } : {}),
+        ...(contactId ? { contactId } : {}),
+        startDate: new Date().toISOString(),
+      }
+    }, {
+      onSuccess: (plan) => {
+        queryClient.invalidateQueries({ queryKey: qKey });
+        queryClient.invalidateQueries({ queryKey: getListFollowUpPlansQueryKey({ status: "active" }) });
+        toast({ title: `Plan "${plan.title}" applied` });
+        setTemplatePickerOpen(false);
+        setExpanded(prev => new Set([...prev, plan.id]));
+      },
+      onError: () => toast({ title: "Failed to apply plan", variant: "destructive" }),
+    });
   }
 
   function onSubmit(data: PlanFormData) {
@@ -149,7 +160,7 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
         toast({ title: "Follow-up plan created" });
         form.reset();
         setSteps([{ title: "", pipelineStage: "" }]);
-        setCreateOpen(false);
+        setCustomPlanOpen(false);
         setExpanded(prev => new Set([...prev, plan.id]));
       },
       onError: () => toast({ title: "Failed to create plan", variant: "destructive" }),
@@ -187,8 +198,8 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
           <ListChecks className="w-4 h-4" />
           Follow-up Plans ({plans?.length ?? 0})
         </CardTitle>
-        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setCreateOpen(true)}>
-          <Plus className="w-3.5 h-3.5 mr-1" /> New Plan
+        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setTemplatePickerOpen(true)}>
+          <LayoutTemplate className="w-3.5 h-3.5 mr-1" /> Apply Plan
         </Button>
       </CardHeader>
 
@@ -395,16 +406,100 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
             )}
 
             {!plans?.length && (
-              <p className="px-5 py-4 text-sm text-muted-foreground">No follow-up plans yet</p>
+              <div className="px-5 py-6 text-center">
+                <LayoutTemplate className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
+                <p className="text-sm text-muted-foreground">No plans applied yet</p>
+                <p className="text-xs text-muted-foreground/60 mt-0.5">Apply a plan template to track milestones</p>
+                <Button size="sm" className="mt-3" onClick={() => setTemplatePickerOpen(true)}>
+                  <LayoutTemplate className="w-3.5 h-3.5 mr-1" /> Apply Plan
+                </Button>
+              </div>
             )}
           </>
         )}
       </CardContent>
 
-      {/* Create Plan Dialog */}
-      <Dialog open={createOpen} onOpenChange={open => { setCreateOpen(open); if (!open) { form.reset(); setSteps([{ title: "", pipelineStage: "" }]); }}}>
+      {/* ── Template Picker Dialog ── */}
+      <Dialog open={templatePickerOpen} onOpenChange={setTemplatePickerOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Apply a Follow-up Plan</DialogTitle>
+          </DialogHeader>
+
+          {templatesLoading ? (
+            <div className="space-y-2 py-2">
+              {[1, 2].map(i => <div key={i} className="h-20 bg-muted animate-pulse rounded-lg" />)}
+            </div>
+          ) : !templates?.length ? (
+            <div className="text-center py-8">
+              <LayoutTemplate className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
+              <p className="text-sm font-medium text-muted-foreground">No plan templates yet</p>
+              <p className="text-xs text-muted-foreground/60 mt-1">
+                Go to <span className="font-medium">Follow-up Plans</span> in the sidebar to build reusable templates.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
+              {templates.map(t => (
+                <button
+                  key={t.id}
+                  className="w-full text-left border border-border rounded-lg p-3.5 hover:border-primary hover:bg-primary/5 transition-colors group"
+                  onClick={() => handleApplyTemplate(t.id)}
+                  disabled={assignTemplate.isPending}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-sm text-foreground group-hover:text-primary transition-colors">{t.title}</p>
+                      {t.description && (
+                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{t.description}</p>
+                      )}
+                    </div>
+                    <Badge variant="secondary" className="text-xs shrink-0">
+                      {t.steps.length} {t.steps.length === 1 ? "step" : "steps"}
+                    </Badge>
+                  </div>
+                  {t.steps.length > 0 && (
+                    <div className="mt-2 space-y-0.5">
+                      {t.steps.slice(0, 3).map((s, i) => (
+                        <div key={s.id} className="flex items-center gap-1.5">
+                          <span className="text-xs text-muted-foreground/50 w-3 shrink-0">{i + 1}.</span>
+                          <span className="text-xs text-muted-foreground truncate flex-1">{s.title}</span>
+                          {s.dayOffset > 0 && (
+                            <span className="text-[10px] text-muted-foreground/40 shrink-0 flex items-center gap-0.5">
+                              <CalendarClock className="w-2.5 h-2.5" /> Day {s.dayOffset}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                      {t.steps.length > 3 && (
+                        <p className="text-[10px] text-muted-foreground/40 pl-5">+{t.steps.length - 3} more</p>
+                      )}
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <DialogFooter className="flex-row items-center justify-between sm:justify-between">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground"
+              onClick={() => { setTemplatePickerOpen(false); setCustomPlanOpen(true); }}
+            >
+              <Plus className="w-3.5 h-3.5 mr-1" /> Custom plan instead
+            </Button>
+            <Button variant="outline" onClick={() => setTemplatePickerOpen(false)}>Cancel</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Custom Plan Dialog ── */}
+      <Dialog open={customPlanOpen} onOpenChange={open => { setCustomPlanOpen(open); if (!open) { form.reset(); setSteps([{ title: "", pipelineStage: "" }]); }}}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle>New Follow-up Plan</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>New Custom Plan</DialogTitle></DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField control={form.control} name="title" render={({ field }) => (
@@ -459,7 +554,7 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
               </div>
 
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
+                <Button type="button" variant="outline" onClick={() => setCustomPlanOpen(false)}>Cancel</Button>
                 <Button type="submit" disabled={createPlan.isPending}>
                   {createPlan.isPending ? "Creating..." : "Create Plan"}
                 </Button>

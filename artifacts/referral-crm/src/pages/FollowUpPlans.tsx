@@ -63,7 +63,7 @@ export default function FollowUpPlans() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const [mainTab, setMainTab] = useState<MainTab>("plans");
+  const [mainTab, setMainTab] = useState<MainTab>("templates");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [createOpen, setCreateOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
