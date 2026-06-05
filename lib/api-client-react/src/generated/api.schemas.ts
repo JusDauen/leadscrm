@@ -76,14 +76,6 @@ export interface Office {
   replyTo?: string | null;
   /** @nullable */
   address?: string | null;
-  /** @nullable */
-  managerName?: string | null;
-  /** @nullable */
-  managerEmail?: string | null;
-  /** @nullable */
-  salesProcessorName?: string | null;
-  /** @nullable */
-  salesProcessorEmail?: string | null;
   createdAt: string;
   updatedAt?: string;
 }
@@ -106,10 +98,6 @@ export interface OfficeInput {
   phone?: string;
   replyTo?: string;
   address?: string;
-  managerName?: string;
-  managerEmail?: string;
-  salesProcessorName?: string;
-  salesProcessorEmail?: string;
 }
 
 export type OfficeUpdateBrand =
@@ -134,14 +122,32 @@ export interface OfficeUpdate {
   replyTo?: string | null;
   /** @nullable */
   address?: string | null;
+}
+
+export interface OfficeStaff {
+  id: number;
+  officeId: number;
+  name: string;
   /** @nullable */
-  managerName?: string | null;
+  email?: string | null;
+  role: string;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface OfficeStaffInput {
+  name: string;
+  email?: string;
+  role: string;
+  sortOrder?: number;
+}
+
+export interface OfficeStaffUpdate {
+  name?: string;
   /** @nullable */
-  managerEmail?: string | null;
-  /** @nullable */
-  salesProcessorName?: string | null;
-  /** @nullable */
-  salesProcessorEmail?: string | null;
+  email?: string | null;
+  role?: string;
+  sortOrder?: number;
 }
 
 export type ContactType = (typeof ContactType)[keyof typeof ContactType];

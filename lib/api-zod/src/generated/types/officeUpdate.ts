@@ -20,12 +20,4 @@ export interface OfficeUpdate {
   replyTo?: string | null;
   /** @nullable */
   address?: string | null;
-  /** @nullable */
-  managerName?: string | null;
-  /** @nullable */
-  managerEmail?: string | null;
-  /** @nullable */
-  salesProcessorName?: string | null;
-  /** @nullable */
-  salesProcessorEmail?: string | null;
 }

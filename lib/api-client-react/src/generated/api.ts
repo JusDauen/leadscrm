@@ -75,6 +75,9 @@ import type {
   Office,
   OfficeInput,
   OfficeRollupRow,
+  OfficeStaff,
+  OfficeStaffInput,
+  OfficeStaffUpdate,
   OfficeUpdate,
   PipelineReferral,
   PipelineStage,
@@ -625,6 +628,353 @@ export const useDeleteOffice = <
   TContext
 > => {
   return useMutation(getDeleteOfficeMutationOptions(options));
+};
+
+/**
+ * @summary List staff for an office
+ */
+export const getListOfficeStaffUrl = (id: number) => {
+  return `/api/offices/${id}/staff`;
+};
+
+export const listOfficeStaff = async (
+  id: number,
+  options?: RequestInit,
+): Promise<OfficeStaff[]> => {
+  return customFetch<OfficeStaff[]>(getListOfficeStaffUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListOfficeStaffQueryKey = (id: number) => {
+  return [`/api/offices/${id}/staff`] as const;
+};
+
+export const getListOfficeStaffQueryOptions = <
+  TData = Awaited<ReturnType<typeof listOfficeStaff>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listOfficeStaff>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListOfficeStaffQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listOfficeStaff>>> = ({
+    signal,
+  }) => listOfficeStaff(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listOfficeStaff>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListOfficeStaffQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listOfficeStaff>>
+>;
+export type ListOfficeStaffQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List staff for an office
+ */
+
+export function useListOfficeStaff<
+  TData = Awaited<ReturnType<typeof listOfficeStaff>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listOfficeStaff>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListOfficeStaffQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Add a staff member to an office
+ */
+export const getCreateOfficeStaffUrl = (id: number) => {
+  return `/api/offices/${id}/staff`;
+};
+
+export const createOfficeStaff = async (
+  id: number,
+  officeStaffInput: OfficeStaffInput,
+  options?: RequestInit,
+): Promise<OfficeStaff> => {
+  return customFetch<OfficeStaff>(getCreateOfficeStaffUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(officeStaffInput),
+  });
+};
+
+export const getCreateOfficeStaffMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createOfficeStaff>>,
+    TError,
+    { id: number; data: BodyType<OfficeStaffInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createOfficeStaff>>,
+  TError,
+  { id: number; data: BodyType<OfficeStaffInput> },
+  TContext
+> => {
+  const mutationKey = ["createOfficeStaff"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createOfficeStaff>>,
+    { id: number; data: BodyType<OfficeStaffInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return createOfficeStaff(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateOfficeStaffMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createOfficeStaff>>
+>;
+export type CreateOfficeStaffMutationBody = BodyType<OfficeStaffInput>;
+export type CreateOfficeStaffMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Add a staff member to an office
+ */
+export const useCreateOfficeStaff = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createOfficeStaff>>,
+    TError,
+    { id: number; data: BodyType<OfficeStaffInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createOfficeStaff>>,
+  TError,
+  { id: number; data: BodyType<OfficeStaffInput> },
+  TContext
+> => {
+  return useMutation(getCreateOfficeStaffMutationOptions(options));
+};
+
+/**
+ * @summary Update a staff member
+ */
+export const getUpdateOfficeStaffUrl = (id: number, staffId: number) => {
+  return `/api/offices/${id}/staff/${staffId}`;
+};
+
+export const updateOfficeStaff = async (
+  id: number,
+  staffId: number,
+  officeStaffUpdate: OfficeStaffUpdate,
+  options?: RequestInit,
+): Promise<OfficeStaff> => {
+  return customFetch<OfficeStaff>(getUpdateOfficeStaffUrl(id, staffId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(officeStaffUpdate),
+  });
+};
+
+export const getUpdateOfficeStaffMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateOfficeStaff>>,
+    TError,
+    { id: number; staffId: number; data: BodyType<OfficeStaffUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateOfficeStaff>>,
+  TError,
+  { id: number; staffId: number; data: BodyType<OfficeStaffUpdate> },
+  TContext
+> => {
+  const mutationKey = ["updateOfficeStaff"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateOfficeStaff>>,
+    { id: number; staffId: number; data: BodyType<OfficeStaffUpdate> }
+  > = (props) => {
+    const { id, staffId, data } = props ?? {};
+
+    return updateOfficeStaff(id, staffId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateOfficeStaffMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateOfficeStaff>>
+>;
+export type UpdateOfficeStaffMutationBody = BodyType<OfficeStaffUpdate>;
+export type UpdateOfficeStaffMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a staff member
+ */
+export const useUpdateOfficeStaff = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateOfficeStaff>>,
+    TError,
+    { id: number; staffId: number; data: BodyType<OfficeStaffUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateOfficeStaff>>,
+  TError,
+  { id: number; staffId: number; data: BodyType<OfficeStaffUpdate> },
+  TContext
+> => {
+  return useMutation(getUpdateOfficeStaffMutationOptions(options));
+};
+
+/**
+ * @summary Remove a staff member
+ */
+export const getDeleteOfficeStaffUrl = (id: number, staffId: number) => {
+  return `/api/offices/${id}/staff/${staffId}`;
+};
+
+export const deleteOfficeStaff = async (
+  id: number,
+  staffId: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteOfficeStaffUrl(id, staffId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteOfficeStaffMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteOfficeStaff>>,
+    TError,
+    { id: number; staffId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteOfficeStaff>>,
+  TError,
+  { id: number; staffId: number },
+  TContext
+> => {
+  const mutationKey = ["deleteOfficeStaff"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteOfficeStaff>>,
+    { id: number; staffId: number }
+  > = (props) => {
+    const { id, staffId } = props ?? {};
+
+    return deleteOfficeStaff(id, staffId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteOfficeStaffMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteOfficeStaff>>
+>;
+
+export type DeleteOfficeStaffMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Remove a staff member
+ */
+export const useDeleteOfficeStaff = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteOfficeStaff>>,
+    TError,
+    { id: number; staffId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteOfficeStaff>>,
+  TError,
+  { id: number; staffId: number },
+  TContext
+> => {
+  return useMutation(getDeleteOfficeStaffMutationOptions(options));
 };
 
 /**

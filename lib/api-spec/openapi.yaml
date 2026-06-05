@@ -158,6 +158,98 @@ paths:
         "204":
           description: Deleted
 
+  /offices/{id}/staff:
+    get:
+      operationId: listOfficeStaff
+      tags: [offices]
+      summary: List staff for an office
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of staff
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OfficeStaff"
+    post:
+      operationId: createOfficeStaff
+      tags: [offices]
+      summary: Add a staff member to an office
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OfficeStaffInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfficeStaff"
+
+  /offices/{id}/staff/{staffId}:
+    patch:
+      operationId: updateOfficeStaff
+      tags: [offices]
+      summary: Update a staff member
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: staffId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OfficeStaffUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfficeStaff"
+    delete:
+      operationId: deleteOfficeStaff
+      tags: [offices]
+      summary: Remove a staff member
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: staffId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
   # ---- CONTACTS ----
   /contacts:
     get:
@@ -2073,14 +2165,6 @@ components:
           type: ["string", "null"]
         address:
           type: ["string", "null"]
-        managerName:
-          type: ["string", "null"]
-        managerEmail:
-          type: ["string", "null"]
-        salesProcessorName:
-          type: ["string", "null"]
-        salesProcessorEmail:
-          type: ["string", "null"]
         createdAt:
           type: string
           format: date-time
@@ -2109,14 +2193,6 @@ components:
           type: string
         address:
           type: string
-        managerName:
-          type: string
-        managerEmail:
-          type: string
-        salesProcessorName:
-          type: string
-        salesProcessorEmail:
-          type: string
 
     OfficeUpdate:
       type: object
@@ -2138,14 +2214,51 @@ components:
           type: ["string", "null"]
         address:
           type: ["string", "null"]
-        managerName:
+
+    OfficeStaff:
+      type: object
+      required: [id, officeId, name, role, sortOrder, createdAt]
+      properties:
+        id:
+          type: integer
+        officeId:
+          type: integer
+        name:
+          type: string
+        email:
           type: ["string", "null"]
-        managerEmail:
+        role:
+          type: string
+        sortOrder:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    OfficeStaffInput:
+      type: object
+      required: [name, role]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+        sortOrder:
+          type: integer
+
+    OfficeStaffUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
           type: ["string", "null"]
-        salesProcessorName:
-          type: ["string", "null"]
-        salesProcessorEmail:
-          type: ["string", "null"]
+        role:
+          type: string
+        sortOrder:
+          type: integer
 
     # --- Contact ---
     Contact:

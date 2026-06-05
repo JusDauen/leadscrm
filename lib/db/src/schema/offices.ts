@@ -14,10 +14,6 @@ export const officesTable = pgTable("offices", {
   phone: text("phone"),
   replyTo: text("reply_to"),
   address: text("address"),
-  managerName: text("manager_name"),
-  managerEmail: text("manager_email"),
-  salesProcessorName: text("sales_processor_name"),
-  salesProcessorEmail: text("sales_processor_email"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

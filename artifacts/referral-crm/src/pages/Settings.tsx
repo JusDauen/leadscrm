@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Settings as SettingsIcon, Building2, Plus, Edit, Trash2, Users, Shield, User, Network, Globe, ToggleLeft, ToggleRight, UserX, UserCheck } from "lucide-react";
+import { Settings as SettingsIcon, Building2, Plus, Edit, Trash2, Users, Shield, User, Network, Globe, ToggleLeft, ToggleRight, UserX, UserCheck, X, Check } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,10 @@ import {
   useCreateOffice,
   useUpdateOffice,
   useDeleteOffice,
+  useListOfficeStaff, getListOfficeStaffQueryKey,
+  useCreateOfficeStaff,
+  useUpdateOfficeStaff,
+  useDeleteOfficeStaff,
   useListContacts, getListContactsQueryKey,
   useUpdateContact,
   useDeactivateContact,
@@ -51,6 +55,16 @@ const SOURCE_TYPE_COLORS: Record<string, string> = {
   "internet/e-commerce": "bg-green-100 text-green-700 border-green-200",
 };
 
+const STAFF_ROLES = [
+  "Manager",
+  "Sales Processor",
+  "Transaction Coordinator",
+  "Listing Coordinator",
+  "Admin Assistant",
+  "Coordinator",
+  "Other",
+] as const;
+
 const officeSchema = z.object({
   name: z.string().min(1, "Required"),
   city: z.string().min(1, "Required"),
@@ -60,10 +74,6 @@ const officeSchema = z.object({
   email: z.string().email("Must be a valid email").optional().or(z.literal("")),
   phone: z.string().optional(),
   replyTo: z.string().email("Must be a valid email").optional().or(z.literal("")),
-  managerName: z.string().optional(),
-  managerEmail: z.string().email("Must be a valid email").optional().or(z.literal("")),
-  salesProcessorName: z.string().optional(),
-  salesProcessorEmail: z.string().email("Must be a valid email").optional().or(z.literal("")),
 });
 type OfficeFormData = z.infer<typeof officeSchema>;
 
@@ -82,7 +92,15 @@ export default function Settings() {
   const queryClient = useQueryClient();
   const { session } = useSession();
   const [addOpen, setAddOpen] = useState(false);
-  const [editOffice, setEditOffice] = useState<{ id: number; name: string; city: string; state: string; brand: string; address?: string | null; email?: string | null; phone?: string | null; replyTo?: string | null; managerName?: string | null; managerEmail?: string | null; salesProcessorName?: string | null; salesProcessorEmail?: string | null } | null>(null);
+  const [editOffice, setEditOffice] = useState<{ id: number; name: string; city: string; state: string; brand: string; address?: string | null; email?: string | null; phone?: string | null; replyTo?: string | null } | null>(null);
+  const [addingStaff, setAddingStaff] = useState(false);
+  const [newStaffRole, setNewStaffRole] = useState<string>("Manager");
+  const [newStaffName, setNewStaffName] = useState("");
+  const [newStaffEmail, setNewStaffEmail] = useState("");
+  const [editingStaffId, setEditingStaffId] = useState<number | null>(null);
+  const [editStaffRole, setEditStaffRole] = useState<string>("Manager");
+  const [editStaffName, setEditStaffName] = useState("");
+  const [editStaffEmail, setEditStaffEmail] = useState("");
   const [deleteOffice, setDeleteOffice] = useState<{ id: number; name: string } | null>(null);
   const [brandFilter, setBrandFilter] = useState<string>("all");
 
@@ -109,7 +127,7 @@ export default function Settings() {
 
   const addForm = useForm<OfficeFormData>({
     resolver: zodResolver(officeSchema),
-    defaultValues: { name: "", city: "", state: "", brand: "CB", address: "", email: "", phone: "", replyTo: "", managerName: "", managerEmail: "", salesProcessorName: "", salesProcessorEmail: "" },
+    defaultValues: { name: "", city: "", state: "", brand: "CB", address: "", email: "", phone: "", replyTo: "" },
   });
 
   const editForm = useForm<OfficeFormData>({
@@ -123,11 +141,7 @@ export default function Settings() {
       email: editOffice.email ?? "",
       phone: editOffice.phone ?? "",
       replyTo: editOffice.replyTo ?? "",
-      managerName: editOffice.managerName ?? "",
-      managerEmail: editOffice.managerEmail ?? "",
-      salesProcessorName: editOffice.salesProcessorName ?? "",
-      salesProcessorEmail: editOffice.salesProcessorEmail ?? "",
-    } : { name: "", city: "", state: "", brand: "CB", address: "", email: "", phone: "", replyTo: "", managerName: "", managerEmail: "", salesProcessorName: "", salesProcessorEmail: "" },
+    } : { name: "", city: "", state: "", brand: "CB", address: "", email: "", phone: "", replyTo: "" },
   });
 
   const addSourceForm = useForm<ReferralSourceFormData>({
@@ -147,6 +161,50 @@ export default function Settings() {
     } : { name: "", type: "brand/office", defaultFeePercent: "", notes: "", website: "", isActive: true },
   });
 
+  const { data: officeStaff } = useListOfficeStaff(editOffice?.id ?? 0, {
+    query: { enabled: !!editOffice, queryKey: getListOfficeStaffQueryKey(editOffice?.id ?? 0) },
+  });
+  const createStaff = useCreateOfficeStaff();
+  const updateStaff = useUpdateOfficeStaff();
+  const deleteStaff = useDeleteOfficeStaff();
+
+  function invalidateStaff() {
+    if (editOffice) queryClient.invalidateQueries({ queryKey: getListOfficeStaffQueryKey(editOffice.id) });
+  }
+
+  function onAddStaff() {
+    if (!editOffice || !newStaffName.trim() || !newStaffRole) return;
+    createStaff.mutate(
+      { id: editOffice.id, data: { name: newStaffName.trim(), email: newStaffEmail.trim() || undefined, role: newStaffRole } },
+      {
+        onSuccess: () => { invalidateStaff(); setNewStaffName(""); setNewStaffEmail(""); setNewStaffRole("Manager"); setAddingStaff(false); },
+        onError: () => toast({ title: "Failed to add staff member", variant: "destructive" }),
+      }
+    );
+  }
+
+  function onSaveStaff(staffId: number) {
+    if (!editOffice || !editStaffName.trim()) return;
+    updateStaff.mutate(
+      { id: editOffice.id, staffId, data: { name: editStaffName.trim(), email: editStaffEmail.trim() || null, role: editStaffRole } },
+      {
+        onSuccess: () => { invalidateStaff(); setEditingStaffId(null); },
+        onError: () => toast({ title: "Failed to update staff member", variant: "destructive" }),
+      }
+    );
+  }
+
+  function onDeleteStaff(staffId: number) {
+    if (!editOffice) return;
+    deleteStaff.mutate(
+      { id: editOffice.id, staffId },
+      {
+        onSuccess: () => invalidateStaff(),
+        onError: () => toast({ title: "Failed to remove staff member", variant: "destructive" }),
+      }
+    );
+  }
+
   function onAdd(data: OfficeFormData) {
     const payload = {
       name: data.name,
@@ -157,16 +215,12 @@ export default function Settings() {
       ...(data.email ? { email: data.email } : {}),
       ...(data.phone ? { phone: data.phone } : {}),
       ...(data.replyTo ? { replyTo: data.replyTo } : {}),
-      ...(data.managerName ? { managerName: data.managerName } : {}),
-      ...(data.managerEmail ? { managerEmail: data.managerEmail } : {}),
-      ...(data.salesProcessorName ? { salesProcessorName: data.salesProcessorName } : {}),
-      ...(data.salesProcessorEmail ? { salesProcessorEmail: data.salesProcessorEmail } : {}),
     };
     createOffice.mutate({ data: payload }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListOfficesQueryKey() });
         toast({ title: "Office added" });
-        addForm.reset({ name: "", city: "", state: "", brand: "CB", address: "", email: "", phone: "", replyTo: "", managerName: "", managerEmail: "", salesProcessorName: "", salesProcessorEmail: "" });
+        addForm.reset({ name: "", city: "", state: "", brand: "CB", address: "", email: "", phone: "", replyTo: "" });
         setAddOpen(false);
       },
       onError: () => toast({ title: "Failed to add office", variant: "destructive" }),
@@ -184,10 +238,6 @@ export default function Settings() {
       email: data.email || null,
       phone: data.phone || null,
       replyTo: data.replyTo || null,
-      managerName: data.managerName || null,
-      managerEmail: data.managerEmail || null,
-      salesProcessorName: data.salesProcessorName || null,
-      salesProcessorEmail: data.salesProcessorEmail || null,
     };
     updateOffice.mutate({ id: editOffice.id, data: payload }, {
       onSuccess: () => {
@@ -348,26 +398,6 @@ export default function Settings() {
             <FormMessage />
           </FormItem>
         )} />
-
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide pt-1">Manager</p>
-        <div className="grid grid-cols-2 gap-3">
-          <FormField control={form.control} name="managerName" render={({ field }) => (
-            <FormItem><FormLabel>Name <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input placeholder="e.g. Jane Smith" {...field} /></FormControl><FormMessage /></FormItem>
-          )} />
-          <FormField control={form.control} name="managerEmail" render={({ field }) => (
-            <FormItem><FormLabel>Email <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input type="email" placeholder="jane@office.com" {...field} /></FormControl><FormMessage /></FormItem>
-          )} />
-        </div>
-
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide pt-1">Sales Processor</p>
-        <div className="grid grid-cols-2 gap-3">
-          <FormField control={form.control} name="salesProcessorName" render={({ field }) => (
-            <FormItem><FormLabel>Name <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input placeholder="e.g. John Doe" {...field} /></FormControl><FormMessage /></FormItem>
-          )} />
-          <FormField control={form.control} name="salesProcessorEmail" render={({ field }) => (
-            <FormItem><FormLabel>Email <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input type="email" placeholder="john@office.com" {...field} /></FormControl><FormMessage /></FormItem>
-          )} />
-        </div>
 
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide pt-1">Office contact (used in notifications)</p>
         <FormField control={form.control} name="email" render={({ field }) => (
@@ -683,7 +713,7 @@ export default function Settings() {
                     <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${BRAND_COLORS[office.brand] ?? ""}`}>
                       {office.brand}
                     </span>
-                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => setEditOffice({ id: office.id, name: office.name, city: office.city, state: office.state, brand: office.brand, address: office.address, email: office.email, phone: office.phone, replyTo: office.replyTo, managerName: office.managerName, managerEmail: office.managerEmail, salesProcessorName: office.salesProcessorName, salesProcessorEmail: office.salesProcessorEmail })}>
+                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => setEditOffice({ id: office.id, name: office.name, city: office.city, state: office.state, brand: office.brand, address: office.address, email: office.email, phone: office.phone, replyTo: office.replyTo })}>
                       <Edit className="w-3.5 h-3.5" />
                     </Button>
                     <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10" onClick={() => setDeleteOffice({ id: office.id, name: office.name })}>
@@ -709,7 +739,7 @@ export default function Settings() {
                           <p className="text-xs text-muted-foreground mt-0.5">{office.city}, {office.state}</p>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => setEditOffice({ id: office.id, name: office.name, city: office.city, state: office.state, brand: office.brand, address: office.address, email: office.email, phone: office.phone, replyTo: office.replyTo, managerName: office.managerName, managerEmail: office.managerEmail, salesProcessorName: office.salesProcessorName, salesProcessorEmail: office.salesProcessorEmail })}>
+                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => setEditOffice({ id: office.id, name: office.name, city: office.city, state: office.state, brand: office.brand, address: office.address, email: office.email, phone: office.phone, replyTo: office.replyTo })}>
                             <Edit className="w-3.5 h-3.5" />
                           </Button>
                           <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10" onClick={() => setDeleteOffice({ id: office.id, name: office.name })}>
@@ -750,7 +780,7 @@ export default function Settings() {
       </Dialog>
 
       {/* Edit Office dialog */}
-      <Dialog open={!!editOffice} onOpenChange={open => { if (!open) setEditOffice(null); }}>
+      <Dialog open={!!editOffice} onOpenChange={open => { if (!open) { setEditOffice(null); setAddingStaff(false); setEditingStaffId(null); } }}>
         <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Edit Office</DialogTitle></DialogHeader>
           <Form {...editForm}>
@@ -758,10 +788,103 @@ export default function Settings() {
               <OfficeFormFields form={editForm} />
               <DialogFooter className="mt-4">
                 <Button type="button" variant="outline" onClick={() => setEditOffice(null)}>Cancel</Button>
-                <Button type="submit" disabled={updateOffice.isPending}>{updateOffice.isPending ? "Saving…" : "Save"}</Button>
+                <Button type="submit" disabled={updateOffice.isPending}>{updateOffice.isPending ? "Saving…" : "Save Office Details"}</Button>
               </DialogFooter>
             </form>
           </Form>
+
+          {/* Staff section */}
+          <div className="border-t pt-4 mt-2">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Staff</p>
+              {!addingStaff && (
+                <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => { setAddingStaff(true); setNewStaffRole("Manager"); setNewStaffName(""); setNewStaffEmail(""); }}>
+                  <Plus className="w-3 h-3" /> Add Member
+                </Button>
+              )}
+            </div>
+
+            {/* Existing staff list */}
+            {(officeStaff ?? []).length === 0 && !addingStaff && (
+              <p className="text-xs text-muted-foreground py-2">No staff added yet.</p>
+            )}
+            <ul className="space-y-1 mb-2">
+              {(officeStaff ?? []).map(member => (
+                <li key={member.id} className="rounded-md border border-border bg-muted/30 px-3 py-2">
+                  {editingStaffId === member.id ? (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-xs text-muted-foreground">Role</label>
+                          <Select value={editStaffRole} onValueChange={setEditStaffRole}>
+                            <SelectTrigger className="h-7 text-xs mt-0.5"><SelectValue /></SelectTrigger>
+                            <SelectContent>{STAFF_ROLES.map(r => <SelectItem key={r} value={r} className="text-xs">{r}</SelectItem>)}</SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <label className="text-xs text-muted-foreground">Name</label>
+                          <Input className="h-7 text-xs mt-0.5" value={editStaffName} onChange={e => setEditStaffName(e.target.value)} placeholder="Full name" />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="text-xs text-muted-foreground">Email</label>
+                        <Input className="h-7 text-xs mt-0.5" type="email" value={editStaffEmail} onChange={e => setEditStaffEmail(e.target.value)} placeholder="email@office.com" />
+                      </div>
+                      <div className="flex gap-1.5 justify-end">
+                        <Button size="sm" variant="ghost" className="h-6 text-xs px-2" onClick={() => setEditingStaffId(null)}><X className="w-3 h-3" /></Button>
+                        <Button size="sm" className="h-6 text-xs px-2" onClick={() => onSaveStaff(member.id)} disabled={updateStaff.isPending}><Check className="w-3 h-3 mr-1" />Save</Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary">{member.role}</span>
+                          <span className="text-sm font-medium text-foreground truncate">{member.name}</span>
+                        </div>
+                        {member.email && <p className="text-xs text-muted-foreground mt-0.5 truncate">{member.email}</p>}
+                      </div>
+                      <Button variant="ghost" size="sm" className="h-6 w-6 p-0 shrink-0" onClick={() => { setEditingStaffId(member.id); setEditStaffRole(member.role); setEditStaffName(member.name); setEditStaffEmail(member.email ?? ""); }}>
+                        <Edit className="w-3 h-3" />
+                      </Button>
+                      <Button variant="ghost" size="sm" className="h-6 w-6 p-0 shrink-0 text-destructive hover:bg-destructive/10" onClick={() => onDeleteStaff(member.id)} disabled={deleteStaff.isPending}>
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+
+            {/* Add new staff row */}
+            {addingStaff && (
+              <div className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-xs text-muted-foreground">Role</label>
+                    <Select value={newStaffRole} onValueChange={setNewStaffRole}>
+                      <SelectTrigger className="h-7 text-xs mt-0.5"><SelectValue /></SelectTrigger>
+                      <SelectContent>{STAFF_ROLES.map(r => <SelectItem key={r} value={r} className="text-xs">{r}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted-foreground">Name *</label>
+                    <Input className="h-7 text-xs mt-0.5" value={newStaffName} onChange={e => setNewStaffName(e.target.value)} placeholder="Full name" />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground">Email</label>
+                  <Input className="h-7 text-xs mt-0.5" type="email" value={newStaffEmail} onChange={e => setNewStaffEmail(e.target.value)} placeholder="email@office.com" />
+                </div>
+                <div className="flex gap-1.5 justify-end">
+                  <Button size="sm" variant="ghost" className="h-6 text-xs px-2" onClick={() => setAddingStaff(false)}>Cancel</Button>
+                  <Button size="sm" className="h-6 text-xs px-2" onClick={onAddStaff} disabled={!newStaffName.trim() || createStaff.isPending}>
+                    <Plus className="w-3 h-3 mr-1" />{createStaff.isPending ? "Adding…" : "Add"}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
 

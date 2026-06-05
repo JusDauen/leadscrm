@@ -8,5 +8,6 @@ export * from "./acceptanceRequests";
 export * from "./reminders";
 export * from "./followUpPlans";
 export * from "./offices";
+export * from "./officeStaff";
 export * from "./assignmentHistory";
 export * from "./activityLogs";

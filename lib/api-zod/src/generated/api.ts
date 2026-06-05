@@ -32,10 +32,6 @@ export const ListOfficesResponseItem = zod.object({
   phone: zod.string().nullish(),
   replyTo: zod.string().nullish(),
   address: zod.string().nullish(),
-  managerName: zod.string().nullish(),
-  managerEmail: zod.string().nullish(),
-  salesProcessorName: zod.string().nullish(),
-  salesProcessorEmail: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });
@@ -53,10 +49,6 @@ export const CreateOfficeBody = zod.object({
   phone: zod.string().optional(),
   replyTo: zod.string().optional(),
   address: zod.string().optional(),
-  managerName: zod.string().optional(),
-  managerEmail: zod.string().optional(),
-  salesProcessorName: zod.string().optional(),
-  salesProcessorEmail: zod.string().optional(),
 });
 
 /**
@@ -76,10 +68,6 @@ export const GetOfficeResponse = zod.object({
   phone: zod.string().nullish(),
   replyTo: zod.string().nullish(),
   address: zod.string().nullish(),
-  managerName: zod.string().nullish(),
-  managerEmail: zod.string().nullish(),
-  salesProcessorName: zod.string().nullish(),
-  salesProcessorEmail: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });
@@ -100,10 +88,6 @@ export const UpdateOfficeBody = zod.object({
   phone: zod.string().nullish(),
   replyTo: zod.string().nullish(),
   address: zod.string().nullish(),
-  managerName: zod.string().nullish(),
-  managerEmail: zod.string().nullish(),
-  salesProcessorName: zod.string().nullish(),
-  salesProcessorEmail: zod.string().nullish(),
 });
 
 export const UpdateOfficeResponse = zod.object({
@@ -116,10 +100,6 @@ export const UpdateOfficeResponse = zod.object({
   phone: zod.string().nullish(),
   replyTo: zod.string().nullish(),
   address: zod.string().nullish(),
-  managerName: zod.string().nullish(),
-  managerEmail: zod.string().nullish(),
-  salesProcessorName: zod.string().nullish(),
-  salesProcessorEmail: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date().optional(),
 });
@@ -129,6 +109,71 @@ export const UpdateOfficeResponse = zod.object({
  */
 export const DeleteOfficeParams = zod.object({
   id: zod.coerce.number(),
+});
+
+/**
+ * @summary List staff for an office
+ */
+export const ListOfficeStaffParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListOfficeStaffResponseItem = zod.object({
+  id: zod.number(),
+  officeId: zod.number(),
+  name: zod.string(),
+  email: zod.string().nullish(),
+  role: zod.string(),
+  sortOrder: zod.number(),
+  createdAt: zod.coerce.date(),
+});
+export const ListOfficeStaffResponse = zod.array(ListOfficeStaffResponseItem);
+
+/**
+ * @summary Add a staff member to an office
+ */
+export const CreateOfficeStaffParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CreateOfficeStaffBody = zod.object({
+  name: zod.string(),
+  email: zod.string().optional(),
+  role: zod.string(),
+  sortOrder: zod.number().optional(),
+});
+
+/**
+ * @summary Update a staff member
+ */
+export const UpdateOfficeStaffParams = zod.object({
+  id: zod.coerce.number(),
+  staffId: zod.coerce.number(),
+});
+
+export const UpdateOfficeStaffBody = zod.object({
+  name: zod.string().optional(),
+  email: zod.string().nullish(),
+  role: zod.string().optional(),
+  sortOrder: zod.number().optional(),
+});
+
+export const UpdateOfficeStaffResponse = zod.object({
+  id: zod.number(),
+  officeId: zod.number(),
+  name: zod.string(),
+  email: zod.string().nullish(),
+  role: zod.string(),
+  sortOrder: zod.number(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Remove a staff member
+ */
+export const DeleteOfficeStaffParams = zod.object({
+  id: zod.coerce.number(),
+  staffId: zod.coerce.number(),
 });
 
 /**
