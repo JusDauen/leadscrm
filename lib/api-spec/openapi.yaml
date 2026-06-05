@@ -2076,6 +2076,276 @@ paths:
               schema:
                 $ref: "#/components/schemas/FollowUpPlan"
 
+  # --- Form Templates ---
+  /form-templates:
+    get:
+      operationId: listFormTemplates
+      tags: [form-templates]
+      summary: List all form templates
+      responses:
+        "200":
+          description: List of form templates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FormTemplate"
+    post:
+      operationId: createFormTemplate
+      tags: [form-templates]
+      summary: Create a form template
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FormTemplateInput"
+      responses:
+        "201":
+          description: Created form template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormTemplate"
+
+  /form-templates/{id}:
+    get:
+      operationId: getFormTemplate
+      tags: [form-templates]
+      summary: Get a form template with its fields
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Form template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormTemplate"
+    patch:
+      operationId: updateFormTemplate
+      tags: [form-templates]
+      summary: Update a form template
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FormTemplateInput"
+      responses:
+        "200":
+          description: Updated form template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormTemplate"
+    delete:
+      operationId: deleteFormTemplate
+      tags: [form-templates]
+      summary: Delete a form template
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
+  /form-templates/{id}/fields:
+    post:
+      operationId: addFormField
+      tags: [form-templates]
+      summary: Add a field to a form template
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FormFieldInput"
+      responses:
+        "201":
+          description: Created field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormField"
+
+  /form-templates/{id}/fields/{fieldId}:
+    patch:
+      operationId: updateFormField
+      tags: [form-templates]
+      summary: Update a form field
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: fieldId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FormFieldInput"
+      responses:
+        "200":
+          description: Updated field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormField"
+    delete:
+      operationId: deleteFormField
+      tags: [form-templates]
+      summary: Delete a form field
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: fieldId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
+  /form-templates/{id}/reorder-fields:
+    post:
+      operationId: reorderFormFields
+      tags: [form-templates]
+      summary: Reorder fields in a form template
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fieldIds]
+              properties:
+                fieldIds:
+                  type: array
+                  items:
+                    type: integer
+      responses:
+        "200":
+          description: Reordered fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormTemplate"
+
+  /referrals/{id}/form-submissions:
+    get:
+      operationId: listFormSubmissions
+      tags: [form-submissions]
+      summary: List form submissions for a referral
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: List of submissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FormSubmission"
+    post:
+      operationId: createFormSubmission
+      tags: [form-submissions]
+      summary: Create a form submission (send form to agent)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FormSubmissionInput"
+      responses:
+        "201":
+          description: Created submission with token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormSubmission"
+
+  /form-submissions/{token}:
+    get:
+      operationId: getFormByToken
+      tags: [form-submissions]
+      summary: Get a form submission by token (public)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Form submission with template and fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormSubmissionDetail"
+
+  /form-submissions/{token}/submit:
+    post:
+      operationId: submitForm
+      tags: [form-submissions]
+      summary: Submit form responses (public)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FormSubmitInput"
+      responses:
+        "201":
+          description: Submitted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+
 components:
   schemas:
     # --- Email ---
@@ -4070,3 +4340,162 @@ components:
             type: string
         messageId:
           type: string
+
+    # --- Form Builder ---
+    FormField:
+      type: object
+      required: [id, templateId, label, fieldType, required, sortOrder, createdAt]
+      properties:
+        id:
+          type: integer
+        templateId:
+          type: integer
+        label:
+          type: string
+        fieldType:
+          type: string
+          enum: [text, textarea, date, number, select, checkbox, email, phone]
+        options:
+          type: ["string", "null"]
+          description: JSON array of strings for select fields
+        placeholder:
+          type: ["string", "null"]
+        required:
+          type: boolean
+        sortOrder:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    FormFieldInput:
+      type: object
+      required: [label, fieldType]
+      properties:
+        label:
+          type: string
+        fieldType:
+          type: string
+          enum: [text, textarea, date, number, select, checkbox, email, phone]
+        options:
+          type: string
+          description: JSON array of strings for select fields
+        placeholder:
+          type: string
+        required:
+          type: boolean
+        sortOrder:
+          type: integer
+
+    FormTemplate:
+      type: object
+      required: [id, title, createdAt, updatedAt, fields]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormField"
+
+    FormTemplateInput:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+
+    FormSubmission:
+      type: object
+      required: [id, templateId, token, createdAt]
+      properties:
+        id:
+          type: integer
+        templateId:
+          type: integer
+        referralId:
+          type: ["integer", "null"]
+        token:
+          type: string
+        submittedAt:
+          type: ["string", "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        templateTitle:
+          type: string
+        responses:
+          type: array
+          items:
+            type: object
+            required: [id, fieldId, fieldLabel, createdAt]
+            properties:
+              id:
+                type: integer
+              fieldId:
+                type: integer
+              fieldLabel:
+                type: string
+              value:
+                type: ["string", "null"]
+              createdAt:
+                type: string
+                format: date-time
+
+    FormSubmissionInput:
+      type: object
+      required: [templateId]
+      properties:
+        templateId:
+          type: integer
+
+    FormSubmissionDetail:
+      type: object
+      required: [id, token, templateTitle, fields, alreadySubmitted]
+      properties:
+        id:
+          type: integer
+        token:
+          type: string
+        templateTitle:
+          type: string
+        templateDescription:
+          type: ["string", "null"]
+        referralTitle:
+          type: ["string", "null"]
+        alreadySubmitted:
+          type: boolean
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormField"
+
+    FormSubmitInput:
+      type: object
+      required: [responses]
+      properties:
+        responses:
+          type: array
+          items:
+            type: object
+            required: [fieldId, fieldLabel]
+            properties:
+              fieldId:
+                type: integer
+              fieldLabel:
+                type: string
+              value:
+                type: string

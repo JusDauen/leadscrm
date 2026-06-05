@@ -53,6 +53,14 @@ import type {
   FollowUpPlan,
   FollowUpPlanInput,
   FollowUpStep,
+  FormField,
+  FormFieldInput,
+  FormSubmission,
+  FormSubmissionDetail,
+  FormSubmissionInput,
+  FormSubmitInput,
+  FormTemplate,
+  FormTemplateInput,
   GetDashboardPipelineParams,
   GetNotificationUnreadCountParams,
   GetReportsConversionParams,
@@ -91,6 +99,7 @@ import type {
   ReferralUpdateRequest,
   Reminder,
   ReminderInput,
+  ReorderFormFieldsBody,
   ResponseTimeReport,
   SendAcceptanceInput,
   SendAccountingSheetInput,
@@ -105,6 +114,7 @@ import type {
   Session,
   SessionInput,
   StageDropoffRow,
+  SubmitForm201,
   UpdateReferralSourceInput,
   UpdateRequestInput,
   UpdateRequestPublic,
@@ -8676,4 +8686,1118 @@ export const useAssignPlanTemplate = <
   TContext
 > => {
   return useMutation(getAssignPlanTemplateMutationOptions(options));
+};
+
+/**
+ * @summary List all form templates
+ */
+export const getListFormTemplatesUrl = () => {
+  return `/api/form-templates`;
+};
+
+export const listFormTemplates = async (
+  options?: RequestInit,
+): Promise<FormTemplate[]> => {
+  return customFetch<FormTemplate[]>(getListFormTemplatesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListFormTemplatesQueryKey = () => {
+  return [`/api/form-templates`] as const;
+};
+
+export const getListFormTemplatesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFormTemplates>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listFormTemplates>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListFormTemplatesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listFormTemplates>>
+  > = ({ signal }) => listFormTemplates({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listFormTemplates>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListFormTemplatesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFormTemplates>>
+>;
+export type ListFormTemplatesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all form templates
+ */
+
+export function useListFormTemplates<
+  TData = Awaited<ReturnType<typeof listFormTemplates>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listFormTemplates>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListFormTemplatesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a form template
+ */
+export const getCreateFormTemplateUrl = () => {
+  return `/api/form-templates`;
+};
+
+export const createFormTemplate = async (
+  formTemplateInput: FormTemplateInput,
+  options?: RequestInit,
+): Promise<FormTemplate> => {
+  return customFetch<FormTemplate>(getCreateFormTemplateUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(formTemplateInput),
+  });
+};
+
+export const getCreateFormTemplateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createFormTemplate>>,
+    TError,
+    { data: BodyType<FormTemplateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createFormTemplate>>,
+  TError,
+  { data: BodyType<FormTemplateInput> },
+  TContext
+> => {
+  const mutationKey = ["createFormTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createFormTemplate>>,
+    { data: BodyType<FormTemplateInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createFormTemplate(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateFormTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createFormTemplate>>
+>;
+export type CreateFormTemplateMutationBody = BodyType<FormTemplateInput>;
+export type CreateFormTemplateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a form template
+ */
+export const useCreateFormTemplate = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createFormTemplate>>,
+    TError,
+    { data: BodyType<FormTemplateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createFormTemplate>>,
+  TError,
+  { data: BodyType<FormTemplateInput> },
+  TContext
+> => {
+  return useMutation(getCreateFormTemplateMutationOptions(options));
+};
+
+/**
+ * @summary Get a form template with its fields
+ */
+export const getGetFormTemplateUrl = (id: number) => {
+  return `/api/form-templates/${id}`;
+};
+
+export const getFormTemplate = async (
+  id: number,
+  options?: RequestInit,
+): Promise<FormTemplate> => {
+  return customFetch<FormTemplate>(getGetFormTemplateUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetFormTemplateQueryKey = (id: number) => {
+  return [`/api/form-templates/${id}`] as const;
+};
+
+export const getGetFormTemplateQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFormTemplate>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFormTemplate>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetFormTemplateQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getFormTemplate>>> = ({
+    signal,
+  }) => getFormTemplate(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getFormTemplate>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetFormTemplateQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFormTemplate>>
+>;
+export type GetFormTemplateQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get a form template with its fields
+ */
+
+export function useGetFormTemplate<
+  TData = Awaited<ReturnType<typeof getFormTemplate>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFormTemplate>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetFormTemplateQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update a form template
+ */
+export const getUpdateFormTemplateUrl = (id: number) => {
+  return `/api/form-templates/${id}`;
+};
+
+export const updateFormTemplate = async (
+  id: number,
+  formTemplateInput: FormTemplateInput,
+  options?: RequestInit,
+): Promise<FormTemplate> => {
+  return customFetch<FormTemplate>(getUpdateFormTemplateUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(formTemplateInput),
+  });
+};
+
+export const getUpdateFormTemplateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateFormTemplate>>,
+    TError,
+    { id: number; data: BodyType<FormTemplateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateFormTemplate>>,
+  TError,
+  { id: number; data: BodyType<FormTemplateInput> },
+  TContext
+> => {
+  const mutationKey = ["updateFormTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateFormTemplate>>,
+    { id: number; data: BodyType<FormTemplateInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateFormTemplate(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateFormTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateFormTemplate>>
+>;
+export type UpdateFormTemplateMutationBody = BodyType<FormTemplateInput>;
+export type UpdateFormTemplateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a form template
+ */
+export const useUpdateFormTemplate = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateFormTemplate>>,
+    TError,
+    { id: number; data: BodyType<FormTemplateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateFormTemplate>>,
+  TError,
+  { id: number; data: BodyType<FormTemplateInput> },
+  TContext
+> => {
+  return useMutation(getUpdateFormTemplateMutationOptions(options));
+};
+
+/**
+ * @summary Delete a form template
+ */
+export const getDeleteFormTemplateUrl = (id: number) => {
+  return `/api/form-templates/${id}`;
+};
+
+export const deleteFormTemplate = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteFormTemplateUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteFormTemplateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteFormTemplate>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteFormTemplate>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteFormTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteFormTemplate>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteFormTemplate(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteFormTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteFormTemplate>>
+>;
+
+export type DeleteFormTemplateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a form template
+ */
+export const useDeleteFormTemplate = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteFormTemplate>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteFormTemplate>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteFormTemplateMutationOptions(options));
+};
+
+/**
+ * @summary Add a field to a form template
+ */
+export const getAddFormFieldUrl = (id: number) => {
+  return `/api/form-templates/${id}/fields`;
+};
+
+export const addFormField = async (
+  id: number,
+  formFieldInput: FormFieldInput,
+  options?: RequestInit,
+): Promise<FormField> => {
+  return customFetch<FormField>(getAddFormFieldUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(formFieldInput),
+  });
+};
+
+export const getAddFormFieldMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addFormField>>,
+    TError,
+    { id: number; data: BodyType<FormFieldInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addFormField>>,
+  TError,
+  { id: number; data: BodyType<FormFieldInput> },
+  TContext
+> => {
+  const mutationKey = ["addFormField"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addFormField>>,
+    { id: number; data: BodyType<FormFieldInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return addFormField(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddFormFieldMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addFormField>>
+>;
+export type AddFormFieldMutationBody = BodyType<FormFieldInput>;
+export type AddFormFieldMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Add a field to a form template
+ */
+export const useAddFormField = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addFormField>>,
+    TError,
+    { id: number; data: BodyType<FormFieldInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof addFormField>>,
+  TError,
+  { id: number; data: BodyType<FormFieldInput> },
+  TContext
+> => {
+  return useMutation(getAddFormFieldMutationOptions(options));
+};
+
+/**
+ * @summary Update a form field
+ */
+export const getUpdateFormFieldUrl = (id: number, fieldId: number) => {
+  return `/api/form-templates/${id}/fields/${fieldId}`;
+};
+
+export const updateFormField = async (
+  id: number,
+  fieldId: number,
+  formFieldInput: FormFieldInput,
+  options?: RequestInit,
+): Promise<FormField> => {
+  return customFetch<FormField>(getUpdateFormFieldUrl(id, fieldId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(formFieldInput),
+  });
+};
+
+export const getUpdateFormFieldMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateFormField>>,
+    TError,
+    { id: number; fieldId: number; data: BodyType<FormFieldInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateFormField>>,
+  TError,
+  { id: number; fieldId: number; data: BodyType<FormFieldInput> },
+  TContext
+> => {
+  const mutationKey = ["updateFormField"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateFormField>>,
+    { id: number; fieldId: number; data: BodyType<FormFieldInput> }
+  > = (props) => {
+    const { id, fieldId, data } = props ?? {};
+
+    return updateFormField(id, fieldId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateFormFieldMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateFormField>>
+>;
+export type UpdateFormFieldMutationBody = BodyType<FormFieldInput>;
+export type UpdateFormFieldMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a form field
+ */
+export const useUpdateFormField = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateFormField>>,
+    TError,
+    { id: number; fieldId: number; data: BodyType<FormFieldInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateFormField>>,
+  TError,
+  { id: number; fieldId: number; data: BodyType<FormFieldInput> },
+  TContext
+> => {
+  return useMutation(getUpdateFormFieldMutationOptions(options));
+};
+
+/**
+ * @summary Delete a form field
+ */
+export const getDeleteFormFieldUrl = (id: number, fieldId: number) => {
+  return `/api/form-templates/${id}/fields/${fieldId}`;
+};
+
+export const deleteFormField = async (
+  id: number,
+  fieldId: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteFormFieldUrl(id, fieldId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteFormFieldMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteFormField>>,
+    TError,
+    { id: number; fieldId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteFormField>>,
+  TError,
+  { id: number; fieldId: number },
+  TContext
+> => {
+  const mutationKey = ["deleteFormField"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteFormField>>,
+    { id: number; fieldId: number }
+  > = (props) => {
+    const { id, fieldId } = props ?? {};
+
+    return deleteFormField(id, fieldId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteFormFieldMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteFormField>>
+>;
+
+export type DeleteFormFieldMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a form field
+ */
+export const useDeleteFormField = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteFormField>>,
+    TError,
+    { id: number; fieldId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteFormField>>,
+  TError,
+  { id: number; fieldId: number },
+  TContext
+> => {
+  return useMutation(getDeleteFormFieldMutationOptions(options));
+};
+
+/**
+ * @summary Reorder fields in a form template
+ */
+export const getReorderFormFieldsUrl = (id: number) => {
+  return `/api/form-templates/${id}/reorder-fields`;
+};
+
+export const reorderFormFields = async (
+  id: number,
+  reorderFormFieldsBody: ReorderFormFieldsBody,
+  options?: RequestInit,
+): Promise<FormTemplate> => {
+  return customFetch<FormTemplate>(getReorderFormFieldsUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(reorderFormFieldsBody),
+  });
+};
+
+export const getReorderFormFieldsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reorderFormFields>>,
+    TError,
+    { id: number; data: BodyType<ReorderFormFieldsBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof reorderFormFields>>,
+  TError,
+  { id: number; data: BodyType<ReorderFormFieldsBody> },
+  TContext
+> => {
+  const mutationKey = ["reorderFormFields"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof reorderFormFields>>,
+    { id: number; data: BodyType<ReorderFormFieldsBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return reorderFormFields(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReorderFormFieldsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof reorderFormFields>>
+>;
+export type ReorderFormFieldsMutationBody = BodyType<ReorderFormFieldsBody>;
+export type ReorderFormFieldsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Reorder fields in a form template
+ */
+export const useReorderFormFields = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reorderFormFields>>,
+    TError,
+    { id: number; data: BodyType<ReorderFormFieldsBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof reorderFormFields>>,
+  TError,
+  { id: number; data: BodyType<ReorderFormFieldsBody> },
+  TContext
+> => {
+  return useMutation(getReorderFormFieldsMutationOptions(options));
+};
+
+/**
+ * @summary List form submissions for a referral
+ */
+export const getListFormSubmissionsUrl = (id: number) => {
+  return `/api/referrals/${id}/form-submissions`;
+};
+
+export const listFormSubmissions = async (
+  id: number,
+  options?: RequestInit,
+): Promise<FormSubmission[]> => {
+  return customFetch<FormSubmission[]>(getListFormSubmissionsUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListFormSubmissionsQueryKey = (id: number) => {
+  return [`/api/referrals/${id}/form-submissions`] as const;
+};
+
+export const getListFormSubmissionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFormSubmissions>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listFormSubmissions>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListFormSubmissionsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listFormSubmissions>>
+  > = ({ signal }) => listFormSubmissions(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listFormSubmissions>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListFormSubmissionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFormSubmissions>>
+>;
+export type ListFormSubmissionsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List form submissions for a referral
+ */
+
+export function useListFormSubmissions<
+  TData = Awaited<ReturnType<typeof listFormSubmissions>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listFormSubmissions>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListFormSubmissionsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a form submission (send form to agent)
+ */
+export const getCreateFormSubmissionUrl = (id: number) => {
+  return `/api/referrals/${id}/form-submissions`;
+};
+
+export const createFormSubmission = async (
+  id: number,
+  formSubmissionInput: FormSubmissionInput,
+  options?: RequestInit,
+): Promise<FormSubmission> => {
+  return customFetch<FormSubmission>(getCreateFormSubmissionUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(formSubmissionInput),
+  });
+};
+
+export const getCreateFormSubmissionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createFormSubmission>>,
+    TError,
+    { id: number; data: BodyType<FormSubmissionInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createFormSubmission>>,
+  TError,
+  { id: number; data: BodyType<FormSubmissionInput> },
+  TContext
+> => {
+  const mutationKey = ["createFormSubmission"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createFormSubmission>>,
+    { id: number; data: BodyType<FormSubmissionInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return createFormSubmission(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateFormSubmissionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createFormSubmission>>
+>;
+export type CreateFormSubmissionMutationBody = BodyType<FormSubmissionInput>;
+export type CreateFormSubmissionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a form submission (send form to agent)
+ */
+export const useCreateFormSubmission = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createFormSubmission>>,
+    TError,
+    { id: number; data: BodyType<FormSubmissionInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createFormSubmission>>,
+  TError,
+  { id: number; data: BodyType<FormSubmissionInput> },
+  TContext
+> => {
+  return useMutation(getCreateFormSubmissionMutationOptions(options));
+};
+
+/**
+ * @summary Get a form submission by token (public)
+ */
+export const getGetFormByTokenUrl = (token: string) => {
+  return `/api/form-submissions/${token}`;
+};
+
+export const getFormByToken = async (
+  token: string,
+  options?: RequestInit,
+): Promise<FormSubmissionDetail> => {
+  return customFetch<FormSubmissionDetail>(getGetFormByTokenUrl(token), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetFormByTokenQueryKey = (token: string) => {
+  return [`/api/form-submissions/${token}`] as const;
+};
+
+export const getGetFormByTokenQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFormByToken>>,
+  TError = ErrorType<unknown>,
+>(
+  token: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFormByToken>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetFormByTokenQueryKey(token);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getFormByToken>>> = ({
+    signal,
+  }) => getFormByToken(token, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!token,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getFormByToken>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetFormByTokenQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFormByToken>>
+>;
+export type GetFormByTokenQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get a form submission by token (public)
+ */
+
+export function useGetFormByToken<
+  TData = Awaited<ReturnType<typeof getFormByToken>>,
+  TError = ErrorType<unknown>,
+>(
+  token: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFormByToken>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetFormByTokenQueryOptions(token, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Submit form responses (public)
+ */
+export const getSubmitFormUrl = (token: string) => {
+  return `/api/form-submissions/${token}/submit`;
+};
+
+export const submitForm = async (
+  token: string,
+  formSubmitInput: FormSubmitInput,
+  options?: RequestInit,
+): Promise<SubmitForm201> => {
+  return customFetch<SubmitForm201>(getSubmitFormUrl(token), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(formSubmitInput),
+  });
+};
+
+export const getSubmitFormMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitForm>>,
+    TError,
+    { token: string; data: BodyType<FormSubmitInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof submitForm>>,
+  TError,
+  { token: string; data: BodyType<FormSubmitInput> },
+  TContext
+> => {
+  const mutationKey = ["submitForm"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof submitForm>>,
+    { token: string; data: BodyType<FormSubmitInput> }
+  > = (props) => {
+    const { token, data } = props ?? {};
+
+    return submitForm(token, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SubmitFormMutationResult = NonNullable<
+  Awaited<ReturnType<typeof submitForm>>
+>;
+export type SubmitFormMutationBody = BodyType<FormSubmitInput>;
+export type SubmitFormMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Submit form responses (public)
+ */
+export const useSubmitForm = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitForm>>,
+    TError,
+    { token: string; data: BodyType<FormSubmitInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof submitForm>>,
+  TError,
+  { token: string; data: BodyType<FormSubmitInput> },
+  TContext
+> => {
+  return useMutation(getSubmitFormMutationOptions(options));
 };

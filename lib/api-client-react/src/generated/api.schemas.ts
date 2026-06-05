@@ -2051,6 +2051,124 @@ export interface SendAccountingSheetResult {
   messageId?: string;
 }
 
+export type FormFieldFieldType =
+  (typeof FormFieldFieldType)[keyof typeof FormFieldFieldType];
+
+export const FormFieldFieldType = {
+  text: "text",
+  textarea: "textarea",
+  date: "date",
+  number: "number",
+  select: "select",
+  checkbox: "checkbox",
+  email: "email",
+  phone: "phone",
+} as const;
+
+export interface FormField {
+  id: number;
+  templateId: number;
+  label: string;
+  fieldType: FormFieldFieldType;
+  /**
+   * JSON array of strings for select fields
+   * @nullable
+   */
+  options?: string | null;
+  /** @nullable */
+  placeholder?: string | null;
+  required: boolean;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export type FormFieldInputFieldType =
+  (typeof FormFieldInputFieldType)[keyof typeof FormFieldInputFieldType];
+
+export const FormFieldInputFieldType = {
+  text: "text",
+  textarea: "textarea",
+  date: "date",
+  number: "number",
+  select: "select",
+  checkbox: "checkbox",
+  email: "email",
+  phone: "phone",
+} as const;
+
+export interface FormFieldInput {
+  label: string;
+  fieldType: FormFieldInputFieldType;
+  /** JSON array of strings for select fields */
+  options?: string;
+  placeholder?: string;
+  required?: boolean;
+  sortOrder?: number;
+}
+
+export interface FormTemplate {
+  id: number;
+  title: string;
+  /** @nullable */
+  description?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  fields: FormField[];
+}
+
+export interface FormTemplateInput {
+  title: string;
+  description?: string;
+}
+
+export type FormSubmissionResponsesItem = {
+  id: number;
+  fieldId: number;
+  fieldLabel: string;
+  /** @nullable */
+  value?: string | null;
+  createdAt: string;
+};
+
+export interface FormSubmission {
+  id: number;
+  templateId: number;
+  /** @nullable */
+  referralId?: number | null;
+  token: string;
+  /** @nullable */
+  submittedAt?: string | null;
+  createdAt: string;
+  templateTitle?: string;
+  responses?: FormSubmissionResponsesItem[];
+}
+
+export interface FormSubmissionInput {
+  templateId: number;
+}
+
+export interface FormSubmissionDetail {
+  id: number;
+  token: string;
+  templateTitle: string;
+  /** @nullable */
+  templateDescription?: string | null;
+  /** @nullable */
+  referralTitle?: string | null;
+  alreadySubmitted: boolean;
+  fields: FormField[];
+}
+
+export type FormSubmitInputResponsesItem = {
+  fieldId: number;
+  fieldLabel: string;
+  value?: string;
+};
+
+export interface FormSubmitInput {
+  responses: FormSubmitInputResponsesItem[];
+}
+
 export type ListOfficesParams = {
   brand?: ListOfficesBrand;
   state?: string;
@@ -2292,3 +2410,11 @@ export const ListFollowUpPlansStatus = {
   completed: "completed",
   cancelled: "cancelled",
 } as const;
+
+export type ReorderFormFieldsBody = {
+  fieldIds: number[];
+};
+
+export type SubmitForm201 = {
+  success?: boolean;
+};

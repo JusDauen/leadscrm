@@ -3253,3 +3253,375 @@ export const AssignPlanTemplateBody = zod.object({
     .optional()
     .describe("Date from which day offsets are calculated (defaults to today)"),
 });
+
+/**
+ * @summary List all form templates
+ */
+export const ListFormTemplatesResponseItem = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+  fields: zod.array(
+    zod.object({
+      id: zod.number(),
+      templateId: zod.number(),
+      label: zod.string(),
+      fieldType: zod.enum([
+        "text",
+        "textarea",
+        "date",
+        "number",
+        "select",
+        "checkbox",
+        "email",
+        "phone",
+      ]),
+      options: zod
+        .string()
+        .nullish()
+        .describe("JSON array of strings for select fields"),
+      placeholder: zod.string().nullish(),
+      required: zod.boolean(),
+      sortOrder: zod.number(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+export const ListFormTemplatesResponse = zod.array(
+  ListFormTemplatesResponseItem,
+);
+
+/**
+ * @summary Create a form template
+ */
+export const CreateFormTemplateBody = zod.object({
+  title: zod.string(),
+  description: zod.string().optional(),
+});
+
+/**
+ * @summary Get a form template with its fields
+ */
+export const GetFormTemplateParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetFormTemplateResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+  fields: zod.array(
+    zod.object({
+      id: zod.number(),
+      templateId: zod.number(),
+      label: zod.string(),
+      fieldType: zod.enum([
+        "text",
+        "textarea",
+        "date",
+        "number",
+        "select",
+        "checkbox",
+        "email",
+        "phone",
+      ]),
+      options: zod
+        .string()
+        .nullish()
+        .describe("JSON array of strings for select fields"),
+      placeholder: zod.string().nullish(),
+      required: zod.boolean(),
+      sortOrder: zod.number(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Update a form template
+ */
+export const UpdateFormTemplateParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateFormTemplateBody = zod.object({
+  title: zod.string(),
+  description: zod.string().optional(),
+});
+
+export const UpdateFormTemplateResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+  fields: zod.array(
+    zod.object({
+      id: zod.number(),
+      templateId: zod.number(),
+      label: zod.string(),
+      fieldType: zod.enum([
+        "text",
+        "textarea",
+        "date",
+        "number",
+        "select",
+        "checkbox",
+        "email",
+        "phone",
+      ]),
+      options: zod
+        .string()
+        .nullish()
+        .describe("JSON array of strings for select fields"),
+      placeholder: zod.string().nullish(),
+      required: zod.boolean(),
+      sortOrder: zod.number(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Delete a form template
+ */
+export const DeleteFormTemplateParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Add a field to a form template
+ */
+export const AddFormFieldParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AddFormFieldBody = zod.object({
+  label: zod.string(),
+  fieldType: zod.enum([
+    "text",
+    "textarea",
+    "date",
+    "number",
+    "select",
+    "checkbox",
+    "email",
+    "phone",
+  ]),
+  options: zod
+    .string()
+    .optional()
+    .describe("JSON array of strings for select fields"),
+  placeholder: zod.string().optional(),
+  required: zod.boolean().optional(),
+  sortOrder: zod.number().optional(),
+});
+
+/**
+ * @summary Update a form field
+ */
+export const UpdateFormFieldParams = zod.object({
+  id: zod.coerce.number(),
+  fieldId: zod.coerce.number(),
+});
+
+export const UpdateFormFieldBody = zod.object({
+  label: zod.string(),
+  fieldType: zod.enum([
+    "text",
+    "textarea",
+    "date",
+    "number",
+    "select",
+    "checkbox",
+    "email",
+    "phone",
+  ]),
+  options: zod
+    .string()
+    .optional()
+    .describe("JSON array of strings for select fields"),
+  placeholder: zod.string().optional(),
+  required: zod.boolean().optional(),
+  sortOrder: zod.number().optional(),
+});
+
+export const UpdateFormFieldResponse = zod.object({
+  id: zod.number(),
+  templateId: zod.number(),
+  label: zod.string(),
+  fieldType: zod.enum([
+    "text",
+    "textarea",
+    "date",
+    "number",
+    "select",
+    "checkbox",
+    "email",
+    "phone",
+  ]),
+  options: zod
+    .string()
+    .nullish()
+    .describe("JSON array of strings for select fields"),
+  placeholder: zod.string().nullish(),
+  required: zod.boolean(),
+  sortOrder: zod.number(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete a form field
+ */
+export const DeleteFormFieldParams = zod.object({
+  id: zod.coerce.number(),
+  fieldId: zod.coerce.number(),
+});
+
+/**
+ * @summary Reorder fields in a form template
+ */
+export const ReorderFormFieldsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ReorderFormFieldsBody = zod.object({
+  fieldIds: zod.array(zod.number()),
+});
+
+export const ReorderFormFieldsResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+  fields: zod.array(
+    zod.object({
+      id: zod.number(),
+      templateId: zod.number(),
+      label: zod.string(),
+      fieldType: zod.enum([
+        "text",
+        "textarea",
+        "date",
+        "number",
+        "select",
+        "checkbox",
+        "email",
+        "phone",
+      ]),
+      options: zod
+        .string()
+        .nullish()
+        .describe("JSON array of strings for select fields"),
+      placeholder: zod.string().nullish(),
+      required: zod.boolean(),
+      sortOrder: zod.number(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary List form submissions for a referral
+ */
+export const ListFormSubmissionsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListFormSubmissionsResponseItem = zod.object({
+  id: zod.number(),
+  templateId: zod.number(),
+  referralId: zod.number().nullish(),
+  token: zod.string(),
+  submittedAt: zod.coerce.date().nullish(),
+  createdAt: zod.coerce.date(),
+  templateTitle: zod.string().optional(),
+  responses: zod
+    .array(
+      zod.object({
+        id: zod.number(),
+        fieldId: zod.number(),
+        fieldLabel: zod.string(),
+        value: zod.string().nullish(),
+        createdAt: zod.coerce.date(),
+      }),
+    )
+    .optional(),
+});
+export const ListFormSubmissionsResponse = zod.array(
+  ListFormSubmissionsResponseItem,
+);
+
+/**
+ * @summary Create a form submission (send form to agent)
+ */
+export const CreateFormSubmissionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CreateFormSubmissionBody = zod.object({
+  templateId: zod.number(),
+});
+
+/**
+ * @summary Get a form submission by token (public)
+ */
+export const GetFormByTokenParams = zod.object({
+  token: zod.coerce.string(),
+});
+
+export const GetFormByTokenResponse = zod.object({
+  id: zod.number(),
+  token: zod.string(),
+  templateTitle: zod.string(),
+  templateDescription: zod.string().nullish(),
+  referralTitle: zod.string().nullish(),
+  alreadySubmitted: zod.boolean(),
+  fields: zod.array(
+    zod.object({
+      id: zod.number(),
+      templateId: zod.number(),
+      label: zod.string(),
+      fieldType: zod.enum([
+        "text",
+        "textarea",
+        "date",
+        "number",
+        "select",
+        "checkbox",
+        "email",
+        "phone",
+      ]),
+      options: zod
+        .string()
+        .nullish()
+        .describe("JSON array of strings for select fields"),
+      placeholder: zod.string().nullish(),
+      required: zod.boolean(),
+      sortOrder: zod.number(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Submit form responses (public)
+ */
+export const SubmitFormParams = zod.object({
+  token: zod.coerce.string(),
+});
+
+export const SubmitFormBody = zod.object({
+  responses: zod.array(
+    zod.object({
+      fieldId: zod.number(),
+      fieldLabel: zod.string(),
+      value: zod.string().optional(),
+    }),
+  ),
+});
