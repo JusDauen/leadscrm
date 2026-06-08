@@ -2313,6 +2313,11 @@ export interface LeadConvertResult {
   leadId: number;
 }
 
+export interface IntakeIncubateResult {
+  leadId: number;
+  intakeId: number;
+}
+
 export type IntakeSubmissionStatus =
   (typeof IntakeSubmissionStatus)[keyof typeof IntakeSubmissionStatus];
 
@@ -2320,6 +2325,7 @@ export const IntakeSubmissionStatus = {
   pending: "pending",
   reviewing: "reviewing",
   converted: "converted",
+  incubated: "incubated",
   rejected: "rejected",
 } as const;
 
@@ -2363,6 +2369,7 @@ export const IntakeSubmissionUpdateStatus = {
   pending: "pending",
   reviewing: "reviewing",
   converted: "converted",
+  incubated: "incubated",
   rejected: "rejected",
 } as const;
 
@@ -2669,5 +2676,6 @@ export const ListIntakeSubmissionsStatus = {
   pending: "pending",
   reviewing: "reviewing",
   converted: "converted",
+  incubated: "incubated",
   rejected: "rejected",
 } as const;

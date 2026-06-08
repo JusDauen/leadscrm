@@ -1,6 +1,6 @@
 import { pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 
-export const intakeStatusEnum = ["pending", "reviewing", "converted", "rejected"] as const;
+export const intakeStatusEnum = ["pending", "reviewing", "converted", "incubated", "rejected"] as const;
 
 export const intakeSubmissionsTable = pgTable("intake_submissions", {
   id: serial("id").primaryKey(),

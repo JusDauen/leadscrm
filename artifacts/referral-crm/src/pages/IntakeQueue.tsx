@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   Inbox, Clock, CheckCircle2, XCircle, RefreshCw, Eye, ArrowRight,
   User, Mail, Phone, Tag, MessageSquare, Search, Filter, ChevronDown,
-  Edit, Trash2, Copy,
+  Edit, Trash2, Copy, TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +26,7 @@ import {
   useUpdateIntakeSubmission,
   useDeleteIntakeSubmission,
   useConvertIntakeToReferral,
+  useIncubateIntakeLead,
   useListReferralSources,
   useListContacts,
   type IntakeSubmission,
@@ -38,6 +39,7 @@ const STATUS_CONFIG = {
   pending:   { label: "Pending",   color: "bg-amber-100 text-amber-800 border-amber-200",   icon: Clock },
   reviewing: { label: "Reviewing", color: "bg-blue-100 text-blue-800 border-blue-200",      icon: Eye },
   converted: { label: "Converted", color: "bg-green-100 text-green-800 border-green-200",   icon: CheckCircle2 },
+  incubated: { label: "Incubating", color: "bg-violet-100 text-violet-800 border-violet-200", icon: TrendingUp },
   rejected:  { label: "Rejected",  color: "bg-red-100 text-red-800 border-red-200",         icon: XCircle },
 } as const;
 
@@ -64,6 +66,7 @@ export default function IntakeQueue() {
   const updateSubmission = useUpdateIntakeSubmission();
   const deleteSubmission = useDeleteIntakeSubmission();
   const convertToReferral = useConvertIntakeToReferral();
+  const incubateLead = useIncubateIntakeLead();
 
   // Edit form state
   const [editForm, setEditForm] = useState({
@@ -125,6 +128,17 @@ export default function IntakeQueue() {
         toast({ title: "Intake record deleted" });
         if (detailItem?.id === deleteId) setDetailItem(null);
       },
+    });
+  }
+
+  function handleIncubate(item: IntakeSubmission) {
+    incubateLead.mutate({ id: item.id }, {
+      onSuccess: (result) => {
+        invalidate();
+        toast({ title: "Moved to Lead Pipeline!", description: "Opening the lead…" });
+        navigate(`/leads`);
+      },
+      onError: () => toast({ title: "Failed to incubate", variant: "destructive" }),
     });
   }
 
@@ -190,7 +204,7 @@ export default function IntakeQueue() {
 
           {/* Status filter tabs */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            {(["all", "pending", "reviewing", "converted", "rejected"] as const).map(s => {
+            {(["all", "pending", "reviewing", "incubated", "converted", "rejected"] as const).map(s => {
               const count = s === "all" ? (submissions?.length ?? 0) : (counts[s] ?? 0);
               return (
                 <button
@@ -284,13 +298,24 @@ export default function IntakeQueue() {
                         </p>
                       </div>
                       {item.status === "pending" || item.status === "reviewing" ? (
-                        <Button
-                          size="sm"
-                          className="h-6 px-2 text-[10px] shrink-0"
-                          onClick={e => { e.stopPropagation(); openConvert(item); }}
-                        >
-                          Convert
-                        </Button>
+                        <div className="flex flex-col gap-1 shrink-0">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-6 px-2 text-[10px]"
+                            onClick={e => { e.stopPropagation(); handleIncubate(item); }}
+                            disabled={incubateLead.isPending}
+                          >
+                            <TrendingUp className="w-3 h-3 mr-1" /> Incubate
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="h-6 px-2 text-[10px]"
+                            onClick={e => { e.stopPropagation(); openConvert(item); }}
+                          >
+                            <ArrowRight className="w-3 h-3 mr-1" /> Convert
+                          </Button>
+                        </div>
                       ) : item.status === "converted" && item.convertedReferralId ? (
                         <Button
                           size="sm"
@@ -299,6 +324,15 @@ export default function IntakeQueue() {
                           onClick={e => { e.stopPropagation(); navigate(`/referrals/${item.convertedReferralId}`); }}
                         >
                           View Referral
+                        </Button>
+                      ) : item.status === "incubated" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-6 px-2 text-[10px] shrink-0"
+                          onClick={e => { e.stopPropagation(); navigate(`/leads`); }}
+                        >
+                          <TrendingUp className="w-3 h-3 mr-1" /> View Lead
                         </Button>
                       ) : null}
                     </div>
@@ -322,16 +356,30 @@ export default function IntakeQueue() {
                 Received {new Date(detailItem.createdAt).toLocaleString()}
               </p>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
               {(detailItem.status === "pending" || detailItem.status === "reviewing") && (
                 <>
                   <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => openEdit(detailItem)}>
                     <Edit className="w-3.5 h-3.5 mr-1" /> Edit
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => handleIncubate(detailItem)}
+                    disabled={incubateLead.isPending}
+                  >
+                    <TrendingUp className="w-3.5 h-3.5 mr-1" /> Incubate
+                  </Button>
                   <Button size="sm" className="h-7 px-2 text-xs" onClick={() => openConvert(detailItem)}>
                     <ArrowRight className="w-3.5 h-3.5 mr-1" /> Convert
                   </Button>
                 </>
+              )}
+              {detailItem.status === "incubated" && (
+                <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => navigate(`/leads`)}>
+                  <TrendingUp className="w-3.5 h-3.5 mr-1" /> View in Pipeline
+                </Button>
               )}
               {detailItem.status === "converted" && detailItem.convertedReferralId && (
                 <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => navigate(`/referrals/${detailItem.convertedReferralId}`)}>

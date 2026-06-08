@@ -119,6 +119,7 @@ export * from "./getReportsStageDropoffWindow";
 export * from "./healthStatus";
 export * from "./intakeConvertInput";
 export * from "./intakeConvertResult";
+export * from "./intakeIncubateResult";
 export * from "./intakeSubmission";
 export * from "./intakeSubmissionStatus";
 export * from "./intakeSubmissionUpdate";

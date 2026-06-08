@@ -8,6 +8,8 @@ import {
   contactsTable,
   feesTable,
   referralAssignmentHistoryTable,
+  leadsTable,
+  leadActivitiesTable,
 } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -126,6 +128,59 @@ router.delete("/intake/:id", async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   await db.delete(intakeSubmissionsTable).where(eq(intakeSubmissionsTable.id, id));
   res.status(204).end();
+});
+
+// ── Incubate (move to lead pipeline) ─────────────────────────────────────────
+
+router.post("/intake/:id/incubate", async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  const [intake] = await db.select().from(intakeSubmissionsTable).where(eq(intakeSubmissionsTable.id, id));
+  if (!intake) { res.status(404).json({ error: "Not found" }); return; }
+  if (intake.status === "incubated" || intake.status === "converted") {
+    res.status(409).json({ error: "Already incubated or converted" }); return;
+  }
+
+  const session = (req as any).session;
+  const staffName = session?.firstName
+    ? `${session.firstName} ${session.lastName ?? ""}`.trim()
+    : "Admin";
+
+  // Create lead from intake data
+  const [lead] = await db.insert(leadsTable).values({
+    firstName: intake.clientFirstName ?? null,
+    lastName: intake.clientLastName ?? null,
+    email: intake.clientEmail ?? null,
+    phone: intake.clientPhone ?? null,
+    fileType: intake.fileType?.toLowerCase().includes("buyer") ? "buyer"
+      : intake.fileType?.toLowerCase().includes("seller") ? "seller"
+      : "unknown",
+    sourceType: "intake",
+    sourceId: intake.id,
+    notes: [
+      intake.comments ?? null,
+      intake.referralSource ? `Referral source: ${intake.referralSource}` : null,
+      intake.rawEmailSubject ? `From email: ${intake.rawEmailSubject}` : null,
+    ].filter(Boolean).join("\n") || null,
+    stage: "new",
+  }).returning();
+
+  // Log initial activity
+  await db.insert(leadActivitiesTable).values({
+    leadId: lead.id,
+    type: "note",
+    content: `Lead created from intake email${intake.rawEmailSubject ? `: "${intake.rawEmailSubject}"` : ""}.`,
+    createdBy: staffName,
+  });
+
+  // Mark intake as incubated
+  await db.update(intakeSubmissionsTable).set({
+    status: "incubated",
+    reviewedAt: new Date(),
+    reviewedBy: staffName,
+    updatedAt: new Date(),
+  }).where(eq(intakeSubmissionsTable.id, id));
+
+  res.status(201).json({ leadId: lead.id, intakeId: id });
 });
 
 // ── Convert to referral ───────────────────────────────────────────────────────

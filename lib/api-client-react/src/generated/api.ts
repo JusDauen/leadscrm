@@ -71,6 +71,7 @@ import type {
   HealthStatus,
   IntakeConvertInput,
   IntakeConvertResult,
+  IntakeIncubateResult,
   IntakeSubmission,
   IntakeSubmissionUpdate,
   IntakeWebhookBody,
@@ -10791,6 +10792,90 @@ export const useDeleteIntakeSubmission = <
   TContext
 > => {
   return useMutation(getDeleteIntakeSubmissionMutationOptions(options));
+};
+
+/**
+ * @summary Move an intake submission into the lead incubation pipeline
+ */
+export const getIncubateIntakeLeadUrl = (id: number) => {
+  return `/api/intake/${id}/incubate`;
+};
+
+export const incubateIntakeLead = async (
+  id: number,
+  options?: RequestInit,
+): Promise<IntakeIncubateResult> => {
+  return customFetch<IntakeIncubateResult>(getIncubateIntakeLeadUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getIncubateIntakeLeadMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof incubateIntakeLead>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof incubateIntakeLead>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["incubateIntakeLead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof incubateIntakeLead>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return incubateIntakeLead(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type IncubateIntakeLeadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof incubateIntakeLead>>
+>;
+
+export type IncubateIntakeLeadMutationError = ErrorType<void>;
+
+/**
+ * @summary Move an intake submission into the lead incubation pipeline
+ */
+export const useIncubateIntakeLead = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof incubateIntakeLead>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof incubateIntakeLead>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getIncubateIntakeLeadMutationOptions(options));
 };
 
 /**

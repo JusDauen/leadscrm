@@ -13,5 +13,6 @@ export const ListIntakeSubmissionsStatus = {
   pending: "pending",
   reviewing: "reviewing",
   converted: "converted",
+  incubated: "incubated",
   rejected: "rejected",
 } as const;

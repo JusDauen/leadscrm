@@ -3799,13 +3799,19 @@ export const ConvertLeadToReferralBody = zod.object({
  */
 export const ListIntakeSubmissionsQueryParams = zod.object({
   status: zod
-    .enum(["pending", "reviewing", "converted", "rejected"])
+    .enum(["pending", "reviewing", "converted", "incubated", "rejected"])
     .optional(),
 });
 
 export const ListIntakeSubmissionsResponseItem = zod.object({
   id: zod.number(),
-  status: zod.enum(["pending", "reviewing", "converted", "rejected"]),
+  status: zod.enum([
+    "pending",
+    "reviewing",
+    "converted",
+    "incubated",
+    "rejected",
+  ]),
   clientFirstName: zod.string().nullish(),
   clientLastName: zod.string().nullish(),
   clientEmail: zod.string().nullish(),
@@ -3835,7 +3841,13 @@ export const GetIntakeSubmissionParams = zod.object({
 
 export const GetIntakeSubmissionResponse = zod.object({
   id: zod.number(),
-  status: zod.enum(["pending", "reviewing", "converted", "rejected"]),
+  status: zod.enum([
+    "pending",
+    "reviewing",
+    "converted",
+    "incubated",
+    "rejected",
+  ]),
   clientFirstName: zod.string().nullish(),
   clientLastName: zod.string().nullish(),
   clientEmail: zod.string().nullish(),
@@ -3862,7 +3874,7 @@ export const UpdateIntakeSubmissionParams = zod.object({
 
 export const UpdateIntakeSubmissionBody = zod.object({
   status: zod
-    .enum(["pending", "reviewing", "converted", "rejected"])
+    .enum(["pending", "reviewing", "converted", "incubated", "rejected"])
     .optional(),
   clientFirstName: zod.string().optional(),
   clientLastName: zod.string().optional(),
@@ -3875,7 +3887,13 @@ export const UpdateIntakeSubmissionBody = zod.object({
 
 export const UpdateIntakeSubmissionResponse = zod.object({
   id: zod.number(),
-  status: zod.enum(["pending", "reviewing", "converted", "rejected"]),
+  status: zod.enum([
+    "pending",
+    "reviewing",
+    "converted",
+    "incubated",
+    "rejected",
+  ]),
   clientFirstName: zod.string().nullish(),
   clientLastName: zod.string().nullish(),
   clientEmail: zod.string().nullish(),
@@ -3897,6 +3915,13 @@ export const UpdateIntakeSubmissionResponse = zod.object({
  * @summary Delete (reject/discard) an intake submission
  */
 export const DeleteIntakeSubmissionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Move an intake submission into the lead incubation pipeline
+ */
+export const IncubateIntakeLeadParams = zod.object({
   id: zod.coerce.number(),
 });
 

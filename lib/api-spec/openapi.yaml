@@ -2497,7 +2497,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [pending, reviewing, converted, rejected]
+            enum: [pending, reviewing, converted, incubated, rejected]
       responses:
         "200":
           description: List of intake submissions
@@ -2559,6 +2559,26 @@ paths:
       responses:
         "204":
           description: Deleted
+
+  /intake/{id}/incubate:
+    post:
+      operationId: incubateIntakeLead
+      tags: [intake]
+      summary: Move an intake submission into the lead incubation pipeline
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "201":
+          description: Lead created from intake
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeIncubateResult"
+        "409":
+          description: Already incubated or converted
 
   /intake/{id}/convert:
     post:
@@ -4889,6 +4909,15 @@ components:
         leadId:
           type: integer
 
+    IntakeIncubateResult:
+      type: object
+      required: [leadId, intakeId]
+      properties:
+        leadId:
+          type: integer
+        intakeId:
+          type: integer
+
     IntakeSubmission:
       type: object
       required: [id, status, createdAt, updatedAt]
@@ -4897,7 +4926,7 @@ components:
           type: integer
         status:
           type: string
-          enum: [pending, reviewing, converted, rejected]
+          enum: [pending, reviewing, converted, incubated, rejected]
         clientFirstName:
           type: ["string", "null"]
         clientLastName:
@@ -4937,7 +4966,7 @@ components:
       properties:
         status:
           type: string
-          enum: [pending, reviewing, converted, rejected]
+          enum: [pending, reviewing, converted, incubated, rejected]
         clientFirstName:
           type: string
         clientLastName:
