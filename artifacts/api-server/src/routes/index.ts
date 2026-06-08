@@ -23,6 +23,7 @@ import alertsRouter from "./alerts";
 import referralSourcesRouter from "./referralSources";
 import formsRouter from "./forms";
 import intakeRouter from "./intake";
+import leadsRouter from "./leads";
 
 const router: IRouter = Router();
 
@@ -68,5 +69,6 @@ router.use(alertsRouter);
 router.use(referralSourcesRouter);
 router.use(formsRouter);
 router.use(intakeRouter);
+router.use(leadsRouter);
 
 export default router;

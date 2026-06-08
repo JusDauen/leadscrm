@@ -45,6 +45,8 @@ tags:
     description: In-app alert notifications
   - name: intake
     description: Email intake queue — inbound parsed emails become intake records for admin review
+  - name: leads
+    description: Lead incubation and qualification pipeline
 
 paths:
   /healthz:
@@ -2318,6 +2320,153 @@ paths:
                   success:
                     type: boolean
 
+  /leads:
+    get:
+      operationId: listLeads
+      tags: [leads]
+      summary: List leads
+      parameters:
+        - name: stage
+          in: query
+          schema:
+            type: string
+            enum: [new, contacted, qualifying, appointment_set, ready, converted, lost]
+      responses:
+        "200":
+          description: List of leads
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Lead"
+    post:
+      operationId: createLead
+      tags: [leads]
+      summary: Create a lead
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeadCreate"
+      responses:
+        "201":
+          description: Created lead
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+
+  /leads/{id}:
+    get:
+      operationId: getLead
+      tags: [leads]
+      summary: Get a lead with its activities
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Lead with activities
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadWithActivities"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateLead
+      tags: [leads]
+      summary: Update a lead
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeadUpdate"
+      responses:
+        "200":
+          description: Updated lead
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+    delete:
+      operationId: deleteLead
+      tags: [leads]
+      summary: Delete a lead
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /leads/{id}/activities:
+    post:
+      operationId: addLeadActivity
+      tags: [leads]
+      summary: Add an activity to a lead
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeadActivityCreate"
+      responses:
+        "201":
+          description: Created activity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadActivity"
+
+  /leads/{id}/convert:
+    post:
+      operationId: convertLeadToReferral
+      tags: [leads]
+      summary: Convert a lead to a referral
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeadConvertInput"
+      responses:
+        "201":
+          description: Conversion result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadConvertResult"
+        "409":
+          description: Already converted
+
   /intake/webhook:
     post:
       operationId: intakeWebhook
@@ -4588,6 +4737,157 @@ components:
                 type: string
               value:
                 type: string
+
+    Lead:
+      type: object
+      required: [id, stage, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        stage:
+          type: string
+          enum: [new, contacted, qualifying, appointment_set, ready, converted, lost]
+        firstName:
+          type: ["string", "null"]
+        lastName:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        fileType:
+          type: ["string", "null"]
+        sourceType:
+          type: ["string", "null"]
+        sourceId:
+          type: ["integer", "null"]
+        assignedStaff:
+          type: ["string", "null"]
+        nextFollowUpAt:
+          type: ["string", "null"]
+          format: date-time
+        notes:
+          type: ["string", "null"]
+        convertedReferralId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    LeadActivity:
+      type: object
+      required: [id, leadId, type, content, createdAt]
+      properties:
+        id:
+          type: integer
+        leadId:
+          type: integer
+        type:
+          type: string
+          enum: [note, call, email, appointment, stage_change]
+        content:
+          type: string
+        createdBy:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    LeadWithActivities:
+      allOf:
+        - $ref: "#/components/schemas/Lead"
+        - type: object
+          required: [activities]
+          properties:
+            activities:
+              type: array
+              items:
+                $ref: "#/components/schemas/LeadActivity"
+
+    LeadCreate:
+      type: object
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        fileType:
+          type: string
+        sourceType:
+          type: string
+        sourceId:
+          type: integer
+        assignedStaff:
+          type: string
+        nextFollowUpAt:
+          type: string
+          format: date-time
+        notes:
+          type: string
+        stage:
+          type: string
+          enum: [new, contacted, qualifying, appointment_set, ready, converted, lost]
+
+    LeadUpdate:
+      type: object
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        fileType:
+          type: string
+        assignedStaff:
+          type: string
+        nextFollowUpAt:
+          type: string
+          format: date-time
+        notes:
+          type: string
+        stage:
+          type: string
+          enum: [new, contacted, qualifying, appointment_set, ready, converted, lost]
+
+    LeadActivityCreate:
+      type: object
+      required: [content]
+      properties:
+        type:
+          type: string
+          enum: [note, call, email, appointment]
+        content:
+          type: string
+
+    LeadConvertInput:
+      type: object
+      required: [referralSourceId]
+      properties:
+        referralSourceId:
+          type: integer
+        agentId:
+          type: integer
+        notes:
+          type: string
+
+    LeadConvertResult:
+      type: object
+      required: [referralId, leadId]
+      properties:
+        referralId:
+          type: integer
+        leadId:
+          type: integer
 
     IntakeSubmission:
       type: object

@@ -13,3 +13,4 @@ export * from "./assignmentHistory";
 export * from "./activityLogs";
 export * from "./forms";
 export * from "./intake";
+export * from "./leads";

@@ -2169,6 +2169,150 @@ export interface FormSubmitInput {
   responses: FormSubmitInputResponsesItem[];
 }
 
+export type LeadStage = (typeof LeadStage)[keyof typeof LeadStage];
+
+export const LeadStage = {
+  new: "new",
+  contacted: "contacted",
+  qualifying: "qualifying",
+  appointment_set: "appointment_set",
+  ready: "ready",
+  converted: "converted",
+  lost: "lost",
+} as const;
+
+export interface Lead {
+  id: number;
+  stage: LeadStage;
+  /** @nullable */
+  firstName?: string | null;
+  /** @nullable */
+  lastName?: string | null;
+  /** @nullable */
+  email?: string | null;
+  /** @nullable */
+  phone?: string | null;
+  /** @nullable */
+  fileType?: string | null;
+  /** @nullable */
+  sourceType?: string | null;
+  /** @nullable */
+  sourceId?: number | null;
+  /** @nullable */
+  assignedStaff?: string | null;
+  /** @nullable */
+  nextFollowUpAt?: string | null;
+  /** @nullable */
+  notes?: string | null;
+  /** @nullable */
+  convertedReferralId?: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type LeadActivityType =
+  (typeof LeadActivityType)[keyof typeof LeadActivityType];
+
+export const LeadActivityType = {
+  note: "note",
+  call: "call",
+  email: "email",
+  appointment: "appointment",
+  stage_change: "stage_change",
+} as const;
+
+export interface LeadActivity {
+  id: number;
+  leadId: number;
+  type: LeadActivityType;
+  content: string;
+  /** @nullable */
+  createdBy?: string | null;
+  createdAt: string;
+}
+
+export type LeadWithActivities = Lead & {
+  activities: LeadActivity[];
+};
+
+export type LeadCreateStage =
+  (typeof LeadCreateStage)[keyof typeof LeadCreateStage];
+
+export const LeadCreateStage = {
+  new: "new",
+  contacted: "contacted",
+  qualifying: "qualifying",
+  appointment_set: "appointment_set",
+  ready: "ready",
+  converted: "converted",
+  lost: "lost",
+} as const;
+
+export interface LeadCreate {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  fileType?: string;
+  sourceType?: string;
+  sourceId?: number;
+  assignedStaff?: string;
+  nextFollowUpAt?: string;
+  notes?: string;
+  stage?: LeadCreateStage;
+}
+
+export type LeadUpdateStage =
+  (typeof LeadUpdateStage)[keyof typeof LeadUpdateStage];
+
+export const LeadUpdateStage = {
+  new: "new",
+  contacted: "contacted",
+  qualifying: "qualifying",
+  appointment_set: "appointment_set",
+  ready: "ready",
+  converted: "converted",
+  lost: "lost",
+} as const;
+
+export interface LeadUpdate {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  fileType?: string;
+  assignedStaff?: string;
+  nextFollowUpAt?: string;
+  notes?: string;
+  stage?: LeadUpdateStage;
+}
+
+export type LeadActivityCreateType =
+  (typeof LeadActivityCreateType)[keyof typeof LeadActivityCreateType];
+
+export const LeadActivityCreateType = {
+  note: "note",
+  call: "call",
+  email: "email",
+  appointment: "appointment",
+} as const;
+
+export interface LeadActivityCreate {
+  type?: LeadActivityCreateType;
+  content: string;
+}
+
+export interface LeadConvertInput {
+  referralSourceId: number;
+  agentId?: number;
+  notes?: string;
+}
+
+export interface LeadConvertResult {
+  referralId: number;
+  leadId: number;
+}
+
 export type IntakeSubmissionStatus =
   (typeof IntakeSubmissionStatus)[keyof typeof IntakeSubmissionStatus];
 
@@ -2489,6 +2633,23 @@ export const ListFollowUpPlansStatus = {
 export type SubmitForm201 = {
   success?: boolean;
 };
+
+export type ListLeadsParams = {
+  stage?: ListLeadsStage;
+};
+
+export type ListLeadsStage =
+  (typeof ListLeadsStage)[keyof typeof ListLeadsStage];
+
+export const ListLeadsStage = {
+  new: "new",
+  contacted: "contacted",
+  qualifying: "qualifying",
+  appointment_set: "appointment_set",
+  ready: "ready",
+  converted: "converted",
+  lost: "lost",
+} as const;
 
 export type IntakeWebhookBody = {
   from?: string;

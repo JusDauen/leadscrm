@@ -3583,6 +3583,218 @@ export const SubmitFormBody = zod.object({
 });
 
 /**
+ * @summary List leads
+ */
+export const ListLeadsQueryParams = zod.object({
+  stage: zod
+    .enum([
+      "new",
+      "contacted",
+      "qualifying",
+      "appointment_set",
+      "ready",
+      "converted",
+      "lost",
+    ])
+    .optional(),
+});
+
+export const ListLeadsResponseItem = zod.object({
+  id: zod.number(),
+  stage: zod.enum([
+    "new",
+    "contacted",
+    "qualifying",
+    "appointment_set",
+    "ready",
+    "converted",
+    "lost",
+  ]),
+  firstName: zod.string().nullish(),
+  lastName: zod.string().nullish(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  fileType: zod.string().nullish(),
+  sourceType: zod.string().nullish(),
+  sourceId: zod.number().nullish(),
+  assignedStaff: zod.string().nullish(),
+  nextFollowUpAt: zod.coerce.date().nullish(),
+  notes: zod.string().nullish(),
+  convertedReferralId: zod.number().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+export const ListLeadsResponse = zod.array(ListLeadsResponseItem);
+
+/**
+ * @summary Create a lead
+ */
+export const CreateLeadBody = zod.object({
+  firstName: zod.string().optional(),
+  lastName: zod.string().optional(),
+  email: zod.string().optional(),
+  phone: zod.string().optional(),
+  fileType: zod.string().optional(),
+  sourceType: zod.string().optional(),
+  sourceId: zod.number().optional(),
+  assignedStaff: zod.string().optional(),
+  nextFollowUpAt: zod.coerce.date().optional(),
+  notes: zod.string().optional(),
+  stage: zod
+    .enum([
+      "new",
+      "contacted",
+      "qualifying",
+      "appointment_set",
+      "ready",
+      "converted",
+      "lost",
+    ])
+    .optional(),
+});
+
+/**
+ * @summary Get a lead with its activities
+ */
+export const GetLeadParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetLeadResponse = zod
+  .object({
+    id: zod.number(),
+    stage: zod.enum([
+      "new",
+      "contacted",
+      "qualifying",
+      "appointment_set",
+      "ready",
+      "converted",
+      "lost",
+    ]),
+    firstName: zod.string().nullish(),
+    lastName: zod.string().nullish(),
+    email: zod.string().nullish(),
+    phone: zod.string().nullish(),
+    fileType: zod.string().nullish(),
+    sourceType: zod.string().nullish(),
+    sourceId: zod.number().nullish(),
+    assignedStaff: zod.string().nullish(),
+    nextFollowUpAt: zod.coerce.date().nullish(),
+    notes: zod.string().nullish(),
+    convertedReferralId: zod.number().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  })
+  .and(
+    zod.object({
+      activities: zod.array(
+        zod.object({
+          id: zod.number(),
+          leadId: zod.number(),
+          type: zod.enum([
+            "note",
+            "call",
+            "email",
+            "appointment",
+            "stage_change",
+          ]),
+          content: zod.string(),
+          createdBy: zod.string().nullish(),
+          createdAt: zod.coerce.date(),
+        }),
+      ),
+    }),
+  );
+
+/**
+ * @summary Update a lead
+ */
+export const UpdateLeadParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateLeadBody = zod.object({
+  firstName: zod.string().optional(),
+  lastName: zod.string().optional(),
+  email: zod.string().optional(),
+  phone: zod.string().optional(),
+  fileType: zod.string().optional(),
+  assignedStaff: zod.string().optional(),
+  nextFollowUpAt: zod.coerce.date().optional(),
+  notes: zod.string().optional(),
+  stage: zod
+    .enum([
+      "new",
+      "contacted",
+      "qualifying",
+      "appointment_set",
+      "ready",
+      "converted",
+      "lost",
+    ])
+    .optional(),
+});
+
+export const UpdateLeadResponse = zod.object({
+  id: zod.number(),
+  stage: zod.enum([
+    "new",
+    "contacted",
+    "qualifying",
+    "appointment_set",
+    "ready",
+    "converted",
+    "lost",
+  ]),
+  firstName: zod.string().nullish(),
+  lastName: zod.string().nullish(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  fileType: zod.string().nullish(),
+  sourceType: zod.string().nullish(),
+  sourceId: zod.number().nullish(),
+  assignedStaff: zod.string().nullish(),
+  nextFollowUpAt: zod.coerce.date().nullish(),
+  notes: zod.string().nullish(),
+  convertedReferralId: zod.number().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete a lead
+ */
+export const DeleteLeadParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Add an activity to a lead
+ */
+export const AddLeadActivityParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const AddLeadActivityBody = zod.object({
+  type: zod.enum(["note", "call", "email", "appointment"]).optional(),
+  content: zod.string(),
+});
+
+/**
+ * @summary Convert a lead to a referral
+ */
+export const ConvertLeadToReferralParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ConvertLeadToReferralBody = zod.object({
+  referralSourceId: zod.number(),
+  agentId: zod.number().optional(),
+  notes: zod.string().optional(),
+});
+
+/**
  * @summary List all intake submissions
  */
 export const ListIntakeSubmissionsQueryParams = zod.object({

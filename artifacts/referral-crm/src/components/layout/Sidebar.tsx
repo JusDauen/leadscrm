@@ -22,6 +22,7 @@ const adminNavItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/contacts", label: "Contacts", icon: Users },
   { href: "/intake", label: "Intake Queue", icon: Inbox },
+  { href: "/leads", label: "Lead Pipeline", icon: TrendingUp },
   { href: "/referrals", label: "Referrals", icon: Share2 },
   { href: "/communications", label: "Communications", icon: MessageSquare },
   { href: "/reminders", label: "Reminders", icon: Bell },

@@ -19,6 +19,7 @@ import AgentAcceptanceForm from "@/pages/AgentAcceptanceForm";
 import AgentFormFill from "@/pages/AgentFormFill";
 import FormBuilder from "@/pages/FormBuilder";
 import IntakeQueue from "@/pages/IntakeQueue";
+import LeadPipeline from "@/pages/LeadPipeline";
 import Reminders from "@/pages/Reminders";
 import FollowUpPlans from "@/pages/FollowUpPlans";
 import PendingAssignments from "@/pages/PendingAssignments";
@@ -94,6 +95,7 @@ function Router() {
               <Route path="/reports" component={Reports} />
               <Route path="/form-builder" component={FormBuilder} />
               <Route path="/intake" component={IntakeQueue} />
+              <Route path="/leads" component={LeadPipeline} />
               <Route path="/settings" component={Settings} />
               <Route component={NotFound} />
             </Switch>
