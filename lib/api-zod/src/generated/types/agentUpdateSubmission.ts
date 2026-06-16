@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AgentUpdateSubmissionCurrentStatus } from "./agentUpdateSubmissionCurrentStatus";
+import type { AgentUpdateSubmissionStepCompletionsItem } from "./agentUpdateSubmissionStepCompletionsItem";
 
 export interface AgentUpdateSubmission {
   currentStatus: AgentUpdateSubmissionCurrentStatus;
@@ -13,4 +14,6 @@ export interface AgentUpdateSubmission {
   nextSteps?: string;
   expectedCloseDate?: string;
   blockers?: string;
+  /** Follow-up plan steps the agent is marking complete/incomplete */
+  stepCompletions?: AgentUpdateSubmissionStepCompletionsItem[];
 }

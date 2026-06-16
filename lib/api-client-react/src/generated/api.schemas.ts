@@ -1632,46 +1632,14 @@ export const UpdateRequestPublicStatus = {
   expired: "expired",
 } as const;
 
-export interface UpdateRequestPublic {
-  id: number;
-  token: string;
-  status: UpdateRequestPublicStatus;
-  /** @nullable */
-  message?: string | null;
-  referralId?: number;
-  referralTitle: string;
-  /** @nullable */
-  referralDescription: string | null;
-  referralStatus: string;
-  agentId?: number;
-  agentName: string;
-  agentEmail?: string;
-  alreadySubmitted?: boolean;
-  createdAt?: string;
-}
+export type FollowUpPlanStatus =
+  (typeof FollowUpPlanStatus)[keyof typeof FollowUpPlanStatus];
 
-export type AgentUpdateSubmissionCurrentStatus =
-  (typeof AgentUpdateSubmissionCurrentStatus)[keyof typeof AgentUpdateSubmissionCurrentStatus];
-
-export const AgentUpdateSubmissionCurrentStatus = {
-  on_track: "on_track",
-  needs_attention: "needs_attention",
-  blocked: "blocked",
+export const FollowUpPlanStatus = {
+  active: "active",
   completed: "completed",
-  lost: "lost",
+  cancelled: "cancelled",
 } as const;
-
-export interface AgentUpdateSubmission {
-  currentStatus: AgentUpdateSubmissionCurrentStatus;
-  progressNotes: string;
-  nextSteps?: string;
-  expectedCloseDate?: string;
-  blockers?: string;
-}
-
-export interface CompleteStepRequest {
-  note?: string;
-}
 
 export type FollowUpStepStatus =
   (typeof FollowUpStepStatus)[keyof typeof FollowUpStepStatus];
@@ -1731,15 +1699,6 @@ export interface FollowUpStep {
   updatedAt: string;
 }
 
-export type FollowUpPlanStatus =
-  (typeof FollowUpPlanStatus)[keyof typeof FollowUpPlanStatus];
-
-export const FollowUpPlanStatus = {
-  active: "active",
-  completed: "completed",
-  cancelled: "cancelled",
-} as const;
-
 export interface FollowUpPlan {
   id: number;
   title: string;
@@ -1759,6 +1718,62 @@ export interface FollowUpPlan {
   completedSteps: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface UpdateRequestPublic {
+  id: number;
+  token: string;
+  status: UpdateRequestPublicStatus;
+  /** @nullable */
+  message?: string | null;
+  referralId?: number;
+  referralTitle: string;
+  /** @nullable */
+  referralDescription: string | null;
+  referralStatus: string;
+  /**
+   * Current pipeline stage of the referral
+   * @nullable
+   */
+  referralStage?: string | null;
+  agentId?: number;
+  agentName: string;
+  agentEmail?: string;
+  alreadySubmitted?: boolean;
+  createdAt?: string;
+  /** Active follow-up plan for this referral, if any */
+  followUpPlan?: FollowUpPlan | null;
+}
+
+export type AgentUpdateSubmissionCurrentStatus =
+  (typeof AgentUpdateSubmissionCurrentStatus)[keyof typeof AgentUpdateSubmissionCurrentStatus];
+
+export const AgentUpdateSubmissionCurrentStatus = {
+  on_track: "on_track",
+  needs_attention: "needs_attention",
+  blocked: "blocked",
+  completed: "completed",
+  lost: "lost",
+} as const;
+
+export type AgentUpdateSubmissionStepCompletionsItem = {
+  stepId: number;
+  completed: boolean;
+  note?: string;
+};
+
+export interface AgentUpdateSubmission {
+  currentStatus: AgentUpdateSubmissionCurrentStatus;
+  progressNotes: string;
+  nextSteps?: string;
+  expectedCloseDate?: string;
+  blockers?: string;
+  /** Follow-up plan steps the agent is marking complete/incomplete */
+  stepCompletions?: AgentUpdateSubmissionStepCompletionsItem[];
+}
+
+export interface CompleteStepRequest {
+  note?: string;
 }
 
 export type FollowUpPlanInputStepsItemPipelineStage =

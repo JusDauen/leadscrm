@@ -4251,6 +4251,9 @@ components:
           type: ["string", "null"]
         referralStatus:
           type: string
+        referralStage:
+          type: ["string", "null"]
+          description: Current pipeline stage of the referral
         agentId:
           type: integer
         agentName:
@@ -4262,6 +4265,11 @@ components:
         createdAt:
           type: string
           format: date-time
+        followUpPlan:
+          description: Active follow-up plan for this referral, if any
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/FollowUpPlan"
 
     AgentUpdateSubmission:
       type: object
@@ -4278,6 +4286,19 @@ components:
           type: string
         blockers:
           type: string
+        stepCompletions:
+          type: array
+          description: Follow-up plan steps the agent is marking complete/incomplete
+          items:
+            type: object
+            required: [stepId, completed]
+            properties:
+              stepId:
+                type: integer
+              completed:
+                type: boolean
+              note:
+                type: string
 
     CompleteStepRequest:
       type: object

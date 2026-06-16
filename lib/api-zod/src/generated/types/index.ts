@@ -28,6 +28,7 @@ export * from "./agentUpdate";
 export * from "./agentUpdateCurrentStatus";
 export * from "./agentUpdateSubmission";
 export * from "./agentUpdateSubmissionCurrentStatus";
+export * from "./agentUpdateSubmissionStepCompletionsItem";
 export * from "./alert";
 export * from "./alertSeverity";
 export * from "./alertsResponse";

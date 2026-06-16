@@ -5,6 +5,7 @@
  * Referral CRM API
  * OpenAPI spec version: 0.1.0
  */
+import type { FollowUpPlan } from "./followUpPlan";
 import type { UpdateRequestPublicStatus } from "./updateRequestPublicStatus";
 
 export interface UpdateRequestPublic {
@@ -18,9 +19,16 @@ export interface UpdateRequestPublic {
   /** @nullable */
   referralDescription: string | null;
   referralStatus: string;
+  /**
+   * Current pipeline stage of the referral
+   * @nullable
+   */
+  referralStage?: string | null;
   agentId?: number;
   agentName: string;
   agentEmail?: string;
   alreadySubmitted?: boolean;
   createdAt?: Date;
+  /** Active follow-up plan for this referral, if any */
+  followUpPlan?: FollowUpPlan | null;
 }

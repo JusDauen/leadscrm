@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import {
   db,
@@ -7,6 +7,8 @@ import {
   referralUpdatesTable,
   referralsTable,
   contactsTable,
+  followUpPlansTable,
+  followUpStepsTable,
 } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -101,13 +103,40 @@ router.get("/update-requests/:token", async (req, res): Promise<void> => {
 
   if (!request) { res.status(404).json({ error: "Update request not found" }); return; }
 
-  const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, request.referralId));
-  const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, request.agentId));
+  const [[referral], [agent], [existingUpdate]] = await Promise.all([
+    db.select().from(referralsTable).where(eq(referralsTable.id, request.referralId)),
+    db.select().from(contactsTable).where(eq(contactsTable.id, request.agentId)),
+    db.select().from(referralUpdatesTable).where(eq(referralUpdatesTable.requestId, request.id)),
+  ]);
 
-  const [existingUpdate] = await db
-    .select()
-    .from(referralUpdatesTable)
-    .where(eq(referralUpdatesTable.requestId, request.id));
+  // Load the active follow-up plan for this referral (if any)
+  let followUpPlan = null;
+  if (referral?.id) {
+    const [plan] = await db
+      .select()
+      .from(followUpPlansTable)
+      .where(and(
+        eq(followUpPlansTable.referralId, referral.id),
+        eq(followUpPlansTable.status, "active"),
+      ));
+
+    if (plan) {
+      const steps = await db
+        .select()
+        .from(followUpStepsTable)
+        .where(eq(followUpStepsTable.planId, plan.id))
+        .orderBy(followUpStepsTable.sortOrder);
+
+      const completedSteps = steps.filter(s => s.status === "completed" || s.status === "skipped").length;
+
+      followUpPlan = {
+        ...plan,
+        steps,
+        totalSteps: steps.length,
+        completedSteps,
+      };
+    }
+  }
 
   res.json({
     id: request.id,
@@ -118,11 +147,13 @@ router.get("/update-requests/:token", async (req, res): Promise<void> => {
     referralTitle: referral?.title ?? "",
     referralDescription: referral?.description ?? null,
     referralStatus: referral?.status ?? "",
+    referralStage: referral?.stage ?? null,
     agentId: request.agentId,
     agentName: agent ? formatName(agent) : "",
     agentEmail: agent?.email ?? "",
     alreadySubmitted: !!existingUpdate || request.status === "submitted",
     createdAt: request.createdAt,
+    followUpPlan,
   });
 });
 
@@ -137,13 +168,42 @@ router.post("/update-requests/:token/submit", async (req, res): Promise<void> =>
   if (!request) { res.status(404).json({ error: "Update request not found" }); return; }
   if (request.status === "submitted") { res.status(409).json({ error: "Already submitted" }); return; }
 
-  const { currentStatus, progressNotes, nextSteps, expectedCloseDate, blockers } = req.body ?? {};
+  const { currentStatus, progressNotes, nextSteps, expectedCloseDate, blockers, stepCompletions } = req.body ?? {};
 
   if (!isValidUpdateStatus(currentStatus)) {
     res.status(400).json({ error: "Invalid or missing currentStatus" }); return;
   }
   if (!progressNotes || typeof progressNotes !== "string" || progressNotes.trim().length < 1) {
     res.status(400).json({ error: "progressNotes is required" }); return;
+  }
+
+  // Process follow-up step completions submitted by the agent
+  if (Array.isArray(stepCompletions) && stepCompletions.length > 0) {
+    const now = new Date();
+    await Promise.all(stepCompletions.map(async (sc: { stepId: number; completed: boolean; note?: string }) => {
+      if (typeof sc.stepId !== "number") return;
+      if (sc.completed) {
+        await db.update(followUpStepsTable)
+          .set({
+            status: "completed",
+            completedAt: now,
+            completionNote: sc.note ?? null,
+            updatedAt: now,
+          })
+          .where(and(
+            eq(followUpStepsTable.id, sc.stepId),
+            eq(followUpStepsTable.status, "pending"),
+          ));
+      } else {
+        // Agent unchecked a previously completed step — revert to pending
+        await db.update(followUpStepsTable)
+          .set({ status: "pending", completedAt: null, completionNote: null, updatedAt: now })
+          .where(and(
+            eq(followUpStepsTable.id, sc.stepId),
+            eq(followUpStepsTable.status, "completed"),
+          ));
+      }
+    }));
   }
 
   const [update] = await db.insert(referralUpdatesTable).values({
