@@ -1698,6 +1698,52 @@ paths:
         "404":
           description: Referral not found
 
+  /sms/send-form:
+    post:
+      operationId: sendFormSms
+      tags: [sms]
+      summary: Send a form link to the assigned agent via SMS
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendFormInput"
+      responses:
+        "200":
+          description: SMS sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SendFormSmsResult"
+        "400":
+          description: Bad request
+        "404":
+          description: Not found
+
+  /emails/send-form:
+    post:
+      operationId: sendFormEmail
+      tags: [emails]
+      summary: Send a form link to the assigned agent via email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendFormInput"
+      responses:
+        "200":
+          description: Email sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SendFormEmailResult"
+        "400":
+          description: Bad request
+        "404":
+          description: Not found
+
   /sms/send-update-request:
     post:
       operationId: sendUpdateRequestSms
@@ -4652,6 +4698,9 @@ components:
           type: string
         tenureMonths:
           type: integer
+        delivery:
+          type: string
+          enum: [sms, email, link]
 
     AcceptanceSubmission:
       type: object
@@ -4659,6 +4708,41 @@ components:
       properties:
         agentSignature:
           type: string
+
+    SendFormInput:
+      type: object
+      required: [referralId, token]
+      properties:
+        referralId:
+          type: integer
+        token:
+          type: string
+        baseUrl:
+          type: string
+        templateTitle:
+          type: string
+
+    SendFormSmsResult:
+      type: object
+      required: [success, agentPhone]
+      properties:
+        success:
+          type: boolean
+        agentPhone:
+          type: string
+        sid:
+          type: string
+
+    SendFormEmailResult:
+      type: object
+      required: [success, agentEmail]
+      properties:
+        success:
+          type: boolean
+        agentEmail:
+          type: string
+        messageId:
+          type: ["string", "null"]
 
     SendAccountingSheetInput:
       type: object

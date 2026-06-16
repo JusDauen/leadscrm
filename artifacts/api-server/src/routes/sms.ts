@@ -141,4 +141,36 @@ router.post("/sms/send-milestone-reminder", async (req, res): Promise<void> => {
   }
 });
 
+// Send a form link to the assigned agent via SMS
+router.post("/sms/send-form", async (req, res): Promise<void> => {
+  const { referralId, token, baseUrl, templateTitle } = req.body ?? {};
+  if (!referralId || !token) { res.status(400).json({ error: "referralId and token required" }); return; }
+
+  const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, parseInt(referralId, 10)));
+  if (!referral) { res.status(404).json({ error: "Referral not found" }); return; }
+  if (!referral.agentId) { res.status(400).json({ error: "No agent assigned to this referral" }); return; }
+
+  const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
+  if (!agent) { res.status(404).json({ error: "Agent contact not found" }); return; }
+  if (!agent.phone) { res.status(400).json({ error: "Agent has no phone number on file" }); return; }
+
+  const office = await getOfficeForAgent(referral.agentId);
+  const officePrefix = officeSmsPrefix(office);
+
+  const formUrl = `${baseUrl ?? ""}/form/${token}`;
+  const formLabel = templateTitle ? `"${templateTitle}"` : "a form";
+  const body = `${officePrefix}Hi ${agent.firstName}, you have been sent ${formLabel} for referral: ${referral.title}\n\nFill it out here: ${formUrl}`;
+
+  req.log.info({ referralId: referral.id, agentPhone: agent.phone }, "Sending form link SMS");
+
+  try {
+    const sid = await sendSms(agent.phone, body);
+    req.log.info({ sid, agentPhone: agent.phone }, "Form link SMS sent");
+    res.json({ success: true, agentPhone: agent.phone, sid });
+  } catch (err: any) {
+    req.log.error({ err }, "Failed to send form link SMS");
+    res.status(500).json({ error: err?.message ?? "Failed to send SMS" });
+  }
+});
+
 export default router;

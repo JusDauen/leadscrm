@@ -90,6 +90,71 @@ router.post("/emails/send-update-request", async (req, res): Promise<void> => {
   }
 });
 
+// Send form link to agent via email
+router.post("/emails/send-form", async (req, res): Promise<void> => {
+  const { referralId, token, baseUrl, templateTitle } = req.body ?? {};
+  if (!referralId || !token) { res.status(400).json({ error: "referralId and token required" }); return; }
+
+  const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, parseInt(referralId, 10)));
+  if (!referral) { res.status(404).json({ error: "Referral not found" }); return; }
+  if (!referral.agentId) { res.status(400).json({ error: "No agent assigned to this referral" }); return; }
+
+  const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
+  if (!agent) { res.status(404).json({ error: "Agent contact not found" }); return; }
+  if (!agent.email) { res.status(400).json({ error: "Agent has no email address on file" }); return; }
+
+  const office = await getOfficeForAgent(referral.agentId);
+  const senderName = officeSenderName(office);
+  const replyTo = officeReplyTo(office);
+  const footerHtml = officeFooterHtml(office);
+
+  const formUrl = `${baseUrl ?? ""}/form/${token}`;
+  const formLabel = templateTitle ?? "a form";
+
+  req.log.info({ referralId: referral.id, agentEmail: agent.email }, "Sending form link email");
+
+  try {
+    const { client, fromEmail } = await getUncachableResendClient();
+    const fromAddress = fromEmail.includes("<") ? fromEmail.replace(/^.*<(.+)>.*$/, `${senderName} <$1>`) : `${senderName} <${fromEmail}>`;
+    const result = await client.emails.send({
+      from: fromAddress,
+      to: [agent.email],
+      ...(replyTo ? { replyTo } : {}),
+      subject: `Form to fill out: ${referral.title}`,
+      html: `
+        <div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px">
+          <h2 style="color:#1e293b;margin-bottom:8px">You've been sent a form</h2>
+          <p style="color:#475569;margin-bottom:24px">
+            Hi ${agent.firstName}, please fill out ${formLabel} related to the following referral:
+          </p>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin-bottom:24px">
+            <p style="margin:0;font-weight:600;color:#0f172a">${referral.title}</p>
+            ${referral.description ? `<p style="margin:8px 0 0;color:#64748b;font-size:14px">${referral.description}</p>` : ""}
+          </div>
+          <a href="${formUrl}"
+            style="display:inline-block;background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600">
+            Open Form
+          </a>
+          <p style="color:#94a3b8;font-size:12px;margin-top:24px">
+            This link is unique to you. If you have questions, please reply to this email.
+          </p>
+          ${footerHtml}
+        </div>
+      `,
+    });
+    if (result.error) {
+      req.log.error({ resendError: result.error, agentEmail: agent.email }, "Rejected form link email");
+      res.status(500).json({ error: result.error.message ?? "Email rejected", detail: result.error });
+      return;
+    }
+    req.log.info({ messageId: result.data?.id, agentEmail: agent.email }, "Form link email sent");
+    res.json({ success: true, agentEmail: agent.email, messageId: result.data?.id ?? null });
+  } catch (err: any) {
+    req.log.error({ err }, "Failed to send form link email");
+    res.status(500).json({ error: err?.message ?? "Failed to send email" });
+  }
+});
+
 // Send milestone reminder email for a follow-up plan
 router.post("/emails/send-milestone-reminder", async (req, res): Promise<void> => {
   const { planId, agentEmail, agentName, agentId: explicitAgentId, baseUrl } = req.body ?? {};

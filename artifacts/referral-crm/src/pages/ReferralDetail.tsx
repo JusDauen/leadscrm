@@ -26,6 +26,7 @@ import {
   useListReferralUpdates, getListReferralUpdatesQueryKey,
   useCreateReminder, getListRemindersQueryKey,
   useSendUpdateRequestSms,
+  useSendUpdateRequestEmail,
   useSendAcceptanceRequest,
   useListAcceptanceRequests, getListAcceptanceRequestsQueryKey,
   useListAssignmentHistory, getListAssignmentHistoryQueryKey,
@@ -350,7 +351,9 @@ export default function ReferralDetail() {
   const [referralMetaOpen, setReferralMetaOpen] = useState(false);
   const [sendAcceptanceOpen, setSendAcceptanceOpen] = useState(false);
   const [acceptanceTenure, setAcceptanceTenure] = useState<number>(24);
+  const [acceptanceDelivery, setAcceptanceDelivery] = useState<"sms" | "email" | "link">("sms");
   const [copiedAcceptToken, setCopiedAcceptToken] = useState<string | null>(null);
+  const [updateDelivery, setUpdateDelivery] = useState<"link" | "sms" | "email">("link");
   const [declineOpen, setDeclineOpen] = useState(false);
   const { session } = useSession();
   const isAdmin = !session || session.role === "admin";
@@ -398,6 +401,7 @@ export default function ReferralDetail() {
   const createUpdateRequest = useCreateUpdateRequest();
   const createReminder = useCreateReminder();
   const sendUpdateSms = useSendUpdateRequestSms();
+  const sendUpdateEmail = useSendUpdateRequestEmail();
   const sendAcceptance = useSendAcceptanceRequest();
   const createActivityLog = useCreateActivityLog();
   const advanceStage = useAdvanceStage();
@@ -410,6 +414,7 @@ export default function ReferralDetail() {
   const agents = contacts?.filter(c => c.type === "agent" && c.isActive) ?? [];
   const assignedAgent = referral?.agentId ? (contacts?.find(c => c.id === referral.agentId) ?? null) : null;
   const agentHasPhone = !!(assignedAgent?.phone);
+  const agentHasEmail = !!(assignedAgent?.email);
 
   const editForm = useForm<EditFormData>({
     resolver: zodResolver(editSchema),
@@ -494,14 +499,26 @@ export default function ReferralDetail() {
 
   function onSendAcceptance() {
     const baseUrl = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
-    sendAcceptance.mutate({ id, data: { baseUrl, tenureMonths: acceptanceTenure } }, {
-      onSuccess: () => {
+    sendAcceptance.mutate({ id, data: { baseUrl, tenureMonths: acceptanceTenure, delivery: acceptanceDelivery } }, {
+      onSuccess: (result) => {
         queryClient.invalidateQueries({ queryKey: getListAcceptanceRequestsQueryKey(id) });
-        toast({ title: `Acceptance request texted to ${referral?.agentName}` });
+        if (acceptanceDelivery === "link" && (result as any).acceptanceUrl) {
+          navigator.clipboard.writeText((result as any).acceptanceUrl).catch(() => {});
+          toast({ title: "Acceptance link copied to clipboard" });
+        } else if (acceptanceDelivery === "sms") {
+          toast({ title: `Acceptance request texted to ${referral?.agentName}` });
+        } else if (acceptanceDelivery === "email") {
+          toast({ title: `Acceptance request emailed to ${assignedAgent?.email}` });
+        }
         setSendAcceptanceOpen(false);
       },
       onError: (err: Error) => {
-        const msg = err.message?.includes("No agent") ? "Assign an agent with a phone number first" : "Failed to send text";
+        const msg = err.message?.includes("phone") ? "Agent has no phone number on file"
+          : err.message?.includes("email") ? "Agent has no email address on file"
+          : err.message?.includes("No agent") ? "Assign an agent first"
+          : acceptanceDelivery === "sms" ? "Failed to send text"
+          : acceptanceDelivery === "email" ? "Failed to send email"
+          : "Failed to generate link";
         toast({ title: msg, variant: "destructive" });
       },
     });
@@ -649,14 +666,46 @@ export default function ReferralDetail() {
   }
 
   function onRequestUpdate(data: RequestUpdateData) {
+    const baseUrl = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
+    if (updateDelivery === "sms") {
+      sendUpdateSms.mutate({ data: { referralId: id, baseUrl } }, {
+        onSuccess: (result) => {
+          queryClient.invalidateQueries({ queryKey: getListUpdateRequestsQueryKey(id) });
+          toast({ title: `Update link texted to ${result.agentPhone}` });
+          requestUpdateForm.reset();
+          setRequestUpdateOpen(false);
+        },
+        onError: (err: Error) => {
+          const msg = err.message?.includes("phone") ? "Agent has no phone number on file" : "Failed to send text";
+          toast({ title: msg, variant: "destructive" });
+        },
+      });
+      return;
+    }
+    if (updateDelivery === "email") {
+      sendUpdateEmail.mutate({ data: { referralId: id, baseUrl } }, {
+        onSuccess: (result) => {
+          queryClient.invalidateQueries({ queryKey: getListUpdateRequestsQueryKey(id) });
+          toast({ title: `Update link emailed to ${result.agentEmail}` });
+          requestUpdateForm.reset();
+          setRequestUpdateOpen(false);
+        },
+        onError: (err: Error) => {
+          const msg = err.message?.includes("email") ? "Agent has no email address on file" : "Failed to send email";
+          toast({ title: msg, variant: "destructive" });
+        },
+      });
+      return;
+    }
+    // Default: copy link
     createUpdateRequest.mutate({ id, data: { message: data.message || undefined } }, {
       onSuccess: (result) => {
         queryClient.invalidateQueries({ queryKey: getListUpdateRequestsQueryKey(id) });
-        toast({ title: "Update request created" });
+        const url = getUpdateFormUrl(result.token);
+        navigator.clipboard.writeText(url).catch(() => {});
+        toast({ title: "Update link copied to clipboard" });
         requestUpdateForm.reset();
         setRequestUpdateOpen(false);
-        const url = getUpdateFormUrl(result.token);
-        window.open(url, "_blank");
       },
       onError: (err: Error) => {
         const msg = err.message?.includes("No agent") ? "Assign an agent to this referral first" : "Failed to create request";
@@ -838,19 +887,6 @@ export default function ReferralDetail() {
     if (pendingClosingData) submitClosingDetails(pendingClosingData, true);
   }
 
-  function onTextUpdateLink() {
-    const baseUrl = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
-    sendUpdateSms.mutate({ data: { referralId: id, baseUrl } }, {
-      onSuccess: (result) => {
-        toast({ title: `Update link texted to ${result.agentPhone}` });
-      },
-      onError: (err: Error) => {
-        const msg = err.message?.includes("No agent") ? "Assign an agent with a phone number first" : "Failed to send text";
-        toast({ title: msg, variant: "destructive" });
-      },
-    });
-  }
-
   const fmt = (n: number | null | undefined) =>
     n != null ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n) : "—";
   const fmtPct = (n: number | null | undefined) => n != null ? `${n}%` : "—";
@@ -911,19 +947,9 @@ export default function ReferralDetail() {
           <Button
             variant="outline"
             size="sm"
-            onClick={onTextUpdateLink}
-            disabled={!referral.agentId || sendUpdateSms.isPending}
-            title={!referral.agentId ? "Assign an agent first" : "Text the update link directly to the agent"}
-          >
-            <MessageCircle className="w-4 h-4 mr-1.5" />
-            {sendUpdateSms.isPending ? "Sending…" : "Text Agent"}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
             onClick={() => { setAcceptanceTenure(referral.tenureMonths ?? 24); setSendAcceptanceOpen(true); }}
-            disabled={!referral.agentId || !agentHasPhone}
-            title={!referral.agentId ? "Assign an agent first" : !agentHasPhone ? "Agent has no phone number on file" : "Send referral acceptance request to agent via SMS"}
+            disabled={!referral.agentId}
+            title={!referral.agentId ? "Assign an agent first" : "Send referral acceptance request to agent"}
             data-testid="button-send-acceptance"
           >
             <FileSignature className="w-4 h-4 mr-1.5" />
@@ -1860,6 +1886,8 @@ export default function ReferralDetail() {
       <ReferralFormsPanel
         referralId={id}
         referralTitle={[referral?.clientFirstName, referral?.clientLastName].filter(Boolean).join(" ") || `Referral #${id}`}
+        agentHasPhone={agentHasPhone}
+        agentHasEmail={agentHasEmail}
       />
 
       {/* Log Activity modal */}
@@ -2069,21 +2097,53 @@ export default function ReferralDetail() {
       </Dialog>
 
       {/* Send Acceptance dialog */}
-      <Dialog open={sendAcceptanceOpen} onOpenChange={setSendAcceptanceOpen}>
+      <Dialog open={sendAcceptanceOpen} onOpenChange={v => { setSendAcceptanceOpen(v); if (!v) setAcceptanceDelivery("sms"); }}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>Send Acceptance Request</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-1">
-            <div className="flex items-center gap-2 p-3 bg-primary/5 rounded-lg">
-              <FileSignature className="w-4 h-4 text-primary shrink-0" />
-              <p className="text-sm text-foreground">
-                Sending to <span className="font-semibold">{referral.agentName}</span> via SMS
-              </p>
-            </div>
             <p className="text-sm text-muted-foreground">
-              The agent will receive a text with a link to review client details, fee breakdown, tenure terms, and sign electronically.
+              The agent will receive a link to review client details, fee breakdown, tenure terms, and sign electronically.
             </p>
+
+            {/* Delivery picker */}
+            <div>
+              <p className="text-xs font-medium text-muted-foreground mb-2">Send via</p>
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  { key: "sms", label: "SMS", Icon: MessageCircle, avail: agentHasPhone, hint: agentHasPhone ? assignedAgent?.phone : "No phone on file" },
+                  { key: "email", label: "Email", Icon: Mail, avail: agentHasEmail, hint: agentHasEmail ? assignedAgent?.email : "No email on file" },
+                  { key: "link", label: "Copy Link", Icon: Copy, avail: true, hint: "Copy to clipboard" },
+                ] as const).map(({ key, label, Icon, avail, hint }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={!avail}
+                    onClick={() => setAcceptanceDelivery(key)}
+                    className={`flex flex-col items-center gap-1.5 py-3 px-2 rounded-lg border-2 text-xs font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                      acceptanceDelivery === key
+                        ? "border-primary bg-primary/5 text-primary"
+                        : "border-border text-muted-foreground hover:border-primary/40"
+                    }`}
+                    title={hint ?? ""}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {acceptanceDelivery === "sms" && assignedAgent?.phone && (
+                <p className="text-xs text-muted-foreground mt-1.5">To: {assignedAgent.phone}</p>
+              )}
+              {acceptanceDelivery === "email" && assignedAgent?.email && (
+                <p className="text-xs text-muted-foreground mt-1.5">To: {assignedAgent.email}</p>
+              )}
+              {acceptanceDelivery === "link" && (
+                <p className="text-xs text-muted-foreground mt-1.5">Link will be copied to your clipboard</p>
+              )}
+            </div>
+
             <div>
               <label className="text-sm font-medium">Tenure (months)</label>
               <Input
@@ -2101,10 +2161,13 @@ export default function ReferralDetail() {
             <Button variant="outline" onClick={() => setSendAcceptanceOpen(false)}>Cancel</Button>
             <Button
               onClick={onSendAcceptance}
-              disabled={sendAcceptance.isPending || !referral.agentId}
+              disabled={sendAcceptance.isPending || !referral.agentId || (acceptanceDelivery === "sms" && !agentHasPhone) || (acceptanceDelivery === "email" && !agentHasEmail)}
               data-testid="button-confirm-send-acceptance"
             >
-              {sendAcceptance.isPending ? "Sending…" : "Send via SMS"}
+              {sendAcceptance.isPending ? "Sending…"
+                : acceptanceDelivery === "sms" ? "Send via SMS"
+                : acceptanceDelivery === "email" ? "Send via Email"
+                : "Copy Link"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2547,46 +2610,82 @@ export default function ReferralDetail() {
       </Dialog>
 
       {/* Request Update dialog */}
-      <Dialog open={requestUpdateOpen} onOpenChange={setRequestUpdateOpen}>
+      <Dialog open={requestUpdateOpen} onOpenChange={v => { setRequestUpdateOpen(v); if (!v) setUpdateDelivery("link"); }}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>Request Progress Update</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3 py-1">
-            <div className="flex items-center gap-2 p-3 bg-primary/5 rounded-lg">
-              <UserCheck className="w-4 h-4 text-primary shrink-0" />
-              <p className="text-sm text-foreground">
-                Sending to <span className="font-semibold">{referral.agentName}</span>
-              </p>
-            </div>
+          <div className="space-y-4 py-1">
             <p className="text-sm text-muted-foreground">
-              This will generate a unique link with a structured form. Share it with the agent to collect their progress report.
+              Send <span className="font-medium text-foreground">{referral.agentName}</span> a link to a structured update form.
             </p>
+
+            {/* Delivery picker */}
+            <div>
+              <p className="text-xs font-medium text-muted-foreground mb-2">Send via</p>
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  { key: "link", label: "Copy Link", Icon: Copy, avail: true, hint: "Copy to clipboard" },
+                  { key: "sms", label: "SMS", Icon: MessageCircle, avail: agentHasPhone, hint: agentHasPhone ? assignedAgent?.phone : "No phone on file" },
+                  { key: "email", label: "Email", Icon: Mail, avail: agentHasEmail, hint: agentHasEmail ? assignedAgent?.email : "No email on file" },
+                ] as const).map(({ key, label, Icon, avail, hint }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={!avail}
+                    onClick={() => setUpdateDelivery(key)}
+                    className={`flex flex-col items-center gap-1.5 py-3 px-2 rounded-lg border-2 text-xs font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                      updateDelivery === key
+                        ? "border-primary bg-primary/5 text-primary"
+                        : "border-border text-muted-foreground hover:border-primary/40"
+                    }`}
+                    title={hint ?? ""}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {updateDelivery === "sms" && assignedAgent?.phone && (
+                <p className="text-xs text-muted-foreground mt-1.5">To: {assignedAgent.phone}</p>
+              )}
+              {updateDelivery === "email" && assignedAgent?.email && (
+                <p className="text-xs text-muted-foreground mt-1.5">To: {assignedAgent.email}</p>
+              )}
+              {updateDelivery === "link" && (
+                <p className="text-xs text-muted-foreground mt-1.5">Link will be copied to your clipboard</p>
+              )}
+            </div>
           </div>
           <Form {...requestUpdateForm}>
             <form onSubmit={requestUpdateForm.handleSubmit(onRequestUpdate)} className="space-y-4">
-              <FormField control={requestUpdateForm.control} name="message" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Message to agent (optional)</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      {...field}
-                      rows={3}
-                      data-testid="input-update-request-message"
-                      placeholder="e.g. Please provide an update on the current status and any blockers you're facing..."
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
+              {updateDelivery === "link" && (
+                <FormField control={requestUpdateForm.control} name="message" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Message to agent (optional)</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        {...field}
+                        rows={3}
+                        data-testid="input-update-request-message"
+                        placeholder="e.g. Please provide an update on the current status and any blockers you're facing..."
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              )}
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setRequestUpdateOpen(false)}>Cancel</Button>
                 <Button
                   data-testid="button-create-update-request"
                   type="submit"
-                  disabled={createUpdateRequest.isPending}
+                  disabled={createUpdateRequest.isPending || sendUpdateSms.isPending || sendUpdateEmail.isPending}
                 >
-                  {createUpdateRequest.isPending ? "Creating..." : "Generate Update Link"}
+                  {(createUpdateRequest.isPending || sendUpdateSms.isPending || sendUpdateEmail.isPending) ? "Sending…"
+                    : updateDelivery === "link" ? "Copy Link"
+                    : updateDelivery === "sms" ? "Send via SMS"
+                    : "Send via Email"}
                 </Button>
               </DialogFooter>
             </form>

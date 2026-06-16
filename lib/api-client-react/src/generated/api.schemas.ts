@@ -2060,13 +2060,43 @@ export interface AcceptanceRequestPublic {
   createdAt?: string;
 }
 
+export type SendAcceptanceInputDelivery =
+  (typeof SendAcceptanceInputDelivery)[keyof typeof SendAcceptanceInputDelivery];
+
+export const SendAcceptanceInputDelivery = {
+  sms: "sms",
+  email: "email",
+  link: "link",
+} as const;
+
 export interface SendAcceptanceInput {
   baseUrl?: string;
   tenureMonths?: number;
+  delivery?: SendAcceptanceInputDelivery;
 }
 
 export interface AcceptanceSubmission {
   agentSignature: string;
+}
+
+export interface SendFormInput {
+  referralId: number;
+  token: string;
+  baseUrl?: string;
+  templateTitle?: string;
+}
+
+export interface SendFormSmsResult {
+  success: boolean;
+  agentPhone: string;
+  sid?: string;
+}
+
+export interface SendFormEmailResult {
+  success: boolean;
+  agentEmail: string;
+  /** @nullable */
+  messageId?: string | null;
 }
 
 export interface SendAccountingSheetInput {

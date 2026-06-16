@@ -120,6 +120,9 @@ import type {
   SendAcceptanceInput,
   SendAccountingSheetInput,
   SendAccountingSheetResult,
+  SendFormEmailResult,
+  SendFormInput,
+  SendFormSmsResult,
   SendMilestoneReminderEmailResult,
   SendMilestoneReminderInput,
   SendMilestoneReminderSmsInput,
@@ -7036,6 +7039,178 @@ export const useSendAccountingSheetEmail = <
   TContext
 > => {
   return useMutation(getSendAccountingSheetEmailMutationOptions(options));
+};
+
+/**
+ * @summary Send a form link to the assigned agent via SMS
+ */
+export const getSendFormSmsUrl = () => {
+  return `/api/sms/send-form`;
+};
+
+export const sendFormSms = async (
+  sendFormInput: SendFormInput,
+  options?: RequestInit,
+): Promise<SendFormSmsResult> => {
+  return customFetch<SendFormSmsResult>(getSendFormSmsUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(sendFormInput),
+  });
+};
+
+export const getSendFormSmsMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendFormSms>>,
+    TError,
+    { data: BodyType<SendFormInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendFormSms>>,
+  TError,
+  { data: BodyType<SendFormInput> },
+  TContext
+> => {
+  const mutationKey = ["sendFormSms"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendFormSms>>,
+    { data: BodyType<SendFormInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendFormSms(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendFormSmsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendFormSms>>
+>;
+export type SendFormSmsMutationBody = BodyType<SendFormInput>;
+export type SendFormSmsMutationError = ErrorType<void>;
+
+/**
+ * @summary Send a form link to the assigned agent via SMS
+ */
+export const useSendFormSms = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendFormSms>>,
+    TError,
+    { data: BodyType<SendFormInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendFormSms>>,
+  TError,
+  { data: BodyType<SendFormInput> },
+  TContext
+> => {
+  return useMutation(getSendFormSmsMutationOptions(options));
+};
+
+/**
+ * @summary Send a form link to the assigned agent via email
+ */
+export const getSendFormEmailUrl = () => {
+  return `/api/emails/send-form`;
+};
+
+export const sendFormEmail = async (
+  sendFormInput: SendFormInput,
+  options?: RequestInit,
+): Promise<SendFormEmailResult> => {
+  return customFetch<SendFormEmailResult>(getSendFormEmailUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(sendFormInput),
+  });
+};
+
+export const getSendFormEmailMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendFormEmail>>,
+    TError,
+    { data: BodyType<SendFormInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendFormEmail>>,
+  TError,
+  { data: BodyType<SendFormInput> },
+  TContext
+> => {
+  const mutationKey = ["sendFormEmail"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendFormEmail>>,
+    { data: BodyType<SendFormInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendFormEmail(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendFormEmailMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendFormEmail>>
+>;
+export type SendFormEmailMutationBody = BodyType<SendFormInput>;
+export type SendFormEmailMutationError = ErrorType<void>;
+
+/**
+ * @summary Send a form link to the assigned agent via email
+ */
+export const useSendFormEmail = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendFormEmail>>,
+    TError,
+    { data: BodyType<SendFormInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendFormEmail>>,
+  TError,
+  { data: BodyType<SendFormInput> },
+  TContext
+> => {
+  return useMutation(getSendFormEmailMutationOptions(options));
 };
 
 /**

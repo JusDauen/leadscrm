@@ -11,8 +11,9 @@ import {
   referralSourcesTable,
 } from "@workspace/db";
 import { sendSms } from "../sms";
+import { getUncachableResendClient } from "../email";
 import { requireAdmin } from "../middleware/auth";
-import { getOfficeForAgent, officeSmsPrefix } from "../lib/officeContext";
+import { getOfficeForAgent, officeSmsPrefix, officeSenderName, officeReplyTo, officeFooterHtml } from "../lib/officeContext";
 
 const router: IRouter = Router();
 
@@ -46,11 +47,18 @@ router.post("/referrals/:id/send-acceptance", requireAdmin, async (req, res): Pr
 
   const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
   if (!agent) { res.status(404).json({ error: "Agent not found" }); return; }
-  if (!agent.phone) { res.status(400).json({ error: "Agent has no phone number on file" }); return; }
 
-  const { baseUrl, tenureMonths } = req.body ?? {};
+  const { baseUrl, tenureMonths, delivery = "sms" } = req.body ?? {};
+
+  // Validate delivery-specific requirements
+  if (delivery === "sms" && !agent.phone) {
+    res.status(400).json({ error: "Agent has no phone number on file" }); return;
+  }
+  if (delivery === "email" && !agent.email) {
+    res.status(400).json({ error: "Agent has no email address on file" }); return;
+  }
+
   const tenure = typeof tenureMonths === "number" ? tenureMonths : (referral.tenureMonths ?? 24);
-
   if (tenure !== (referral.tenureMonths ?? 24)) {
     await db.update(referralsTable).set({ tenureMonths: tenure }).where(eq(referralsTable.id, referralId));
   }
@@ -69,7 +77,6 @@ router.post("/referrals/:id/send-acceptance", requireAdmin, async (req, res): Pr
   }
 
   const office = await getOfficeForAgent(referral.agentId);
-  const officePrefix = officeSmsPrefix(office);
 
   const token = randomUUID();
   const [acceptanceReq] = await db.insert(referralAcceptanceRequestsTable).values({
@@ -81,18 +88,71 @@ router.post("/referrals/:id/send-acceptance", requireAdmin, async (req, res): Pr
 
   const acceptUrl = `${baseUrl ?? ""}/accept/${token}`;
   const clientName = [referral.clientFirstName, referral.clientLastName].filter(Boolean).join(" ") || "a client";
+  const baseResponse = { ...acceptanceReq, agentName: formatName(agent), referralTitle: referral.title, acceptanceUrl: acceptUrl };
+
+  if (delivery === "link") {
+    // Just return the URL — no send
+    req.log.info({ referralId, token }, "Acceptance link generated (no send)");
+    res.status(201).json(baseResponse);
+    return;
+  }
+
+  if (delivery === "email") {
+    const senderName = officeSenderName(office);
+    const replyTo = officeReplyTo(office);
+    const footerHtml = officeFooterHtml(office);
+    req.log.info({ referralId, agentEmail: agent.email }, "Sending acceptance request email");
+    try {
+      const { client, fromEmail } = await getUncachableResendClient();
+      const fromAddress = fromEmail.includes("<") ? fromEmail.replace(/^.*<(.+)>.*$/, `${senderName} <$1>`) : `${senderName} <${fromEmail}>`;
+      const result = await client.emails.send({
+        from: fromAddress,
+        to: [agent.email],
+        ...(replyTo ? { replyTo } : {}),
+        subject: `New referral assigned to you: ${referral.title}`,
+        html: `
+          <div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px">
+            <h2 style="color:#1e293b;margin-bottom:8px">New Referral Assignment</h2>
+            <p style="color:#475569;margin-bottom:24px">
+              Hi ${agent.firstName}, you have been assigned a new referral for <strong>${clientName}</strong>. Please review the details and accept the referral below.
+            </p>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin-bottom:24px">
+              <p style="margin:0;font-weight:600;color:#0f172a">${referral.title}</p>
+              ${referral.description ? `<p style="margin:8px 0 0;color:#64748b;font-size:14px">${referral.description}</p>` : ""}
+            </div>
+            <a href="${acceptUrl}"
+              style="display:inline-block;background:#2563eb;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600">
+              Review &amp; Accept Referral
+            </a>
+            <p style="color:#94a3b8;font-size:12px;margin-top:24px">
+              This link is unique to you. If you have questions, please reply to this email.
+            </p>
+            ${footerHtml}
+          </div>
+        `,
+      });
+      if (result.error) {
+        req.log.error({ resendError: result.error, agentEmail: agent.email }, "Rejected acceptance request email");
+        res.status(500).json({ error: result.error.message ?? "Email rejected", detail: result.error });
+        return;
+      }
+      req.log.info({ messageId: result.data?.id, agentEmail: agent.email }, "Acceptance request email sent");
+      res.status(201).json(baseResponse);
+    } catch (err: any) {
+      req.log.error({ err }, "Failed to send acceptance request email");
+      res.status(500).json({ error: err?.message ?? "Failed to send email" });
+    }
+    return;
+  }
+
+  // Default: SMS
+  const officePrefix = officeSmsPrefix(office);
   const body = `${officePrefix}Hi ${agent.firstName}, you have been assigned a new referral lead for ${clientName}. Please review the details and accept the referral here:\n\n${acceptUrl}`;
-
   req.log.info({ referralId, agentPhone: agent.phone }, "Sending acceptance request SMS");
-
   try {
-    const sid = await sendSms(agent.phone, body);
+    const sid = await sendSms(agent.phone!, body);
     req.log.info({ sid, agentPhone: agent.phone }, "Acceptance request SMS sent");
-    res.status(201).json({
-      ...acceptanceReq,
-      agentName: formatName(agent),
-      referralTitle: referral.title,
-    });
+    res.status(201).json(baseResponse);
   } catch (err: any) {
     req.log.error({ err }, "Failed to send acceptance request SMS");
     res.status(500).json({ error: err?.message ?? "Failed to send SMS" });

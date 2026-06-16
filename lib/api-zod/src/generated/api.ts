@@ -2617,6 +2617,38 @@ export const SendAccountingSheetEmailResponse = zod.object({
 });
 
 /**
+ * @summary Send a form link to the assigned agent via SMS
+ */
+export const SendFormSmsBody = zod.object({
+  referralId: zod.number(),
+  token: zod.string(),
+  baseUrl: zod.string().optional(),
+  templateTitle: zod.string().optional(),
+});
+
+export const SendFormSmsResponse = zod.object({
+  success: zod.boolean(),
+  agentPhone: zod.string(),
+  sid: zod.string().optional(),
+});
+
+/**
+ * @summary Send a form link to the assigned agent via email
+ */
+export const SendFormEmailBody = zod.object({
+  referralId: zod.number(),
+  token: zod.string(),
+  baseUrl: zod.string().optional(),
+  templateTitle: zod.string().optional(),
+});
+
+export const SendFormEmailResponse = zod.object({
+  success: zod.boolean(),
+  agentEmail: zod.string(),
+  messageId: zod.string().nullish(),
+});
+
+/**
  * @summary Send update request link to agent via SMS
  */
 export const SendUpdateRequestSmsBody = zod.object({
@@ -2658,6 +2690,7 @@ export const SendAcceptanceRequestParams = zod.object({
 export const SendAcceptanceRequestBody = zod.object({
   baseUrl: zod.string().optional(),
   tenureMonths: zod.number().optional(),
+  delivery: zod.enum(["sms", "email", "link"]).optional(),
 });
 
 /**

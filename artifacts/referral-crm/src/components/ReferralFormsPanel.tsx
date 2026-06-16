@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   FormInput, CheckCircle2, Clock, ChevronDown,
   ChevronUp, Copy, Eye, Send, Link as LinkIcon,
+  MessageCircle, Mail,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,8 @@ import {
   getListFormSubmissionsQueryKey,
   useListFormSubmissions,
   useCreateFormSubmission,
+  useSendFormSms,
+  useSendFormEmail,
   type FormSubmission,
   type FormSubmissionResponsesItem,
 } from "@workspace/api-client-react";
@@ -24,18 +27,25 @@ import { useToast } from "@/hooks/use-toast";
 interface Props {
   referralId: number;
   referralTitle: string;
+  agentHasPhone?: boolean;
+  agentHasEmail?: boolean;
 }
 
-export function ReferralFormsPanel({ referralId, referralTitle }: Props) {
+type Delivery = "link" | "sms" | "email";
+
+export function ReferralFormsPanel({ referralId, referralTitle, agentHasPhone = false, agentHasEmail = false }: Props) {
   const { toast } = useToast();
   const qc = useQueryClient();
 
   const { data: templates } = useListFormTemplates();
   const { data: submissions, isLoading } = useListFormSubmissions(referralId);
   const createSubmission = useCreateFormSubmission();
+  const sendFormSms = useSendFormSms();
+  const sendFormEmail = useSendFormEmail();
 
   const [sendOpen, setSendOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<string>("");
+  const [delivery, setDelivery] = useState<Delivery>("link");
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [createdLink, setCreatedLink] = useState<string | null>(null);
 
@@ -46,16 +56,57 @@ export function ReferralFormsPanel({ referralId, referralTitle }: Props) {
 
   function handleSend() {
     if (!selectedTemplate) return;
+    const selectedTpl = templates?.find(t => String(t.id) === selectedTemplate);
+    const baseUrl = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
+
     createSubmission.mutate(
       { id: referralId, data: { templateId: Number(selectedTemplate) } },
       {
         onSuccess: (sub) => {
           qc.invalidateQueries({ queryKey: getListFormSubmissionsQueryKey(referralId) });
           const link = getFormUrl(sub.token);
-          setCreatedLink(link);
-          setSendOpen(false);
-          setSelectedTemplate("");
-          toast({ title: "Form link created — copy it below" });
+
+          if (delivery === "sms") {
+            sendFormSms.mutate(
+              { data: { referralId, token: sub.token, baseUrl, templateTitle: selectedTpl?.title } },
+              {
+                onSuccess: (r) => {
+                  setSendOpen(false);
+                  setSelectedTemplate("");
+                  setDelivery("link");
+                  toast({ title: `Form link sent via SMS to ${r.agentPhone}` });
+                },
+                onError: (err: Error) => {
+                  const msg = err.message?.includes("phone") ? "Agent has no phone number on file" : "Failed to send SMS";
+                  toast({ title: msg, variant: "destructive" });
+                },
+              }
+            );
+          } else if (delivery === "email") {
+            sendFormEmail.mutate(
+              { data: { referralId, token: sub.token, baseUrl, templateTitle: selectedTpl?.title } },
+              {
+                onSuccess: (r) => {
+                  setSendOpen(false);
+                  setSelectedTemplate("");
+                  setDelivery("link");
+                  toast({ title: `Form link emailed to ${r.agentEmail}` });
+                },
+                onError: (err: Error) => {
+                  const msg = err.message?.includes("email") ? "Agent has no email address on file" : "Failed to send email";
+                  toast({ title: msg, variant: "destructive" });
+                },
+              }
+            );
+          } else {
+            // Copy link
+            navigator.clipboard.writeText(link).catch(() => {});
+            setCreatedLink(link);
+            setSendOpen(false);
+            setSelectedTemplate("");
+            setDelivery("link");
+            toast({ title: "Form link copied to clipboard" });
+          }
         },
         onError: () => toast({ title: "Failed to create form link", variant: "destructive" }),
       }
@@ -67,6 +118,8 @@ export function ReferralFormsPanel({ referralId, referralTitle }: Props) {
       toast({ title: "Link copied to clipboard" });
     });
   }
+
+  const isBusy = createSubmission.isPending || sendFormSms.isPending || sendFormEmail.isPending;
 
   return (
     <>
@@ -103,7 +156,7 @@ export function ReferralFormsPanel({ referralId, referralTitle }: Props) {
                   <div className="flex items-start gap-2">
                     <LinkIcon className="w-3.5 h-3.5 text-green-600 mt-0.5 shrink-0" />
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold text-green-800 mb-0.5">Form link ready — share with agent</p>
+                      <p className="text-xs font-semibold text-green-800 mb-0.5">Form link copied — paste it to share with the agent</p>
                       <p className="text-xs text-green-700 font-mono truncate break-all">{createdLink}</p>
                     </div>
                     <Button
@@ -133,44 +186,79 @@ export function ReferralFormsPanel({ referralId, referralTitle }: Props) {
       </Card>
 
       {/* Send form dialog */}
-      <Dialog open={sendOpen} onOpenChange={v => { setSendOpen(v); if (!v) setSelectedTemplate(""); }}>
+      <Dialog open={sendOpen} onOpenChange={v => { setSendOpen(v); if (!v) { setSelectedTemplate(""); setDelivery("link"); } }}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Send className="w-4 h-4" /> Send Form
             </DialogTitle>
           </DialogHeader>
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Select a form template. A unique link will be generated that you can share with the agent.
-            </p>
-            <Select value={selectedTemplate} onValueChange={setSelectedTemplate}>
-              <SelectTrigger>
-                <SelectValue placeholder="Choose a form…" />
-              </SelectTrigger>
-              <SelectContent>
-                {!templates?.length ? (
-                  <div className="px-3 py-2 text-sm text-muted-foreground">
-                    No forms yet — create one in Form Builder
-                  </div>
-                ) : (
-                  templates.map(t => (
-                    <SelectItem key={t.id} value={String(t.id)}>
-                      <span>{t.title}</span>
-                      <span className="ml-1 text-xs text-muted-foreground">({t.fields.length} fields)</span>
-                    </SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
+          <div className="space-y-4">
+            {/* Template selector */}
+            <div>
+              <p className="text-xs font-medium text-muted-foreground mb-1.5">Form template</p>
+              <Select value={selectedTemplate} onValueChange={setSelectedTemplate}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Choose a form…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {!templates?.length ? (
+                    <div className="px-3 py-2 text-sm text-muted-foreground">
+                      No forms yet — create one in Form Builder
+                    </div>
+                  ) : (
+                    templates.map(t => (
+                      <SelectItem key={t.id} value={String(t.id)}>
+                        <span>{t.title}</span>
+                        <span className="ml-1 text-xs text-muted-foreground">({t.fields.length} fields)</span>
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Delivery picker */}
+            <div>
+              <p className="text-xs font-medium text-muted-foreground mb-2">Send via</p>
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  { key: "link" as Delivery, label: "Copy Link", Icon: Copy, avail: true },
+                  { key: "sms" as Delivery, label: "SMS", Icon: MessageCircle, avail: agentHasPhone },
+                  { key: "email" as Delivery, label: "Email", Icon: Mail, avail: agentHasEmail },
+                ]).map(({ key, label, Icon, avail }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={!avail}
+                    onClick={() => setDelivery(key)}
+                    className={`flex flex-col items-center gap-1.5 py-3 px-2 rounded-lg border-2 text-xs font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                      delivery === key
+                        ? "border-primary bg-primary/5 text-primary"
+                        : "border-border text-muted-foreground hover:border-primary/40"
+                    }`}
+                    title={!avail ? (key === "sms" ? "No phone on file" : "No email on file") : label}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {delivery === "link" && (
+                <p className="text-xs text-muted-foreground mt-1.5">Link will be copied to your clipboard</p>
+              )}
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setSendOpen(false)}>Cancel</Button>
             <Button
               onClick={handleSend}
-              disabled={!selectedTemplate || createSubmission.isPending || !templates?.length}
+              disabled={!selectedTemplate || isBusy || !templates?.length}
             >
-              {createSubmission.isPending ? "Creating…" : "Create Link"}
+              {isBusy ? "Sending…"
+                : delivery === "link" ? "Copy Link"
+                : delivery === "sms" ? "Send via SMS"
+                : "Send via Email"}
             </Button>
           </DialogFooter>
         </DialogContent>

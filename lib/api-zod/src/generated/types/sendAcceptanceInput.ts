@@ -5,8 +5,10 @@
  * Referral CRM API
  * OpenAPI spec version: 0.1.0
  */
+import type { SendAcceptanceInputDelivery } from "./sendAcceptanceInputDelivery";
 
 export interface SendAcceptanceInput {
   baseUrl?: string;
   tenureMonths?: number;
+  delivery?: SendAcceptanceInputDelivery;
 }
