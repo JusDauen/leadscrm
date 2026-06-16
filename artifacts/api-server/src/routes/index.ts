@@ -24,6 +24,7 @@ import referralSourcesRouter from "./referralSources";
 import formsRouter from "./forms";
 import intakeRouter from "./intake";
 import leadsRouter from "./leads";
+import liveUpdatesRouter from "./liveUpdates";
 
 const router: IRouter = Router();
 
@@ -37,6 +38,7 @@ const PUBLIC_PATH_PREFIXES = [
   "/intake/webhook",
   "/sms",
   "/emails",
+  "/live/",
 ];
 
 router.use((req: Request, res: Response, next: NextFunction) => {
@@ -70,5 +72,6 @@ router.use(referralSourcesRouter);
 router.use(formsRouter);
 router.use(intakeRouter);
 router.use(leadsRouter);
+router.use(liveUpdatesRouter);
 
 export default router;

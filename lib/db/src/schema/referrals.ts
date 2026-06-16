@@ -75,6 +75,7 @@ export const referralsTable = pgTable("referrals", {
   actualEscrowCo: text("actual_escrow_co"),
   specialInstructions: text("special_instructions"),
   tenureMonths: integer("tenure_months").default(24),
+  liveUpdateToken: text("live_update_token").unique(),
   stageChangedAt: timestamp("stage_changed_at"),
   deadReasonNote: text("dead_reason_note"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

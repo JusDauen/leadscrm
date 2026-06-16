@@ -196,6 +196,16 @@ router.post("/acceptance-requests/:token/accept", async (req, res): Promise<void
   }
 
   const acceptedAt = new Date();
+
+  // Generate a permanent live-update token for this referral (idempotent — keep existing if already set)
+  const [currentReferral] = await db.select().from(referralsTable).where(eq(referralsTable.id, request.referralId));
+  let liveUpdateToken = currentReferral?.liveUpdateToken ?? null;
+  if (!liveUpdateToken) {
+    const { randomUUID } = await import("crypto");
+    liveUpdateToken = randomUUID();
+    await db.update(referralsTable).set({ liveUpdateToken }).where(eq(referralsTable.id, request.referralId));
+  }
+
   const [updated] = await db
     .update(referralAcceptanceRequestsTable)
     .set({ status: "accepted", agentSignature: agentSignature.trim(), acceptedAt })
@@ -227,6 +237,10 @@ router.post("/acceptance-requests/:token/accept", async (req, res): Promise<void
     const fees = await db.select().from(feesTable).where(eq(feesTable.referralId, referral.id));
     const primaryFee = fees.find(f => f.type === "referral_fee") ?? fees[0] ?? null;
 
+    const domains = process.env.REPLIT_DOMAINS ?? "";
+    const baseUrl = domains.split(",")[0]?.trim() ? `https://${domains.split(",")[0].trim()}` : "";
+    const liveLink = liveUpdateToken && baseUrl ? `${baseUrl}/live/${liveUpdateToken}` : null;
+
     const lines = [
       `${officePrefix}Hi ${agent.firstName}, thank you for accepting the referral for ${clientName}.`,
       "",
@@ -240,6 +254,9 @@ router.post("/acceptance-requests/:token/accept", async (req, res): Promise<void
       priceRange ? `Price Range: ${priceRange}` : null,
       primaryFee ? `Referral Fee: ${fmtCurrency(primaryFee.amount)} (${primaryFee.type?.replace(/_/g, " ")})` : null,
       `Tenure: ${tenureMonths} months (expires ${expiryDate})`,
+      liveLink ? "" : null,
+      liveLink ? `=== Your Update Link (use anytime) ===` : null,
+      liveLink ? liveLink : null,
     ].filter((l) => l !== null).join("\n");
 
     try {

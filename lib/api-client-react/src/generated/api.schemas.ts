@@ -1846,6 +1846,30 @@ export interface ReminderInput {
   referralId?: number;
 }
 
+export interface LiveUpdateContext {
+  referralId: number;
+  referralTitle: string;
+  /** @nullable */
+  referralDescription?: string | null;
+  referralStatus: string;
+  agentId: number;
+  agentName: string;
+  /** @nullable */
+  agentEmail?: string | null;
+  /** @nullable */
+  clientName?: string | null;
+  /** @nullable */
+  clientType?: string | null;
+  /** @nullable */
+  referralSourceName?: string | null;
+  /** @nullable */
+  feeAmount?: number | null;
+  /** @nullable */
+  feePayableTo?: string | null;
+  /** @nullable */
+  tenureMonths?: number | null;
+}
+
 export type AgentUpdateCurrentStatus =
   (typeof AgentUpdateCurrentStatus)[keyof typeof AgentUpdateCurrentStatus];
 

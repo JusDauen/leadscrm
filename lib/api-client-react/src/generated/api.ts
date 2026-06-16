@@ -94,6 +94,7 @@ import type {
   ListReferralSourcesParams,
   ListReferralsParams,
   ListRemindersParams,
+  LiveUpdateContext,
   NotificationCount,
   NotificationItem,
   Office,
@@ -3749,6 +3750,182 @@ export const useSubmitUpdateRequest = <
   TContext
 > => {
   return useMutation(getSubmitUpdateRequestMutationOptions(options));
+};
+
+/**
+ * @summary Get referral context for the permanent living-link update form (public)
+ */
+export const getGetLiveUpdateContextUrl = (token: string) => {
+  return `/api/live/${token}`;
+};
+
+export const getLiveUpdateContext = async (
+  token: string,
+  options?: RequestInit,
+): Promise<LiveUpdateContext> => {
+  return customFetch<LiveUpdateContext>(getGetLiveUpdateContextUrl(token), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetLiveUpdateContextQueryKey = (token: string) => {
+  return [`/api/live/${token}`] as const;
+};
+
+export const getGetLiveUpdateContextQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLiveUpdateContext>>,
+  TError = ErrorType<void>,
+>(
+  token: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLiveUpdateContext>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetLiveUpdateContextQueryKey(token);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getLiveUpdateContext>>
+  > = ({ signal }) =>
+    getLiveUpdateContext(token, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!token,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getLiveUpdateContext>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetLiveUpdateContextQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getLiveUpdateContext>>
+>;
+export type GetLiveUpdateContextQueryError = ErrorType<void>;
+
+/**
+ * @summary Get referral context for the permanent living-link update form (public)
+ */
+
+export function useGetLiveUpdateContext<
+  TData = Awaited<ReturnType<typeof getLiveUpdateContext>>,
+  TError = ErrorType<void>,
+>(
+  token: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLiveUpdateContext>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLiveUpdateContextQueryOptions(token, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Submit a live update (public, link never expires)
+ */
+export const getSubmitLiveUpdateUrl = (token: string) => {
+  return `/api/live/${token}/submit`;
+};
+
+export const submitLiveUpdate = async (
+  token: string,
+  agentUpdateSubmission: AgentUpdateSubmission,
+  options?: RequestInit,
+): Promise<AgentUpdate> => {
+  return customFetch<AgentUpdate>(getSubmitLiveUpdateUrl(token), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(agentUpdateSubmission),
+  });
+};
+
+export const getSubmitLiveUpdateMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitLiveUpdate>>,
+    TError,
+    { token: string; data: BodyType<AgentUpdateSubmission> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof submitLiveUpdate>>,
+  TError,
+  { token: string; data: BodyType<AgentUpdateSubmission> },
+  TContext
+> => {
+  const mutationKey = ["submitLiveUpdate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof submitLiveUpdate>>,
+    { token: string; data: BodyType<AgentUpdateSubmission> }
+  > = (props) => {
+    const { token, data } = props ?? {};
+
+    return submitLiveUpdate(token, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SubmitLiveUpdateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof submitLiveUpdate>>
+>;
+export type SubmitLiveUpdateMutationBody = BodyType<AgentUpdateSubmission>;
+export type SubmitLiveUpdateMutationError = ErrorType<void>;
+
+/**
+ * @summary Submit a live update (public, link never expires)
+ */
+export const useSubmitLiveUpdate = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitLiveUpdate>>,
+    TError,
+    { token: string; data: BodyType<AgentUpdateSubmission> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof submitLiveUpdate>>,
+  TError,
+  { token: string; data: BodyType<AgentUpdateSubmission> },
+  TContext
+> => {
+  return useMutation(getSubmitLiveUpdateMutationOptions(options));
 };
 
 /**

@@ -17,6 +17,7 @@ import Settings from "@/pages/Settings";
 import AgentUpdateForm from "@/pages/AgentUpdateForm";
 import AgentAcceptanceForm from "@/pages/AgentAcceptanceForm";
 import AgentFormFill from "@/pages/AgentFormFill";
+import AgentLiveUpdateForm from "@/pages/AgentLiveUpdateForm";
 import FormBuilder from "@/pages/FormBuilder";
 import IntakeQueue from "@/pages/IntakeQueue";
 import LeadPipeline from "@/pages/LeadPipeline";
@@ -77,6 +78,7 @@ function Router() {
       <Route path="/update/:token" component={AgentUpdateForm} />
       <Route path="/accept/:token" component={AgentAcceptanceForm} />
       <Route path="/form/:token" component={AgentFormFill} />
+      <Route path="/live/:token" component={AgentLiveUpdateForm} />
       <Route path="/login" component={Login} />
       <Route>
         <SessionGuard>

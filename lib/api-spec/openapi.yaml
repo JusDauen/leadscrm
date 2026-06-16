@@ -943,6 +943,54 @@ paths:
         "409":
           description: Already submitted
 
+  /live/{token}:
+    get:
+      operationId: getLiveUpdateContext
+      tags: [agent-updates]
+      summary: Get referral context for the permanent living-link update form (public)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Referral context for the agent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveUpdateContext"
+        "404":
+          description: Token not found
+
+  /live/{token}/submit:
+    post:
+      operationId: submitLiveUpdate
+      tags: [agent-updates]
+      summary: Submit a live update (public, link never expires)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentUpdateSubmission"
+      responses:
+        "201":
+          description: Update recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentUpdate"
+        "404":
+          description: Token not found
+
   # ---- COMMUNICATIONS ----
   /communications:
     get:
@@ -4356,6 +4404,37 @@ components:
           type: integer
         referralId:
           type: integer
+
+    LiveUpdateContext:
+      type: object
+      required: [referralId, referralTitle, referralStatus, agentId, agentName]
+      properties:
+        referralId:
+          type: integer
+        referralTitle:
+          type: string
+        referralDescription:
+          type: ["string", "null"]
+        referralStatus:
+          type: string
+        agentId:
+          type: integer
+        agentName:
+          type: string
+        agentEmail:
+          type: ["string", "null"]
+        clientName:
+          type: ["string", "null"]
+        clientType:
+          type: ["string", "null"]
+        referralSourceName:
+          type: ["string", "null"]
+        feeAmount:
+          type: ["number", "null"]
+        feePayableTo:
+          type: ["string", "null"]
+        tenureMonths:
+          type: ["integer", "null"]
 
     AgentUpdate:
       type: object

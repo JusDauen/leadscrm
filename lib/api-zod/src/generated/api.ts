@@ -1780,6 +1780,50 @@ export const SubmitUpdateRequestBody = zod.object({
 });
 
 /**
+ * @summary Get referral context for the permanent living-link update form (public)
+ */
+export const GetLiveUpdateContextParams = zod.object({
+  token: zod.coerce.string(),
+});
+
+export const GetLiveUpdateContextResponse = zod.object({
+  referralId: zod.number(),
+  referralTitle: zod.string(),
+  referralDescription: zod.string().nullish(),
+  referralStatus: zod.string(),
+  agentId: zod.number(),
+  agentName: zod.string(),
+  agentEmail: zod.string().nullish(),
+  clientName: zod.string().nullish(),
+  clientType: zod.string().nullish(),
+  referralSourceName: zod.string().nullish(),
+  feeAmount: zod.number().nullish(),
+  feePayableTo: zod.string().nullish(),
+  tenureMonths: zod.number().nullish(),
+});
+
+/**
+ * @summary Submit a live update (public, link never expires)
+ */
+export const SubmitLiveUpdateParams = zod.object({
+  token: zod.coerce.string(),
+});
+
+export const SubmitLiveUpdateBody = zod.object({
+  currentStatus: zod.enum([
+    "on_track",
+    "needs_attention",
+    "blocked",
+    "completed",
+    "lost",
+  ]),
+  progressNotes: zod.string(),
+  nextSteps: zod.string().optional(),
+  expectedCloseDate: zod.string().optional(),
+  blockers: zod.string().optional(),
+});
+
+/**
  * @summary List communications
  */
 export const ListCommunicationsQueryParams = zod.object({
