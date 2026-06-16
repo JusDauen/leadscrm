@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { and, eq, isNull, lte, isNotNull } from "drizzle-orm";
 import {
   db,
@@ -5,13 +6,21 @@ import {
   followUpStepsTable,
   referralsTable,
   contactsTable,
+  referralUpdateRequestsTable,
 } from "@workspace/db";
 import { sendSms } from "./sms";
 import { getOfficeForAgent, officeSmsPrefix } from "./lib/officeContext";
 import { logger } from "./lib/logger";
 
+function getBaseUrl(): string {
+  const domains = process.env.REPLIT_DOMAINS ?? "";
+  const first = domains.split(",")[0]?.trim();
+  return first ? `https://${first}` : "";
+}
+
 export async function processScheduledSms(): Promise<void> {
   const now = new Date();
+  const baseUrl = getBaseUrl();
 
   // Find pending steps with a scheduled send date that has arrived and SMS not yet sent
   const dueSteps = await db
@@ -46,6 +55,8 @@ export async function processScheduledSms(): Promise<void> {
     let toName = "Agent";
     let contextLabel = "";
     let resolvedAgentId: number | null = null;
+    let referralId: number | null = null;
+    let agentId: number | null = null;
 
     if (plan.referralId) {
       const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, plan.referralId));
@@ -56,6 +67,8 @@ export async function processScheduledSms(): Promise<void> {
           toName = `${agent.firstName} ${agent.lastName}`;
           contextLabel = referral.title;
           resolvedAgentId = agent.id;
+          referralId = referral.id;
+          agentId = agent.id;
         }
       }
     } else if (plan.contactId) {
@@ -78,7 +91,28 @@ export async function processScheduledSms(): Promise<void> {
 
     const stepLines = steps.slice(0, 5).map((s, i) => `${i + 1}. ${s.title}`).join("\n");
     const moreCount = steps.length > 5 ? ` (+${steps.length - 5} more)` : "";
-    const body = `${officePrefix}Hi ${toName}, follow-up reminder: ${plan.title}${contextLabel ? ` (${contextLabel})` : ""}\n\nDue today:\n${stepLines}${moreCount}`;
+    const stepSummary = `${stepLines}${moreCount}`;
+
+    // For referral-linked plans, generate a unique update-request link
+    let actionUrl = baseUrl ? `${baseUrl}/follow-up-plans` : "";
+    if (referralId && agentId) {
+      const token = randomUUID();
+      const formMessage = `Please provide an update on the following due activities:\n${stepSummary}`;
+      await db.insert(referralUpdateRequestsTable).values({
+        referralId,
+        agentId,
+        token,
+        status: "pending",
+        message: formMessage,
+      });
+      actionUrl = baseUrl ? `${baseUrl}/update/${token}` : "";
+    }
+
+    const body = [
+      `${officePrefix}Hi ${toName}, follow-up reminder for: ${plan.title}${contextLabel ? ` (${contextLabel})` : ""}`,
+      `\nDue today:\n${stepSummary}`,
+      actionUrl ? `\nSubmit your update: ${actionUrl}` : "",
+    ].join("").trim();
 
     try {
       const sid = await sendSms(toPhone, body);

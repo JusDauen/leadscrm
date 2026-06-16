@@ -104,10 +104,29 @@ router.post("/sms/send-milestone-reminder", async (req, res): Promise<void> => {
 
   const stepLines = pendingSteps.slice(0, 5).map((s, i) => `${i + 1}. ${s.title}`).join("\n");
   const moreCount = pendingSteps.length > 5 ? ` (+${pendingSteps.length - 5} more)` : "";
-  const dashboardUrl = baseUrl ? `${baseUrl}/follow-up-plans` : "";
+  const stepSummary = `${stepLines}${moreCount}`;
+
+  // For referral-linked plans, generate a unique update-request link; otherwise link to dashboard
+  let actionUrl = baseUrl ? `${baseUrl}/follow-up-plans` : "";
+  if (plan.referralId && resolvedAgentId && pendingSteps.length > 0) {
+    const token = randomUUID();
+    const formMessage = `Please provide an update on the following due activities:\n${stepSummary}`;
+    await db.insert(referralUpdateRequestsTable).values({
+      referralId: plan.referralId,
+      agentId: resolvedAgentId,
+      token,
+      status: "pending",
+      message: formMessage,
+    });
+    actionUrl = baseUrl ? `${baseUrl}/update/${token}` : "";
+  }
 
   const body = pendingSteps.length > 0
-    ? `${officePrefix}Hi ${toName}, reminder for follow-up plan: ${plan.title}${contextLabel ? ` (${contextLabel})` : ""}\n\nPending:\n${stepLines}${moreCount}${dashboardUrl ? `\n\nView: ${dashboardUrl}` : ""}`
+    ? [
+        `${officePrefix}Hi ${toName}, reminder for follow-up plan: ${plan.title}${contextLabel ? ` (${contextLabel})` : ""}`,
+        `\nPending:\n${stepSummary}`,
+        actionUrl ? `\nSubmit your update: ${actionUrl}` : "",
+      ].join("").trim()
     : `${officePrefix}Hi ${toName}, all milestones in "${plan.title}" are complete!`;
 
   req.log.info({ planId: plan.id, toPhone }, "Sending milestone reminder SMS");
