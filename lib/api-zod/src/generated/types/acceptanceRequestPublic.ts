@@ -17,6 +17,12 @@ export interface AcceptanceRequestPublic {
   agentId: number;
   agentName: string;
   /** @nullable */
+  referralSourceName?: string | null;
+  /** @nullable */
+  referralSourceType?: string | null;
+  /** @nullable */
+  referralSourceWebsite?: string | null;
+  /** @nullable */
   clientName?: string | null;
   /** @nullable */
   clientType?: string | null;

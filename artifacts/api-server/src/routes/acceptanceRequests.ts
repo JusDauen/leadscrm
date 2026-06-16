@@ -8,6 +8,7 @@ import {
   referralsTable,
   contactsTable,
   feesTable,
+  referralSourcesTable,
 } from "@workspace/db";
 import { sendSms } from "../sms";
 import { requireAdmin } from "../middleware/auth";
@@ -111,6 +112,10 @@ router.get("/acceptance-requests/:token", async (req, res): Promise<void> => {
   const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, request.referralId));
   const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, request.agentId));
 
+  const [referralSource] = referral
+    ? await db.select().from(referralSourcesTable).where(eq(referralSourcesTable.id, referral.referralSourceId))
+    : [];
+
   // Check referral-level acceptance — any token for this referral may have been accepted
   const allRequestsForReferral = await db
     .select()
@@ -140,6 +145,9 @@ router.get("/acceptance-requests/:token", async (req, res): Promise<void> => {
     referralTitle: referral?.title ?? "",
     agentId: request.agentId,
     agentName: agent ? formatName(agent) : "",
+    referralSourceName: referralSource?.name ?? null,
+    referralSourceType: referralSource?.type ?? null,
+    referralSourceWebsite: referralSource?.website ?? null,
     clientName,
     clientType: referral?.clientType ?? null,
     clientPhone: referral?.clientPhone ?? null,

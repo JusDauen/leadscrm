@@ -1,6 +1,6 @@
 import { useParams } from "wouter";
 import { useState } from "react";
-import { CheckCircle, AlertCircle, Loader2, FileSignature, User, DollarSign, Phone, Mail, MapPin, Search, Home, Calendar } from "lucide-react";
+import { CheckCircle, AlertCircle, Loader2, FileSignature, User, DollarSign, Phone, Mail, MapPin, Search, Home, Calendar, Building2, Globe, SendHorizonal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -138,6 +138,37 @@ export default function AgentAcceptanceForm() {
             <p className="text-sm font-medium text-foreground">{request.referralTitle}</p>
           </CardContent>
         </Card>
+
+        {/* Referral Source */}
+        {request.referralSourceName && (
+          <Card>
+            <CardHeader className="pb-2 pt-4">
+              <CardTitle className="text-sm font-semibold">Referral Source</CardTitle>
+            </CardHeader>
+            <CardContent className="pb-4 space-y-2">
+              <div className="flex items-center gap-2 text-sm">
+                <Building2 className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                <span className="font-medium">{request.referralSourceName}</span>
+                {request.referralSourceType && (
+                  <span className="text-xs text-muted-foreground capitalize">({request.referralSourceType})</span>
+                )}
+              </div>
+              {request.referralSourceWebsite && (
+                <div className="flex items-center gap-2 text-sm">
+                  <Globe className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                  <a
+                    href={request.referralSourceWebsite}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary underline underline-offset-2 text-xs"
+                  >
+                    {request.referralSourceWebsite}
+                  </a>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Client Details */}
         <Card>

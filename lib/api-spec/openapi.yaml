@@ -4516,6 +4516,12 @@ components:
           type: integer
         agentName:
           type: string
+        referralSourceName:
+          type: ["string", "null"]
+        referralSourceType:
+          type: ["string", "null"]
+        referralSourceWebsite:
+          type: ["string", "null"]
         clientName:
           type: ["string", "null"]
         clientType:
