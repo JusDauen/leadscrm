@@ -1,6 +1,6 @@
 import { useParams, useLocation } from "wouter";
 import { useState } from "react";
-import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell, MessageCircle, Building2, Phone, Mail, MapPin, Home, Search, FileSignature, Download, History, ThumbsUp, ThumbsDown, Filter, Activity, ClipboardCheck, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell, MessageCircle, Building2, Phone, Mail, MapPin, Home, Search, FileSignature, Download, History, ThumbsUp, ThumbsDown, Filter, Activity, ClipboardCheck, CheckCircle2, TrendingUp, Receipt } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -1608,207 +1608,253 @@ export default function ReferralDetail() {
         </Card>
       )}
 
-      {/* Transaction Details */}
-      <Card>
-        <CardHeader className="pb-2 flex flex-row items-center justify-between">
-          <CardTitle className="text-sm font-semibold flex items-center gap-2">
-            <Building2 className="w-4 h-4" /> Transaction Details
-          </CardTitle>
-          <Button size="sm" variant="outline" onClick={openTransactionEdit}>
-            <Edit className="w-3.5 h-3.5 mr-1" /> Edit
-          </Button>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {referral.transactionAddress && (
-            <div>
-              <p className="text-xs text-muted-foreground">Transaction Address</p>
-              <p className="text-sm font-medium">{referral.transactionAddress}</p>
-            </div>
-          )}
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <p className="text-xs text-muted-foreground">File #</p>
-              <p className="text-sm">{referral.fileNumber ?? "—"}</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Referral Type</p>
-              <p className="text-sm">{referral.referralType ?? "—"}</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">W-9 on File</p>
-              <p className="text-sm">{referral.w9OnFile === true ? "Yes" : referral.w9OnFile === false ? "No" : "—"}</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <p className="text-xs text-muted-foreground">Contract Date</p>
-              <p className="text-sm">{referral.contractDate ? new Date(referral.contractDate).toLocaleDateString() : "—"}</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Est. Closing</p>
-              <p className="text-sm">{referral.estClosingDate ? new Date(referral.estClosingDate).toLocaleDateString() : "—"}</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">List Price</p>
-              <p className="text-sm font-medium">{referral.listPrice ? fmt(referral.listPrice) : "—"}</p>
-            </div>
-          </div>
-          {(referral.preferredMortgageCo || referral.actualMortgageCo || referral.preferredTitleCo || referral.actualTitleCo || referral.preferredEscrowCo || referral.actualEscrowCo) && (
-            <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Service Companies</p>
-              <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
-                <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Pref. Mortgage:</span><span>{referral.preferredMortgageCo ?? "—"}</span></div>
-                <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Actual Mortgage:</span><span>{referral.actualMortgageCo ?? "—"}</span></div>
-                <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Pref. Title:</span><span>{referral.preferredTitleCo ?? "—"}</span></div>
-                <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Actual Title:</span><span>{referral.actualTitleCo ?? "—"}</span></div>
-                <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Pref. Escrow:</span><span>{referral.preferredEscrowCo ?? "—"}</span></div>
-                <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Actual Escrow:</span><span>{referral.actualEscrowCo ?? "—"}</span></div>
-              </div>
-            </div>
-          )}
-          {referral.specialInstructions && (
-            <div>
-              <p className="text-xs text-muted-foreground">Special Instructions</p>
-              <p className="text-sm">{referral.specialInstructions}</p>
-            </div>
-          )}
-          {!referral.transactionAddress && !referral.fileNumber && !referral.referralType && !referral.contractDate && !referral.estClosingDate && !referral.listPrice && (
-            <p className="text-sm text-muted-foreground">No transaction details recorded — click Edit to add them.</p>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Closing Details */}
-      {isAdmin && (() => {
+      {/* Financials */}
+      {(() => {
         const primaryFee = fees?.[0];
         const hasSalePrice = primaryFee?.salePrice != null;
+        const grossAmt = hasSalePrice && primaryFee?.grossCommissionPercent != null
+          ? (primaryFee.salePrice! * primaryFee.grossCommissionPercent) / 100 : null;
         const transAmt = hasSalePrice && primaryFee?.transactionCommissionPercent != null
           ? (primaryFee.salePrice! * primaryFee.transactionCommissionPercent) / 100 : null;
         const feeAmt = transAmt != null && primaryFee?.referralFeePercent != null
           ? (transAmt * primaryFee.referralFeePercent) / 100 : null;
         const agciAmt = transAmt != null
           ? transAmt - (primaryFee?.amount ?? 0) : null;
+        const agreedFeeRate = referral.feePercent;
+
         return (
-          <Card className={hasSalePrice ? "border-green-200 bg-green-50/30" : "border-dashed"}>
-            <CardHeader className="pb-2 pt-4 flex flex-row items-center justify-between">
-              <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                <DollarSign className="w-4 h-4 text-green-600" />
-                Closing Details
-                {hasSalePrice && (
-                  <span className="text-xs font-normal text-green-700 bg-green-100 px-2 py-0.5 rounded-full">Recorded</span>
-                )}
-              </CardTitle>
-              <div className="flex items-center gap-2">
-                {hasSalePrice && (
-                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => {
-                    setSheetRecipients(assignedAgent?.email ?? "");
-                    setAccountingSheetOpen(true);
-                  }}>
-                    <Send className="w-3 h-3 mr-1" /> Send Sheet
-                  </Button>
-                )}
-                <Button size="sm" variant={hasSalePrice ? "outline" : "default"} className="h-7 text-xs"
-                  data-testid="button-closing-details" onClick={openClosingDetails}>
-                  {hasSalePrice ? <><Edit className="w-3 h-3 mr-1" /> Update</> : <><Plus className="w-3 h-3 mr-1" /> Enter Closing Details</>}
-                </Button>
+          <Card>
+            {/* ── Header ── */}
+            <CardHeader className="pb-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <DollarSign className="w-4 h-4 text-primary" />
+                  <CardTitle className="text-sm font-semibold">Financials</CardTitle>
+                  {hasSalePrice && (
+                    <span className="text-xs font-normal text-green-700 bg-green-100 px-2 py-0.5 rounded-full">Closed</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 flex-wrap justify-end">
+                  {isAdmin && hasSalePrice && (
+                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => {
+                      setSheetRecipients(assignedAgent?.email ?? "");
+                      setAccountingSheetOpen(true);
+                    }}>
+                      <Send className="w-3 h-3 mr-1" /> Send Sheet
+                    </Button>
+                  )}
+                </div>
               </div>
+              {/* Agreed referral fee rate — set at referral creation, drives fee calculation */}
+              {agreedFeeRate != null && (
+                <div className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 py-1.5 text-xs">
+                  <span className="text-muted-foreground">Agreed referral fee rate:</span>
+                  <span className="font-bold text-primary">{agreedFeeRate}%</span>
+                  <span className="text-muted-foreground">· pre-filled in closing details</span>
+                </div>
+              )}
             </CardHeader>
-            <CardContent className="pb-4">
-              {hasSalePrice ? (
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+
+            <CardContent className="pt-0 space-y-0 divide-y divide-border">
+
+              {/* ── Transaction Details ── */}
+              <div className="pb-4">
+                <div className="flex items-center justify-between mb-3">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5" /> Transaction Details
+                  </p>
+                  <Button size="sm" variant="ghost" className="h-6 text-xs px-2" onClick={openTransactionEdit}>
+                    <Edit className="w-3 h-3 mr-1" /> Edit
+                  </Button>
+                </div>
+
+                {referral.transactionAddress && (
+                  <p className="text-sm font-medium text-foreground mb-2">{referral.transactionAddress}</p>
+                )}
+                <div className="grid grid-cols-3 gap-3 text-sm">
                   <div>
-                    <p className="text-xs text-muted-foreground">Sale Price</p>
-                    <p className="font-semibold text-foreground">{fmt(primaryFee!.salePrice!)}</p>
+                    <p className="text-xs text-muted-foreground">File #</p>
+                    <p className="font-medium">{referral.fileNumber ?? "—"}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">Trans. Commission</p>
-                    <p className="font-medium">{fmtPct(primaryFee!.transactionCommissionPercent)}{transAmt != null ? <span className="text-muted-foreground text-xs ml-1">= {fmt(transAmt)}</span> : null}</p>
+                    <p className="text-xs text-muted-foreground">Referral Type</p>
+                    <p className="font-medium">{referral.referralType ?? "—"}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">Referral Fee {fmtPct(primaryFee!.referralFeePercent)}</p>
-                    <p className="font-bold text-primary">{fmt(feeAmt ?? primaryFee!.amount)}</p>
-                    <p className="text-xs text-muted-foreground">to {primaryFee!.payableTo}</p>
+                    <p className="text-xs text-muted-foreground">W-9 on File</p>
+                    <p className="font-medium">{referral.w9OnFile === true ? "Yes" : referral.w9OnFile === false ? "No" : "—"}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">AGCI</p>
-                    <p className="font-semibold">{agciAmt != null ? fmt(agciAmt) : (primaryFee?.companyAmount != null ? fmt(primaryFee.companyAmount) : "—")}</p>
+                    <p className="text-xs text-muted-foreground">Contract Date</p>
+                    <p className="font-medium">{referral.contractDate ? new Date(referral.contractDate).toLocaleDateString() : "—"}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Est. Closing</p>
+                    <p className="font-medium">{referral.estClosingDate ? new Date(referral.estClosingDate).toLocaleDateString() : "—"}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">List Price</p>
+                    <p className="font-medium">{referral.listPrice ? fmt(referral.listPrice) : "—"}</p>
                   </div>
                 </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">No closing details recorded yet. Enter the sale price and commission percentages to auto-generate the fee record.</p>
+                {(referral.preferredMortgageCo || referral.actualMortgageCo || referral.preferredTitleCo || referral.actualTitleCo || referral.preferredEscrowCo || referral.actualEscrowCo) && (
+                  <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
+                    <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Pref. Mortgage:</span><span>{referral.preferredMortgageCo ?? "—"}</span></div>
+                    <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Actual Mortgage:</span><span>{referral.actualMortgageCo ?? "—"}</span></div>
+                    <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Pref. Title:</span><span>{referral.preferredTitleCo ?? "—"}</span></div>
+                    <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Actual Title:</span><span>{referral.actualTitleCo ?? "—"}</span></div>
+                    <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Pref. Escrow:</span><span>{referral.preferredEscrowCo ?? "—"}</span></div>
+                    <div className="flex gap-1.5"><span className="text-muted-foreground shrink-0">Actual Escrow:</span><span>{referral.actualEscrowCo ?? "—"}</span></div>
+                  </div>
+                )}
+                {referral.specialInstructions && (
+                  <p className="text-xs text-muted-foreground mt-2 italic">{referral.specialInstructions}</p>
+                )}
+              </div>
+
+              {/* ── Sale & Commission ── */}
+              {isAdmin && (
+                <div className="py-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                      <TrendingUp className="w-3.5 h-3.5" /> Sale & Commission
+                    </p>
+                    <Button size="sm" variant={hasSalePrice ? "ghost" : "default"} className="h-6 text-xs px-2"
+                      data-testid="button-closing-details" onClick={openClosingDetails}>
+                      {hasSalePrice
+                        ? <><Edit className="w-3 h-3 mr-1" /> Edit</>
+                        : <><Plus className="w-3 h-3 mr-1" /> Enter Details</>}
+                    </Button>
+                  </div>
+
+                  {hasSalePrice ? (
+                    <div className="space-y-2">
+                      {/* Calculation chain */}
+                      <div className="rounded-lg border border-border bg-muted/30 overflow-hidden">
+                        <div className="grid grid-cols-3 divide-x divide-border text-sm">
+                          <div className="px-3 py-2.5">
+                            <p className="text-xs text-muted-foreground">Sale Price</p>
+                            <p className="font-bold text-foreground">{fmt(primaryFee!.salePrice!)}</p>
+                          </div>
+                          <div className="px-3 py-2.5">
+                            <p className="text-xs text-muted-foreground">Gross Commission</p>
+                            <p className="font-medium">{fmtPct(primaryFee!.grossCommissionPercent)}</p>
+                            {grossAmt != null && <p className="text-xs text-muted-foreground">= {fmt(grossAmt)}</p>}
+                          </div>
+                          <div className="px-3 py-2.5">
+                            <p className="text-xs text-muted-foreground">Trans. Commission</p>
+                            <p className="font-medium">{fmtPct(primaryFee!.transactionCommissionPercent)}</p>
+                            {transAmt != null && <p className="text-xs text-muted-foreground">= {fmt(transAmt)}</p>}
+                          </div>
+                        </div>
+
+                        {/* Referral fee row — highlighted as the payout line */}
+                        <div className="border-t border-border bg-primary/5 grid grid-cols-3 divide-x divide-border text-sm">
+                          <div className="px-3 py-2.5 col-span-1">
+                            <p className="text-xs text-muted-foreground">
+                              Referral Fee
+                              {agreedFeeRate != null && primaryFee?.referralFeePercent != null && Number(agreedFeeRate) === primaryFee.referralFeePercent && (
+                                <span className="ml-1 text-primary/70">(agreed rate)</span>
+                              )}
+                            </p>
+                            <p className="font-bold text-primary">{fmtPct(primaryFee!.referralFeePercent)}</p>
+                            {feeAmt != null
+                              ? <p className="text-sm font-bold text-primary">= {fmt(feeAmt)}</p>
+                              : <p className="text-sm font-bold text-primary">{fmt(primaryFee!.amount)}</p>}
+                            <p className="text-xs text-muted-foreground mt-0.5">to {primaryFee!.payableTo}</p>
+                          </div>
+                          <div className="px-3 py-2.5 col-span-2 flex items-center">
+                            <div>
+                              <p className="text-xs text-muted-foreground">AGCI (Company Remainder)</p>
+                              <p className="font-semibold text-foreground">
+                                {agciAmt != null ? fmt(agciAmt) : (primaryFee?.companyAmount != null ? fmt(primaryFee.companyAmount) : "—")}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-lg border border-dashed border-border p-4 text-center">
+                      <p className="text-sm text-muted-foreground">No closing details recorded yet.</p>
+                      {agreedFeeRate != null && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Once you enter the sale price and commissions, the <strong>{agreedFeeRate}% referral fee</strong> will calculate automatically.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
+
+              {/* ── Fee Records ── */}
+              <div className="pt-4">
+                <div className="flex items-center justify-between mb-3">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                    <Receipt className="w-3.5 h-3.5" /> Fee Records ({fees?.length ?? 0})
+                  </p>
+                  <Button size="sm" variant="outline" className="h-6 text-xs px-2" onClick={() => setAddFeeOpen(true)} data-testid="button-add-fee">
+                    <Plus className="w-3 h-3 mr-1" /> Add
+                  </Button>
+                </div>
+                {!fees?.length ? (
+                  <p className="text-sm text-muted-foreground">No fees recorded.</p>
+                ) : (
+                  <ul className="divide-y divide-border -mx-6 border-t border-border">
+                    {fees.map(fee => (
+                      <li key={fee.id} className="px-6 py-3 flex items-center justify-between" data-testid={`fee-item-${fee.id}`}>
+                        <div>
+                          <p className="text-sm font-medium text-foreground">{fmt(fee.amount)}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5 capitalize">
+                            {fee.type.replace("_", " ")} · {fee.payableTo}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${feeStatusColors[fee.status] ?? ""}`}>
+                            {fee.status}
+                          </span>
+                          {fee.status === "pending" && (
+                            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => markFeePaid(fee.id)}>
+                              Mark paid
+                            </Button>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
             </CardContent>
           </Card>
         );
       })()}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Fees */}
-        <Card>
-          <CardHeader className="pb-2 flex flex-row items-center justify-between">
-            <CardTitle className="text-sm font-semibold flex items-center gap-2">
-              <DollarSign className="w-4 h-4" /> Fees & Commissions ({fees?.length ?? 0})
-            </CardTitle>
-            <Button size="sm" variant="outline" onClick={() => setAddFeeOpen(true)} data-testid="button-add-fee">
-              <Plus className="w-3.5 h-3.5 mr-1" /> Add
-            </Button>
-          </CardHeader>
-          <CardContent className="p-0">
-            {!fees?.length ? (
-              <p className="px-5 py-4 text-sm text-muted-foreground">No fees recorded</p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {fees.map(fee => (
-                  <li key={fee.id} className="px-5 py-3 flex items-center justify-between" data-testid={`fee-item-${fee.id}`}>
-                    <div>
-                      <p className="text-sm font-medium text-foreground">{fmt(fee.amount)}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5 capitalize">
-                        {fee.type.replace("_", " ")} · {fee.payableTo}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${feeStatusColors[fee.status] ?? ""}`}>
-                        {fee.status}
-                      </span>
-                      {fee.status === "pending" && (
-                        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => markFeePaid(fee.id)}>
-                          Mark paid
-                        </Button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Communications */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold flex items-center gap-2">
-              <MessageSquare className="w-4 h-4" /> Communications ({communications?.length ?? 0})
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            {!communications?.length ? (
-              <p className="px-5 py-4 text-sm text-muted-foreground">No communications logged</p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {communications.map(c => (
-                  <li key={c.id} className="px-5 py-3">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-medium text-foreground">{c.subject}</p>
-                      <span className="text-xs text-muted-foreground capitalize">{c.type}</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-0.5">{c.contactName}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      {/* Communications */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <MessageSquare className="w-4 h-4" /> Communications ({communications?.length ?? 0})
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {!communications?.length ? (
+            <p className="px-5 py-4 text-sm text-muted-foreground">No communications logged</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {communications.map(c => (
+                <li key={c.id} className="px-5 py-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-medium text-foreground">{c.subject}</p>
+                    <span className="text-xs text-muted-foreground capitalize">{c.type}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-0.5">{c.contactName}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Activity Log */}
       <Card>
@@ -2768,6 +2814,13 @@ export default function ReferralDetail() {
                 </div>
 
                 <div className="rounded border border-primary/20 bg-primary/5 p-3 space-y-2">
+                  {referral.feePercent != null && (
+                    <p className="text-xs text-primary/80 font-medium flex items-center gap-1">
+                      <span>Agreed referral fee rate:</span>
+                      <strong>{referral.feePercent}%</strong>
+                      <span className="text-muted-foreground font-normal">— pre-filled below</span>
+                    </p>
+                  )}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="text-xs font-medium text-foreground">Referral Fee % *</label>
