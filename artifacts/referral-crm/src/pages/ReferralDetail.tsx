@@ -1,6 +1,6 @@
 import { useParams, useLocation } from "wouter";
 import { useState } from "react";
-import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell, MessageCircle, Building2, Phone, Mail, MapPin, Home, Search, FileSignature, Download, History, ThumbsUp, ThumbsDown, Filter, Activity, ClipboardCheck, CheckCircle2, TrendingUp, Receipt } from "lucide-react";
+import { ArrowLeft, Edit, Trash2, DollarSign, MessageSquare, Plus, UserCheck, Send, Clock, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, Copy, ExternalLink, Bell, MessageCircle, Building2, Phone, Mail, MapPin, Home, Search, FileSignature, Download, History, ThumbsUp, ThumbsDown, Filter, Activity, ClipboardCheck, CheckCircle2, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -53,12 +53,6 @@ const statusColors: Record<string, string> = {
   lost: "bg-red-100 text-red-700",
 };
 
-const feeStatusColors: Record<string, string> = {
-  pending: "bg-amber-100 text-amber-700",
-  paid: "bg-green-100 text-green-700",
-  overdue: "bg-red-100 text-red-700",
-  waived: "bg-gray-100 text-gray-500",
-};
 
 const updateStatusConfig: Record<string, { label: string; color: string; Icon: React.ElementType }> = {
   on_track: { label: "On Track", color: "text-green-600", Icon: CheckCircle },
@@ -74,13 +68,6 @@ const reqStatusColors: Record<string, string> = {
   expired: "bg-gray-100 text-gray-500",
 };
 
-const feeSchema = z.object({
-  type: z.enum(["referral_fee", "commission", "bonus", "other"]),
-  amount: z.coerce.number().min(0.01, "Required"),
-  payableTo: z.string().min(1, "Required"),
-  status: z.enum(["pending", "paid", "overdue", "waived"]).default("pending"),
-  notes: z.string().optional(),
-});
 
 const LEAD_SOURCES = [
   "brand website",
@@ -224,7 +211,6 @@ const logActivitySchema = z.object({
 });
 type LogActivityData = z.infer<typeof logActivitySchema>;
 
-type FeeFormData = z.infer<typeof feeSchema>;
 type EditFormData = z.infer<typeof editSchema>;
 type RequestUpdateData = z.infer<typeof requestUpdateSchema>;
 
@@ -342,7 +328,6 @@ export default function ReferralDetail() {
   const queryClient = useQueryClient();
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [addFeeOpen, setAddFeeOpen] = useState(false);
   const [requestUpdateOpen, setRequestUpdateOpen] = useState(false);
   const [showUpdates, setShowUpdates] = useState(true);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
@@ -430,11 +415,6 @@ export default function ReferralDetail() {
       tenureMonths: referral.tenureMonths ?? 24,
       notes: referral.notes ?? "",
     } : { title: "", status: "pending", agentId: null, dealValue: undefined, tenureMonths: 24, notes: "" },
-  });
-
-  const feeForm = useForm<FeeFormData>({
-    resolver: zodResolver(feeSchema),
-    defaultValues: { type: "referral_fee", amount: 0, payableTo: "", status: "pending", notes: "" },
   });
 
   const requestUpdateForm = useForm<RequestUpdateData>({
@@ -666,18 +646,6 @@ export default function ReferralDetail() {
     });
   }
 
-  function onAddFee(data: FeeFormData) {
-    createFee.mutate({ data: { ...data, referralId: id } }, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListFeesQueryKey({ referralId: id }) });
-        toast({ title: "Fee added" });
-        feeForm.reset();
-        setAddFeeOpen(false);
-      },
-      onError: () => toast({ title: "Failed to add fee", variant: "destructive" }),
-    });
-  }
-
   function onRequestUpdate(data: RequestUpdateData) {
     const baseUrl = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
     if (updateDelivery === "sms") {
@@ -727,13 +695,30 @@ export default function ReferralDetail() {
     });
   }
 
-  function markFeePaid(feeId: number) {
-    updateFee.mutate({ id: feeId, data: { status: "paid", paidAt: new Date().toISOString() } }, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListFeesQueryKey({ referralId: id }) });
-        toast({ title: "Fee marked as paid" });
+  function toggleFee1Paid(fee: { id: number; status: string }) {
+    const isPaid = fee.status === "paid";
+    updateFee.mutate(
+      { id: fee.id, data: { status: isPaid ? "pending" : "paid", paidAt: isPaid ? null : new Date().toISOString() } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListFeesQueryKey({ referralId: id }) });
+          toast({ title: isPaid ? "Fee 1 marked unpaid" : "Fee 1 marked paid" });
+        },
       },
-    });
+    );
+  }
+
+  function toggleFee2Paid(fee: { id: number; paidAt2?: string | null }) {
+    const isPaid = fee.paidAt2 != null;
+    updateFee.mutate(
+      { id: fee.id, data: { paidAt2: isPaid ? null : new Date().toISOString() } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListFeesQueryKey({ referralId: id }) });
+          toast({ title: isPaid ? "Fee 2 marked unpaid" : "Fee 2 marked paid" });
+        },
+      },
+    );
   }
 
   function copyLink(token: string) {
@@ -1782,7 +1767,7 @@ export default function ReferralDetail() {
 
                         {/* Referral Fee 1 row */}
                         <div className="border-t border-border bg-primary/5 grid grid-cols-3 divide-x divide-border text-sm">
-                          <div className="px-3 py-2.5 col-span-1">
+                          <div className="px-3 py-2.5 col-span-2">
                             <p className="text-xs text-muted-foreground">
                               Referral Fee 1
                               {agreedFeeRate != null && primaryFee?.referralFeePercent != null && Number(agreedFeeRate) === primaryFee.referralFeePercent && (
@@ -1795,19 +1780,57 @@ export default function ReferralDetail() {
                               : <p className="text-sm font-bold text-primary">{fmt(primaryFee!.amount)}</p>}
                             <p className="text-xs text-muted-foreground mt-0.5">to {primaryFee!.payableTo}</p>
                           </div>
-                          <div className="px-3 py-2.5 col-span-2" />
+                          <div className="px-3 py-2.5 col-span-1 flex flex-col items-center justify-center gap-1">
+                            {isAdmin && (
+                              <label className="flex items-center gap-1.5 cursor-pointer select-none" title="Mark Fee 1 paid">
+                                <input
+                                  type="checkbox"
+                                  className="w-4 h-4 rounded accent-primary"
+                                  checked={primaryFee!.status === "paid"}
+                                  onChange={() => toggleFee1Paid(primaryFee!)}
+                                  disabled={updateFee.isPending}
+                                />
+                                <span className="text-xs font-medium text-foreground">Paid</span>
+                              </label>
+                            )}
+                            {primaryFee!.paidAt && (
+                              <p className="text-xs text-muted-foreground">{new Date(primaryFee!.paidAt).toLocaleDateString()}</p>
+                            )}
+                            {!isAdmin && primaryFee!.status === "paid" && (
+                              <span className="text-xs text-green-600 font-medium">✓ Paid</span>
+                            )}
+                          </div>
                         </div>
 
                         {/* Referral Fee 2 row — only shown when a second referral source exists */}
                         {primaryFee?.referralFeePercent2 != null && (
                           <div className="border-t border-border bg-primary/5 grid grid-cols-3 divide-x divide-border text-sm">
-                            <div className="px-3 py-2.5 col-span-1">
+                            <div className="px-3 py-2.5 col-span-2">
                               <p className="text-xs text-muted-foreground">Referral Fee 2</p>
                               <p className="font-bold text-primary">{fmtPct(primaryFee.referralFeePercent2)}</p>
                               {fee2Amt != null && <p className="text-sm font-bold text-primary">= {fmt(fee2Amt)}</p>}
                               {primaryFee.payableTo2 && <p className="text-xs text-muted-foreground mt-0.5">to {primaryFee.payableTo2}</p>}
                             </div>
-                            <div className="px-3 py-2.5 col-span-2" />
+                            <div className="px-3 py-2.5 col-span-1 flex flex-col items-center justify-center gap-1">
+                              {isAdmin && (
+                                <label className="flex items-center gap-1.5 cursor-pointer select-none" title="Mark Fee 2 paid">
+                                  <input
+                                    type="checkbox"
+                                    className="w-4 h-4 rounded accent-primary"
+                                    checked={primaryFee.paidAt2 != null}
+                                    onChange={() => toggleFee2Paid(primaryFee)}
+                                    disabled={updateFee.isPending}
+                                  />
+                                  <span className="text-xs font-medium text-foreground">Paid</span>
+                                </label>
+                              )}
+                              {primaryFee.paidAt2 && (
+                                <p className="text-xs text-muted-foreground">{new Date(primaryFee.paidAt2).toLocaleDateString()}</p>
+                              )}
+                              {!isAdmin && primaryFee.paidAt2 != null && (
+                                <span className="text-xs text-green-600 font-medium">✓ Paid</span>
+                              )}
+                            </div>
                           </div>
                         )}
 
@@ -1847,43 +1870,6 @@ export default function ReferralDetail() {
                 </div>
               )}
 
-              {/* ── Fee Records ── */}
-              <div className="pt-4">
-                <div className="flex items-center justify-between mb-3">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                    <Receipt className="w-3.5 h-3.5" /> Fee Records ({fees?.length ?? 0})
-                  </p>
-                  <Button size="sm" variant="outline" className="h-6 text-xs px-2" onClick={() => setAddFeeOpen(true)} data-testid="button-add-fee">
-                    <Plus className="w-3 h-3 mr-1" /> Add
-                  </Button>
-                </div>
-                {!fees?.length ? (
-                  <p className="text-sm text-muted-foreground">No fees recorded.</p>
-                ) : (
-                  <ul className="divide-y divide-border -mx-6 border-t border-border">
-                    {fees.map(fee => (
-                      <li key={fee.id} className="px-6 py-3 flex items-center justify-between" data-testid={`fee-item-${fee.id}`}>
-                        <div>
-                          <p className="text-sm font-medium text-foreground">{fmt(fee.amount)}</p>
-                          <p className="text-xs text-muted-foreground mt-0.5 capitalize">
-                            {fee.type.replace("_", " ")} · {fee.payableTo}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${feeStatusColors[fee.status] ?? ""}`}>
-                            {fee.status}
-                          </span>
-                          {fee.status === "pending" && (
-                            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => markFeePaid(fee.id)}>
-                              Mark paid
-                            </Button>
-                          )}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
 
             </CardContent>
           </Card>
@@ -2556,61 +2542,6 @@ export default function ReferralDetail() {
         </DialogContent>
       </Dialog>
 
-      {/* Add fee dialog */}
-      <Dialog open={addFeeOpen} onOpenChange={setAddFeeOpen}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader><DialogTitle>Add Fee / Commission</DialogTitle></DialogHeader>
-          <Form {...feeForm}>
-            <form onSubmit={feeForm.handleSubmit(onAddFee)} className="space-y-4">
-              <FormField control={feeForm.control} name="type" render={({ field }) => (
-                <FormItem><FormLabel>Type</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                    <SelectContent>
-                      <SelectItem value="referral_fee">Referral Fee</SelectItem>
-                      <SelectItem value="commission">Commission</SelectItem>
-                      <SelectItem value="bonus">Bonus</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage /></FormItem>
-              )} />
-              <div className="grid grid-cols-2 gap-3">
-                <FormField control={feeForm.control} name="amount" render={({ field }) => (
-                  <FormItem><FormLabel>Amount ($)</FormLabel>
-                    <FormControl><Input type="number" step="0.01" {...field} /></FormControl>
-                    <FormMessage /></FormItem>
-                )} />
-                <FormField control={feeForm.control} name="status" render={({ field }) => (
-                  <FormItem><FormLabel>Status</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                      <SelectContent>
-                        <SelectItem value="pending">Pending</SelectItem>
-                        <SelectItem value="paid">Paid</SelectItem>
-                        <SelectItem value="overdue">Overdue</SelectItem>
-                        <SelectItem value="waived">Waived</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage /></FormItem>
-                )} />
-              </div>
-              <FormField control={feeForm.control} name="payableTo" render={({ field }) => (
-                <FormItem><FormLabel>Payable to</FormLabel>
-                  <FormControl><Input placeholder="Name or entity" {...field} /></FormControl>
-                  <FormMessage /></FormItem>
-              )} />
-              <FormField control={feeForm.control} name="notes" render={({ field }) => (
-                <FormItem><FormLabel>Notes</FormLabel><FormControl><Textarea rows={2} {...field} /></FormControl><FormMessage /></FormItem>
-              )} />
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setAddFeeOpen(false)}>Cancel</Button>
-                <Button type="submit" disabled={createFee.isPending}>{createFee.isPending ? "Adding..." : "Add Fee"}</Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
 
 
       {/* Request Update dialog */}

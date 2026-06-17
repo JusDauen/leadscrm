@@ -28,6 +28,7 @@ export const feesTable = pgTable("fees", {
   amount2: numeric("amount_2", { precision: 12, scale: 2 }),
   payableTo2: text("payable_to_2"),
   payToAddress2: text("pay_to_address_2"),
+  paidAt2: timestamp("paid_at_2"),
   // Referral Fee 3
   referralFeePercent3: numeric("referral_fee_percent_3", { precision: 6, scale: 3 }),
   amount3: numeric("amount_3", { precision: 12, scale: 2 }),

@@ -44,6 +44,8 @@ export interface Fee {
   /** @nullable */
   payToAddress2?: string | null;
   /** @nullable */
+  paidAt2?: Date | null;
+  /** @nullable */
   referralFeePercent3?: number | null;
   /** @nullable */
   amount3?: number | null;

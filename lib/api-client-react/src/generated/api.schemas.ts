@@ -1252,6 +1252,8 @@ export interface Fee {
   /** @nullable */
   payToAddress2?: string | null;
   /** @nullable */
+  paidAt2?: string | null;
+  /** @nullable */
   referralFeePercent3?: number | null;
   /** @nullable */
   amount3?: number | null;
@@ -1377,6 +1379,8 @@ export interface FeeUpdate {
   payableTo2?: string | null;
   /** @nullable */
   payToAddress2?: string | null;
+  /** @nullable */
+  paidAt2?: string | null;
   /** @nullable */
   referralFeePercent3?: number | null;
   /** @nullable */

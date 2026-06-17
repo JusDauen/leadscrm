@@ -50,7 +50,7 @@ function toDbValues(data: Record<string, unknown>): Record<string, unknown> {
   for (const field of numericFields) {
     if (field in out && out[field] != null) out[field] = String(out[field]);
   }
-  const dateFields = ["dueDate", "paidAt"];
+  const dateFields = ["dueDate", "paidAt", "paidAt2"];
   for (const field of dateFields) {
     if (field in out) out[field] = out[field] ? new Date(out[field] as string) : null;
   }

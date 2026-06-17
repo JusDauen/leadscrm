@@ -3750,6 +3750,9 @@ components:
           type: ["string", "null"]
         payToAddress2:
           type: ["string", "null"]
+        paidAt2:
+          type: ["string", "null"]
+          format: date-time
         referralFeePercent3:
           type: ["number", "null"]
         amount3:
@@ -3868,6 +3871,8 @@ components:
         payableTo2:
           type: ["string", "null"]
         payToAddress2:
+          type: ["string", "null"]
+        paidAt2:
           type: ["string", "null"]
         referralFeePercent3:
           type: ["number", "null"]
