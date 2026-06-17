@@ -109,6 +109,7 @@ router.post("/webhooks/twilio-inbound", async (req, res): Promise<void> => {
 router.post("/webhooks/email-inbound", multipartFields, async (req, res): Promise<void> => {
   const fromRaw: string = (req.body?.from as string) ?? "";
   const toRaw: string = (req.body?.to as string) ?? "";
+  const envelopeRaw: string = (req.body?.envelope as string) ?? "";
   const subject: string = (req.body?.subject as string) ?? "";
   const text: string = (req.body?.text as string) ?? (req.body?.html as string) ?? "";
 
@@ -118,11 +119,28 @@ router.post("/webhooks/email-inbound", multipartFields, async (req, res): Promis
   }
 
   const fromEmail = extractEmail(fromRaw);
-  const toEmail = extractEmail(toRaw);
-  const toDomain = toEmail.split("@")[1] ?? "";
+
+  // Prefer the SMTP envelope `to` (most reliable) over the To header.
+  // SendGrid sends envelope as JSON: {"to":["addr@domain"],"from":"addr"}
+  let toDomain = "";
+  try {
+    const envelope = envelopeRaw ? (JSON.parse(envelopeRaw) as { to?: string[] }) : null;
+    const envelopeTo = envelope?.to?.[0] ?? "";
+    toDomain = envelopeTo.split("@")[1]?.toLowerCase() ?? "";
+  } catch {
+    // fall through to To header
+  }
+  if (!toDomain) {
+    const toEmail = extractEmail(toRaw);
+    toDomain = toEmail.split("@")[1]?.toLowerCase() ?? "";
+  }
+
   const snippet = text.slice(0, 2000).trim();
 
-  req.log.info({ from: fromEmail, to: toEmail, subject }, "Inbound email received");
+  req.log.info(
+    { from: fromEmail, toRaw, envelopeRaw: envelopeRaw.slice(0, 200), toDomain, subject },
+    "Inbound email received",
+  );
 
   // ── leads.tomlinsonbd.com → always intake queue ───────────────────────────────
   if (toDomain === "leads.tomlinsonbd.com" || toDomain === "") {
