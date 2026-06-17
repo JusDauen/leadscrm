@@ -57,6 +57,7 @@ export async function processScheduledSms(): Promise<void> {
     let resolvedAgentId: number | null = null;
     let referralId: number | null = null;
     let agentId: number | null = null;
+    let liveUpdateToken: string | null = null;
 
     if (plan.referralId) {
       const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, plan.referralId));
@@ -69,6 +70,7 @@ export async function processScheduledSms(): Promise<void> {
           resolvedAgentId = agent.id;
           referralId = referral.id;
           agentId = agent.id;
+          liveUpdateToken = referral.liveUpdateToken ?? null;
         }
       }
     } else if (plan.contactId) {
@@ -93,19 +95,23 @@ export async function processScheduledSms(): Promise<void> {
     const moreCount = steps.length > 5 ? ` (+${steps.length - 5} more)` : "";
     const stepSummary = `${stepLines}${moreCount}`;
 
-    // For referral-linked plans, generate a unique update-request link
+    // Prefer the permanent live update link; fall back to a one-time update-request token
     let actionUrl = baseUrl ? `${baseUrl}/follow-up-plans` : "";
     if (referralId && agentId) {
-      const token = randomUUID();
-      const formMessage = `Please provide an update on the following due activities:\n${stepSummary}`;
-      await db.insert(referralUpdateRequestsTable).values({
-        referralId,
-        agentId,
-        token,
-        status: "pending",
-        message: formMessage,
-      });
-      actionUrl = baseUrl ? `${baseUrl}/update/${token}` : "";
+      if (liveUpdateToken && baseUrl) {
+        actionUrl = `${baseUrl}/live/${liveUpdateToken}`;
+      } else {
+        const token = randomUUID();
+        const formMessage = `Please provide an update on the following due activities:\n${stepSummary}`;
+        await db.insert(referralUpdateRequestsTable).values({
+          referralId,
+          agentId,
+          token,
+          status: "pending",
+          message: formMessage,
+        });
+        actionUrl = baseUrl ? `${baseUrl}/update/${token}` : "";
+      }
     }
 
     const body = [

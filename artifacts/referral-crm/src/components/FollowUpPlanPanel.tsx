@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, ChevronDown, ChevronUp, CheckCircle2, Circle, Trash2, ListChecks, X, ChevronRight, Lock, LayoutTemplate, CalendarClock } from "lucide-react";
+import { Plus, ChevronDown, ChevronUp, CheckCircle2, Circle, Trash2, ListChecks, X, ChevronRight, Lock, LayoutTemplate, CalendarClock, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -60,7 +60,7 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const [customPlanOpen, setCustomPlanOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  const [steps, setSteps] = useState<{ title: string; pipelineStage: string }[]>([{ title: "", pipelineStage: "" }]);
+  const [steps, setSteps] = useState<{ title: string; pipelineStage: string; scheduledSendDate: string }[]>([{ title: "", pipelineStage: "", scheduledSendDate: "" }]);
   const [plansCollapsed, setPlansCollapsed] = useState(false);
 
   const queryParams = {
@@ -116,9 +116,9 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
     });
   }
 
-  function addStep() { setSteps(s => [...s, { title: "", pipelineStage: "" }]); }
+  function addStep() { setSteps(s => [...s, { title: "", pipelineStage: "", scheduledSendDate: "" }]); }
   function removeStep(i: number) { setSteps(s => s.filter((_, idx) => idx !== i)); }
-  function updateStep(i: number, field: "title" | "pipelineStage", value: string) {
+  function updateStep(i: number, field: "title" | "pipelineStage" | "scheduledSendDate", value: string) {
     setSteps(s => s.map((st, idx) => idx === i ? { ...st, [field]: value } : st));
   }
 
@@ -152,6 +152,7 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
         steps: validSteps.map(s => ({
           title: s.title.trim(),
           ...(s.pipelineStage ? { pipelineStage: s.pipelineStage as FollowUpPlanInputStepsItemPipelineStage } : {}),
+          ...(s.scheduledSendDate ? { scheduledSendDate: new Date(s.scheduledSendDate).toISOString() } : {}),
         })),
       }
     }, {
@@ -159,7 +160,7 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
         queryClient.invalidateQueries({ queryKey: qKey });
         toast({ title: "Follow-up plan created" });
         form.reset();
-        setSteps([{ title: "", pipelineStage: "" }]);
+        setSteps([{ title: "", pipelineStage: "", scheduledSendDate: "" }]);
         setCustomPlanOpen(false);
         setExpanded(prev => new Set([...prev, plan.id]));
       },
@@ -392,6 +393,17 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
                                     {step.notes && (
                                       <p className="text-xs text-muted-foreground mt-0.5">{step.notes}</p>
                                     )}
+                                    {step.emailSentAt ? (
+                                      <p className="text-[10px] text-green-600 flex items-center gap-0.5 mt-0.5">
+                                        <CheckCircle2 className="w-2.5 h-2.5" />
+                                        Reminder sent {new Date(step.emailSentAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                                      </p>
+                                    ) : step.scheduledSendDate && step.status === "pending" ? (
+                                      <p className="text-[10px] text-blue-500 flex items-center gap-0.5 mt-0.5">
+                                        <Bell className="w-2.5 h-2.5" />
+                                        Reminder {new Date(step.scheduledSendDate) <= new Date() ? "due today" : new Date(step.scheduledSendDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                                      </p>
+                                    ) : null}
                                   </div>
                                 </li>
                               ))}
@@ -497,7 +509,7 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
       </Dialog>
 
       {/* ── Custom Plan Dialog ── */}
-      <Dialog open={customPlanOpen} onOpenChange={open => { setCustomPlanOpen(open); if (!open) { form.reset(); setSteps([{ title: "", pipelineStage: "" }]); }}}>
+      <Dialog open={customPlanOpen} onOpenChange={open => { setCustomPlanOpen(open); if (!open) { form.reset(); setSteps([{ title: "", pipelineStage: "", scheduledSendDate: "" }]); }}}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>New Custom Plan</DialogTitle></DialogHeader>
           <Form {...form}>
@@ -524,30 +536,44 @@ export function FollowUpPlanPanel({ referralId, contactId, currentStage, nextSta
                 </div>
                 <div className="space-y-2">
                   {steps.map((step, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground w-4 shrink-0">{i + 1}.</span>
-                      <Input
-                        value={step.title}
-                        onChange={e => updateStep(i, "title", e.target.value)}
-                        placeholder={`Step ${i + 1}`}
-                        className="h-8 text-sm flex-1"
-                      />
-                      <Select value={step.pipelineStage || "none"} onValueChange={v => updateStep(i, "pipelineStage", v === "none" ? "" : v)}>
-                        <SelectTrigger className="h-8 w-36 text-xs shrink-0">
-                          <SelectValue placeholder="Any stage" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">Any stage</SelectItem>
-                          {STAGE_OPTIONS.map(s => (
-                            <SelectItem key={s} value={s}>{s}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {steps.length > 1 && (
-                        <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0 shrink-0" onClick={() => removeStep(i)}>
-                          <X className="w-3.5 h-3.5" />
-                        </Button>
-                      )}
+                    <div key={i} className="space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-muted-foreground w-4 shrink-0">{i + 1}.</span>
+                        <Input
+                          value={step.title}
+                          onChange={e => updateStep(i, "title", e.target.value)}
+                          placeholder={`Step ${i + 1}`}
+                          className="h-8 text-sm flex-1"
+                        />
+                        {steps.length > 1 && (
+                          <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0 shrink-0" onClick={() => removeStep(i)}>
+                            <X className="w-3.5 h-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 pl-6">
+                        <Select value={step.pipelineStage || "none"} onValueChange={v => updateStep(i, "pipelineStage", v === "none" ? "" : v)}>
+                          <SelectTrigger className="h-7 w-36 text-xs shrink-0">
+                            <SelectValue placeholder="Any stage" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Any stage</SelectItem>
+                            {STAGE_OPTIONS.map(s => (
+                              <SelectItem key={s} value={s}>{s}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <div className="flex items-center gap-1 flex-1">
+                          <Bell className="w-3 h-3 text-muted-foreground shrink-0" />
+                          <Input
+                            type="date"
+                            value={step.scheduledSendDate}
+                            onChange={e => updateStep(i, "scheduledSendDate", e.target.value)}
+                            className="h-7 text-xs flex-1"
+                            title="Send SMS + email reminder on this date"
+                          />
+                        </div>
+                      </div>
                     </div>
                   ))}
                 </div>

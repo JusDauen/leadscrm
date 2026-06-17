@@ -10,8 +10,15 @@ import { getUncachableResendClient } from "./email";
 import { getOfficeForAgent, officeSenderName, officeReplyTo, officeFooterHtml } from "./lib/officeContext";
 import { logger } from "./lib/logger";
 
+function getBaseUrl(): string {
+  const domains = process.env.REPLIT_DOMAINS ?? "";
+  const first = domains.split(",")[0]?.trim();
+  return first ? `https://${first}` : "";
+}
+
 export async function processScheduledEmails(): Promise<void> {
   const now = new Date();
+  const baseUrl = getBaseUrl();
 
   // Find pending steps with a scheduled send date that has arrived and email not yet sent
   const dueStePs = await db
@@ -47,6 +54,7 @@ export async function processScheduledEmails(): Promise<void> {
     let toName = "Agent";
     let contextLabel = "";
     let resolvedAgentId: number | null = null;
+    let liveUpdateToken: string | null = null;
 
     if (plan.referralId) {
       const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, plan.referralId));
@@ -57,11 +65,14 @@ export async function processScheduledEmails(): Promise<void> {
           toName = `${agent.firstName} ${agent.lastName}`;
           contextLabel = `Referral: ${referral.title}`;
           resolvedAgentId = agent.id;
+          liveUpdateToken = referral.liveUpdateToken ?? null;
         }
       }
     } else if (plan.contactId) {
       const [contact] = await db.select().from(contactsTable).where(eq(contactsTable.id, plan.contactId));
       if (contact) {
+        toEmail = contact.email;
+        toName = `${contact.firstName} ${contact.lastName}`;
         contextLabel = `Contact: ${contact.firstName} ${contact.lastName}`;
         resolvedAgentId = contact.id;
       }
@@ -77,11 +88,23 @@ export async function processScheduledEmails(): Promise<void> {
     const replyTo = officeReplyTo(office);
     const footerHtml = officeFooterHtml(office);
 
+    const actionUrl = liveUpdateToken && baseUrl ? `${baseUrl}/live/${liveUpdateToken}` : null;
+
     const stepListHtml = steps.map((s, i) => `
       <li style="margin-bottom:8px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;list-style:none">
         <span style="font-weight:600;color:#1e293b">${i + 1}. ${s.title}</span>
       </li>
     `).join("");
+
+    const actionButtonHtml = actionUrl ? `
+      <div style="margin:24px 0">
+        <a href="${actionUrl}"
+           style="display:inline-block;background:#2563eb;color:#fff;font-weight:600;font-size:15px;padding:12px 24px;border-radius:8px;text-decoration:none">
+          Submit update →
+        </a>
+        <p style="margin:8px 0 0;color:#94a3b8;font-size:11px">Or copy this link: ${actionUrl}</p>
+      </div>
+    ` : "";
 
     try {
       const { client, fromEmail } = await getUncachableResendClient();
@@ -93,20 +116,21 @@ export async function processScheduledEmails(): Promise<void> {
         subject: `Follow-up reminder: ${plan.title}`,
         html: `
           <div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px">
-            <h2 style="color:#1e293b;margin-bottom:8px">Scheduled Follow-up Reminder</h2>
+            <h2 style="color:#1e293b;margin-bottom:8px">Follow-up Reminder</h2>
             <p style="color:#475569;margin-bottom:4px">Hi ${toName},</p>
             <p style="color:#475569;margin-bottom:24px">
-              This is a scheduled reminder for the following follow-up plan:
+              You have action items due today on the following follow-up plan:
             </p>
             <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin-bottom:20px">
               <p style="margin:0;font-weight:600;color:#0f172a">${plan.title}</p>
               ${plan.description ? `<p style="margin:6px 0 0;color:#64748b;font-size:14px">${plan.description}</p>` : ""}
               ${contextLabel ? `<p style="margin:6px 0 0;color:#94a3b8;font-size:12px">${contextLabel}</p>` : ""}
             </div>
-            <p style="font-weight:600;color:#1e293b;margin-bottom:8px">Milestone${steps.length > 1 ? "s" : ""} due today:</p>
-            <ul style="padding:0;margin:0 0 24px">${stepListHtml}</ul>
+            <p style="font-weight:600;color:#1e293b;margin-bottom:8px">Due today:</p>
+            <ul style="padding:0;margin:0 0 8px">${stepListHtml}</ul>
+            ${actionButtonHtml}
             <p style="color:#94a3b8;font-size:12px;margin-top:24px">
-              You're receiving this scheduled reminder because you're assigned to this follow-up plan.
+              You're receiving this because you're assigned to this follow-up plan.
             </p>
             ${footerHtml}
           </div>
