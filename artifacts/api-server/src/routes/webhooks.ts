@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, inArray, desc } from "drizzle-orm";
+import multer from "multer";
 import {
   db,
   leadsTable,
@@ -12,6 +13,8 @@ import {
 import { requireAdmin } from "../middleware/auth";
 
 const router: IRouter = Router();
+
+const multipartFields = multer({ storage: multer.memoryStorage() }).none();
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -91,7 +94,7 @@ router.post("/webhooks/twilio-inbound", async (req, res): Promise<void> => {
 
 // ── Inbound Email (SendGrid Inbound Parse webhook) ────────────────────────────
 
-router.post("/webhooks/email-inbound", async (req, res): Promise<void> => {
+router.post("/webhooks/email-inbound", multipartFields, async (req, res): Promise<void> => {
   const fromRaw: string = (req.body?.from as string) ?? "";
   const subject: string = (req.body?.subject as string) ?? "";
   const text: string = (req.body?.text as string) ?? (req.body?.html as string) ?? "";
