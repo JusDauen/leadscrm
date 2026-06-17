@@ -170,6 +170,7 @@ export default function AgentUpdateForm() {
 
   // Step checklist state — keyed by step id
   const [stepStates, setStepStates] = useState<Record<number, StepState>>({});
+  const [otherExpanded, setOtherExpanded] = useState(false);
 
   function getStepState(step: FollowUpStep): StepState {
     if (stepStates[step.id] !== undefined) return stepStates[step.id];
@@ -286,8 +287,6 @@ export default function AgentUpdateForm() {
   // Split steps into "current stage" and "other"
   const currentStageSteps = steps.filter(s => !s.pipelineStage || s.pipelineStage === stage);
   const otherSteps = steps.filter(s => s.pipelineStage && s.pipelineStage !== stage);
-  const [otherExpanded, setOtherExpanded] = useState(false);
-
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
