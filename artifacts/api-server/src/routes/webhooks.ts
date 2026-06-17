@@ -108,6 +108,7 @@ router.post("/webhooks/twilio-inbound", async (req, res): Promise<void> => {
 
 router.post("/webhooks/email-inbound", multipartFields, async (req, res): Promise<void> => {
   const fromRaw: string = (req.body?.from as string) ?? "";
+  const toRaw: string = (req.body?.to as string) ?? "";
   const subject: string = (req.body?.subject as string) ?? "";
   const text: string = (req.body?.text as string) ?? (req.body?.html as string) ?? "";
 
@@ -117,11 +118,32 @@ router.post("/webhooks/email-inbound", multipartFields, async (req, res): Promis
   }
 
   const fromEmail = extractEmail(fromRaw);
-  req.log.info({ from: fromEmail, subject }, "Inbound email received — queuing for review");
-
+  const toEmail = extractEmail(toRaw);
+  const toDomain = toEmail.split("@")[1] ?? "";
   const snippet = text.slice(0, 2000).trim();
 
-  // ── 1. Match against lead email ──────────────────────────────────────────────
+  req.log.info({ from: fromEmail, to: toEmail, subject }, "Inbound email received");
+
+  // ── leads.tomlinsonbd.com → always intake queue ───────────────────────────────
+  if (toDomain === "leads.tomlinsonbd.com" || toDomain === "") {
+    const { firstName, lastName } = parseName(fromRaw);
+    await db.insert(intakeSubmissionsTable).values({
+      status: "pending",
+      clientFirstName: firstName,
+      clientLastName: lastName,
+      clientEmail: fromEmail || null,
+      rawEmailFrom: fromRaw,
+      rawEmailSubject: subject || null,
+      rawEmailBody: snippet,
+    });
+    req.log.info({ from: fromEmail }, "Inbound email (leads domain) — created intake submission");
+    res.status(200).json({ ok: true });
+    return;
+  }
+
+  // ── reply.tomlinsonbd.com → match against existing records, queue for review ──
+
+  // 1. Match against lead email
   const leads = await db.select().from(leadsTable);
   const matchedLead = leads.find(l => l.email && l.email.toLowerCase() === fromEmail);
   if (matchedLead) {
@@ -134,12 +156,12 @@ router.post("/webhooks/email-inbound", multipartFields, async (req, res): Promis
       suggestedLeadId: matchedLead.id,
       status: "pending",
     });
-    req.log.info({ leadId: matchedLead.id }, "Inbound email queued — matched to lead");
+    req.log.info({ leadId: matchedLead.id }, "Inbound reply queued — matched to lead");
     res.status(200).json({ ok: true });
     return;
   }
 
-  // ── 2. Match against referral clientEmail ────────────────────────────────────
+  // 2. Match against referral clientEmail
   const referrals = await db.select().from(referralsTable);
   const matchedClientReferral = referrals.find(r => r.clientEmail && r.clientEmail.toLowerCase() === fromEmail);
   if (matchedClientReferral) {
@@ -152,12 +174,12 @@ router.post("/webhooks/email-inbound", multipartFields, async (req, res): Promis
       suggestedReferralId: matchedClientReferral.id,
       status: "pending",
     });
-    req.log.info({ referralId: matchedClientReferral.id }, "Inbound email queued — matched to referral (client)");
+    req.log.info({ referralId: matchedClientReferral.id }, "Inbound reply queued — matched to referral (client)");
     res.status(200).json({ ok: true });
     return;
   }
 
-  // ── 3. Match against assigned agent email ────────────────────────────────────
+  // 3. Match against assigned agent email
   const [matchedContact] = await db
     .select({ id: contactsTable.id })
     .from(contactsTable)
@@ -177,7 +199,7 @@ router.post("/webhooks/email-inbound", multipartFields, async (req, res): Promis
         suggestedContactId: matchedContact.id,
         status: "pending",
       });
-      req.log.info({ referralId: agentReferrals[0].id, contactId: matchedContact.id }, "Inbound email queued — agent, unambiguous referral");
+      req.log.info({ referralId: agentReferrals[0].id, contactId: matchedContact.id }, "Inbound reply queued — agent, unambiguous referral");
       res.status(200).json({ ok: true });
       return;
     }
@@ -205,7 +227,7 @@ router.post("/webhooks/email-inbound", multipartFields, async (req, res): Promis
           suggestedContactId: matchedContact.id,
           status: "pending",
         });
-        req.log.info({ referralId: subjectMatch.referralId, contactId: matchedContact.id }, "Inbound email queued — agent, subject-matched referral");
+        req.log.info({ referralId: subjectMatch.referralId, contactId: matchedContact.id }, "Inbound reply queued — agent, subject-matched referral");
         res.status(200).json({ ok: true });
         return;
       }
@@ -219,24 +241,22 @@ router.post("/webhooks/email-inbound", multipartFields, async (req, res): Promis
         suggestedContactId: matchedContact.id,
         status: "pending",
       });
-      req.log.warn({ from: fromEmail, contactId: matchedContact.id, candidateReferralIds: referralIds }, "Inbound email queued — agent matched, referral ambiguous");
+      req.log.warn({ from: fromEmail, contactId: matchedContact.id, candidateReferralIds: referralIds }, "Inbound reply queued — agent matched, referral ambiguous");
       res.status(200).json({ ok: true });
       return;
     }
   }
 
-  // ── 4. No match — create intake submission for staff review ──────────────────
-  const { firstName, lastName } = parseName(fromRaw);
-  await db.insert(intakeSubmissionsTable).values({
+  // 4. No match on reply domain — queue as unmatched for manual review
+  await db.insert(unmatchedInboundMessagesTable).values({
+    channel: "email",
+    sender: fromRaw,
+    subject: subject || null,
+    body: snippet,
+    matchType: "none",
     status: "pending",
-    clientFirstName: firstName,
-    clientLastName: lastName,
-    clientEmail: fromEmail || null,
-    rawEmailFrom: fromRaw,
-    rawEmailSubject: subject || null,
-    rawEmailBody: snippet,
   });
-  req.log.info({ from: fromEmail }, "Inbound email — unknown sender, created intake submission");
+  req.log.warn({ from: fromEmail }, "Inbound reply queued — no match found");
   res.status(200).json({ ok: true });
 });
 
