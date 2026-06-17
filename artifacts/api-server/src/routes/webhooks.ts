@@ -9,6 +9,7 @@ import {
   communicationsTable,
   contactsTable,
   unmatchedInboundMessagesTable,
+  intakeSubmissionsTable,
 } from "@workspace/db";
 import { requireAdmin } from "../middleware/auth";
 
@@ -30,6 +31,17 @@ function extractEmail(raw: string): string {
 /** Strip reply/forward prefixes so "Re: Re: Fwd: Hello" → "Hello" */
 function stripRePrefix(subject: string): string {
   return subject.replace(/^(re|fwd?|fw):\s*/gi, "").trim().toLowerCase();
+}
+
+/** Parse display name from "First Last <email@example.com>" → { firstName, lastName } */
+function parseName(raw: string): { firstName: string | null; lastName: string | null } {
+  const nameMatch = raw.match(/^([^<]+)</);
+  if (!nameMatch) return { firstName: null, lastName: null };
+  const parts = nameMatch[1].trim().split(/\s+/);
+  if (parts.length === 0) return { firstName: null, lastName: null };
+  const firstName = parts[0] ?? null;
+  const lastName = parts.length > 1 ? parts.slice(1).join(" ") : null;
+  return { firstName, lastName };
 }
 
 // ── Inbound SMS (Twilio webhook) ──────────────────────────────────────────────
@@ -213,16 +225,18 @@ router.post("/webhooks/email-inbound", multipartFields, async (req, res): Promis
     }
   }
 
-  // ── 4. No match found ────────────────────────────────────────────────────────
-  await db.insert(unmatchedInboundMessagesTable).values({
-    channel: "email",
-    sender: fromRaw,
-    subject: subject || null,
-    body: snippet,
-    matchType: "none",
+  // ── 4. No match — create intake submission for staff review ──────────────────
+  const { firstName, lastName } = parseName(fromRaw);
+  await db.insert(intakeSubmissionsTable).values({
     status: "pending",
+    clientFirstName: firstName,
+    clientLastName: lastName,
+    clientEmail: fromEmail || null,
+    rawEmailFrom: fromRaw,
+    rawEmailSubject: subject || null,
+    rawEmailBody: snippet,
   });
-  req.log.warn({ from: fromEmail }, "Inbound email queued — no match found");
+  req.log.info({ from: fromEmail }, "Inbound email — unknown sender, created intake submission");
   res.status(200).json({ ok: true });
 });
 
