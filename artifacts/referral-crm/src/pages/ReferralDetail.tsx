@@ -350,7 +350,8 @@ export default function ReferralDetail() {
   const [reminderTitle, setReminderTitle] = useState("");
   const [reminderDueDate, setReminderDueDate] = useState("");
   const [reminderType, setReminderType] = useState("follow_up");
-  const [transactionEditOpen, setTransactionEditOpen] = useState(false);
+  const [financialsOpen, setFinancialsOpen] = useState(false);
+  const [financialsTab, setFinancialsTab] = useState<"transaction" | "commission">("commission");
   const [clientInfoEditOpen, setClientInfoEditOpen] = useState(false);
   const [referralMetaOpen, setReferralMetaOpen] = useState(false);
   const [sendAcceptanceOpen, setSendAcceptanceOpen] = useState(false);
@@ -369,7 +370,6 @@ export default function ReferralDetail() {
   const [showAssignPanel, setShowAssignPanel] = useState(false);
   const [agentSearch, setAgentSearch] = useState("");
   const [logActivityOpen, setLogActivityOpen] = useState(false);
-  const [closingDetailsOpen, setClosingDetailsOpen] = useState(false);
   const [overwriteConfirmOpen, setOverwriteConfirmOpen] = useState(false);
   const [pendingClosingData, setPendingClosingData] = useState<ClosingDetailsData | null>(null);
   const [existingFeeAmount, setExistingFeeAmount] = useState<number | null>(null);
@@ -810,7 +810,8 @@ export default function ReferralDetail() {
       actualEscrowCo: referral.actualEscrowCo ?? "",
       specialInstructions: referral.specialInstructions ?? "",
     });
-    setTransactionEditOpen(true);
+    setFinancialsTab("transaction");
+    setFinancialsOpen(true);
   }
 
   function onSaveTransaction(data: TransactionData) {
@@ -833,7 +834,7 @@ export default function ReferralDetail() {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetReferralQueryKey(id) });
         toast({ title: "Transaction details saved" });
-        setTransactionEditOpen(false);
+        setFinancialsOpen(false);
       },
       onError: () => toast({ title: "Failed to save", variant: "destructive" }),
     });
@@ -855,7 +856,8 @@ export default function ReferralDetail() {
       upchargePercent: primaryFee?.upchargePercent ?? null,
       advanceStage: false,
     });
-    setClosingDetailsOpen(true);
+    setFinancialsTab("commission");
+    setFinancialsOpen(true);
   }
 
   function submitClosingDetails(data: ClosingDetailsData, confirm = false) {
@@ -878,7 +880,7 @@ export default function ReferralDetail() {
         queryClient.invalidateQueries({ queryKey: getGetReferralQueryKey(id) });
         queryClient.invalidateQueries({ queryKey: getListReferralsQueryKey() });
         toast({ title: data.advanceStage ? "Closing details saved · Stage advanced to Closed Won" : "Closing details saved" });
-        setClosingDetailsOpen(false);
+        setFinancialsOpen(false);
         setOverwriteConfirmOpen(false);
         setPendingClosingData(null);
       },
@@ -1667,6 +1669,16 @@ export default function ReferralDetail() {
                       <Send className="w-3 h-3 mr-1" /> Send Sheet
                     </Button>
                   )}
+                  {isAdmin && (
+                    <Button size="sm" variant={hasSalePrice ? "outline" : "default"} className="h-7 text-xs"
+                      data-testid="button-edit-financials"
+                      onClick={() => {
+                        if (!hasSalePrice) openClosingDetails();
+                        else { setFinancialsTab("commission"); setFinancialsOpen(true); }
+                      }}>
+                      {hasSalePrice ? <><Edit className="w-3 h-3 mr-1" /> Edit Financials</> : <><Plus className="w-3 h-3 mr-1" /> Enter Financials</>}
+                    </Button>
+                  )}
                 </div>
               </div>
               {/* Agreed referral fee rate — set at referral creation, drives fee calculation */}
@@ -1687,9 +1699,11 @@ export default function ReferralDetail() {
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
                     <Building2 className="w-3.5 h-3.5" /> Transaction Details
                   </p>
-                  <Button size="sm" variant="ghost" className="h-6 text-xs px-2" onClick={openTransactionEdit}>
-                    <Edit className="w-3 h-3 mr-1" /> Edit
-                  </Button>
+                  {isAdmin && (
+                    <Button size="sm" variant="ghost" className="h-6 text-xs px-2" onClick={openTransactionEdit}>
+                      <Edit className="w-3 h-3 mr-1" /> Edit
+                    </Button>
+                  )}
                 </div>
 
                 {referral.transactionAddress && (
@@ -1743,12 +1757,6 @@ export default function ReferralDetail() {
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
                       <TrendingUp className="w-3.5 h-3.5" /> Sale & Commission
                     </p>
-                    <Button size="sm" variant={hasSalePrice ? "ghost" : "default"} className="h-6 text-xs px-2"
-                      data-testid="button-closing-details" onClick={openClosingDetails}>
-                      {hasSalePrice
-                        ? <><Edit className="w-3 h-3 mr-1" /> Edit</>
-                        : <><Plus className="w-3 h-3 mr-1" /> Enter Details</>}
-                    </Button>
                   </div>
 
                   {hasSalePrice ? (
@@ -2604,108 +2612,6 @@ export default function ReferralDetail() {
         </DialogContent>
       </Dialog>
 
-      {/* Transaction Details edit dialog */}
-      <Dialog open={transactionEditOpen} onOpenChange={setTransactionEditOpen}>
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Edit Transaction Details</DialogTitle></DialogHeader>
-          <Form {...transactionForm}>
-            <form onSubmit={transactionForm.handleSubmit(onSaveTransaction)} className="space-y-4">
-              <FormField control={transactionForm.control} name="transactionAddress" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Transaction Address</FormLabel>
-                  <FormControl><Input placeholder="e.g. 935 NW Bryant St, Pullman, WA 99163" {...field} value={field.value ?? ""} /></FormControl>
-                </FormItem>
-              )} />
-              <div className="grid grid-cols-2 gap-3">
-                <FormField control={transactionForm.control} name="fileNumber" render={({ field }) => (
-                  <FormItem><FormLabel>File #</FormLabel><FormControl><Input placeholder="e.g. 6969" {...field} value={field.value ?? ""} /></FormControl></FormItem>
-                )} />
-                <FormField control={transactionForm.control} name="referralType" render={({ field }) => (
-                  <FormItem><FormLabel>Referral Type</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value ?? ""}>
-                      <FormControl><SelectTrigger><SelectValue placeholder="Select type" /></SelectTrigger></FormControl>
-                      <SelectContent>
-                        <SelectItem value="Out-List">Out-List</SelectItem>
-                        <SelectItem value="Out-Buyer">Out-Buyer</SelectItem>
-                        <SelectItem value="In-List">In-List</SelectItem>
-                        <SelectItem value="In-Buyer">In-Buyer</SelectItem>
-                        <SelectItem value="Broker to Broker">Broker to Broker</SelectItem>
-                        <SelectItem value="Other">Other</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </FormItem>
-                )} />
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <FormField control={transactionForm.control} name="contractDate" render={({ field }) => (
-                  <FormItem><FormLabel>Contract Date</FormLabel><FormControl><Input type="date" {...field} value={field.value ?? ""} /></FormControl></FormItem>
-                )} />
-                <FormField control={transactionForm.control} name="estClosingDate" render={({ field }) => (
-                  <FormItem><FormLabel>Est. Closing</FormLabel><FormControl><Input type="date" {...field} value={field.value ?? ""} /></FormControl></FormItem>
-                )} />
-                <FormField control={transactionForm.control} name="w9OnFile" render={({ field }) => (
-                  <FormItem><FormLabel>W-9 on File</FormLabel>
-                    <Select
-                      onValueChange={v => field.onChange(v === "yes" ? true : v === "no" ? false : null)}
-                      value={field.value === true ? "yes" : field.value === false ? "no" : "unknown"}
-                    >
-                      <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                      <SelectContent>
-                        <SelectItem value="unknown">Unknown</SelectItem>
-                        <SelectItem value="yes">Yes</SelectItem>
-                        <SelectItem value="no">No</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </FormItem>
-                )} />
-              </div>
-              <FormField control={transactionForm.control} name="listPrice" render={({ field }) => (
-                <FormItem><FormLabel>List Price ($)</FormLabel>
-                  <FormControl>
-                    <Input type="number" step="0.01" min="0" placeholder="0.00"
-                      {...field} value={field.value ?? ""}
-                      onChange={e => field.onChange(e.target.value === "" ? null : Number(e.target.value))} />
-                  </FormControl>
-                </FormItem>
-              )} />
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Service Companies</p>
-                <div className="grid grid-cols-2 gap-3">
-                  <FormField control={transactionForm.control} name="preferredMortgageCo" render={({ field }) => (
-                    <FormItem><FormLabel>Preferred Mortgage Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
-                  )} />
-                  <FormField control={transactionForm.control} name="actualMortgageCo" render={({ field }) => (
-                    <FormItem><FormLabel>Actual Mortgage Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
-                  )} />
-                  <FormField control={transactionForm.control} name="preferredTitleCo" render={({ field }) => (
-                    <FormItem><FormLabel>Preferred Title Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
-                  )} />
-                  <FormField control={transactionForm.control} name="actualTitleCo" render={({ field }) => (
-                    <FormItem><FormLabel>Actual Title Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
-                  )} />
-                  <FormField control={transactionForm.control} name="preferredEscrowCo" render={({ field }) => (
-                    <FormItem><FormLabel>Preferred Escrow Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
-                  )} />
-                  <FormField control={transactionForm.control} name="actualEscrowCo" render={({ field }) => (
-                    <FormItem><FormLabel>Actual Escrow Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
-                  )} />
-                </div>
-              </div>
-              <FormField control={transactionForm.control} name="specialInstructions" render={({ field }) => (
-                <FormItem><FormLabel>Special Instructions</FormLabel>
-                  <FormControl><Textarea rows={2} {...field} value={field.value ?? ""} /></FormControl>
-                </FormItem>
-              )} />
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setTransactionEditOpen(false)}>Cancel</Button>
-                <Button type="submit" disabled={updateReferral.isPending}>
-                  {updateReferral.isPending ? "Saving..." : "Save"}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
 
       {/* Request Update dialog */}
       <Dialog open={requestUpdateOpen} onOpenChange={v => { setRequestUpdateOpen(v); if (!v) setUpdateDelivery("link"); }}>
@@ -2820,158 +2726,276 @@ export default function ReferralDetail() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Closing Details Dialog */}
-      <Dialog open={closingDetailsOpen} onOpenChange={setClosingDetailsOpen}>
-        <DialogContent className="max-w-lg">
+      {/* Combined Financials Dialog — Transaction Details + Commission & Fees in two tabs */}
+      <Dialog open={financialsOpen} onOpenChange={setFinancialsOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Closing Details</DialogTitle>
+            <DialogTitle>Edit Financials</DialogTitle>
           </DialogHeader>
-          <form onSubmit={closingDetailsForm.handleSubmit(onSaveClosingDetails)} className="space-y-4">
-            {/* Sale Price */}
-            <div>
-              <label className="text-xs font-medium text-muted-foreground">Sale / Transaction Price ($) *</label>
-              <Input
-                type="number" step="0.01" min="0" className="mt-1 h-9"
-                placeholder="e.g. 450000"
-                {...closingDetailsForm.register("salePrice", { valueAsNumber: true })}
-              />
-              {closingDetailsForm.formState.errors.salePrice && (
-                <p className="text-xs text-destructive mt-0.5">{closingDetailsForm.formState.errors.salePrice.message}</p>
-              )}
-            </div>
 
-            {/* Commission grid */}
-            <div className="rounded-lg border border-border overflow-hidden">
-              <div className="bg-muted px-3 py-2 border-b border-border">
-                <p className="text-xs font-semibold text-foreground uppercase tracking-wider">Commission Percentages</p>
-              </div>
-              <div className="p-3 space-y-3">
+          {/* Tab switcher */}
+          <div className="flex gap-1 p-1 bg-muted rounded-lg">
+            <button type="button"
+              onClick={() => setFinancialsTab("transaction")}
+              className={`flex-1 py-1.5 px-3 rounded-md text-xs font-medium transition-colors ${financialsTab === "transaction" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+              Transaction Details
+            </button>
+            <button type="button"
+              onClick={() => setFinancialsTab("commission")}
+              className={`flex-1 py-1.5 px-3 rounded-md text-xs font-medium transition-colors ${financialsTab === "commission" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+              Commission &amp; Fees
+            </button>
+          </div>
+
+          {/* Tab: Transaction Details */}
+          {financialsTab === "transaction" && (
+            <Form {...transactionForm}>
+              <form onSubmit={transactionForm.handleSubmit(onSaveTransaction)} className="space-y-4">
+                <FormField control={transactionForm.control} name="transactionAddress" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Transaction Address</FormLabel>
+                    <FormControl><Input placeholder="e.g. 935 NW Bryant St, Pullman, WA 99163" {...field} value={field.value ?? ""} /></FormControl>
+                  </FormItem>
+                )} />
                 <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs text-muted-foreground">Gross Commission %</label>
-                    <Input type="number" step="0.001" min="0" max="100" className="mt-0.5 h-8 text-xs"
-                      {...closingDetailsForm.register("grossCommissionPercent", { valueAsNumber: true })} />
-                    {closingGrossAmt != null && (
-                      <p className="text-xs text-muted-foreground mt-0.5">= {fmt(closingGrossAmt)}</p>
+                  <FormField control={transactionForm.control} name="fileNumber" render={({ field }) => (
+                    <FormItem><FormLabel>File #</FormLabel><FormControl><Input placeholder="e.g. 6969" {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={transactionForm.control} name="referralType" render={({ field }) => (
+                    <FormItem><FormLabel>Referral Type</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value ?? ""}>
+                        <FormControl><SelectTrigger><SelectValue placeholder="Select type" /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          <SelectItem value="Out-List">Out-List</SelectItem>
+                          <SelectItem value="Out-Buyer">Out-Buyer</SelectItem>
+                          <SelectItem value="In-List">In-List</SelectItem>
+                          <SelectItem value="In-Buyer">In-Buyer</SelectItem>
+                          <SelectItem value="Broker to Broker">Broker to Broker</SelectItem>
+                          <SelectItem value="Other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </FormItem>
+                  )} />
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <FormField control={transactionForm.control} name="contractDate" render={({ field }) => (
+                    <FormItem><FormLabel>Contract Date</FormLabel><FormControl><Input type="date" {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={transactionForm.control} name="estClosingDate" render={({ field }) => (
+                    <FormItem><FormLabel>Est. Closing</FormLabel><FormControl><Input type="date" {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                  )} />
+                  <FormField control={transactionForm.control} name="w9OnFile" render={({ field }) => (
+                    <FormItem><FormLabel>W-9 on File</FormLabel>
+                      <Select
+                        onValueChange={v => field.onChange(v === "yes" ? true : v === "no" ? false : null)}
+                        value={field.value === true ? "yes" : field.value === false ? "no" : "unknown"}
+                      >
+                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          <SelectItem value="unknown">Unknown</SelectItem>
+                          <SelectItem value="yes">Yes</SelectItem>
+                          <SelectItem value="no">No</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </FormItem>
+                  )} />
+                </div>
+                <FormField control={transactionForm.control} name="listPrice" render={({ field }) => (
+                  <FormItem><FormLabel>List Price ($)</FormLabel>
+                    <FormControl>
+                      <Input type="number" step="0.01" min="0" placeholder="0.00"
+                        {...field} value={field.value ?? ""}
+                        onChange={e => field.onChange(e.target.value === "" ? null : Number(e.target.value))} />
+                    </FormControl>
+                  </FormItem>
+                )} />
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Service Companies</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField control={transactionForm.control} name="preferredMortgageCo" render={({ field }) => (
+                      <FormItem><FormLabel>Preferred Mortgage Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                    )} />
+                    <FormField control={transactionForm.control} name="actualMortgageCo" render={({ field }) => (
+                      <FormItem><FormLabel>Actual Mortgage Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                    )} />
+                    <FormField control={transactionForm.control} name="preferredTitleCo" render={({ field }) => (
+                      <FormItem><FormLabel>Preferred Title Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                    )} />
+                    <FormField control={transactionForm.control} name="actualTitleCo" render={({ field }) => (
+                      <FormItem><FormLabel>Actual Title Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                    )} />
+                    <FormField control={transactionForm.control} name="preferredEscrowCo" render={({ field }) => (
+                      <FormItem><FormLabel>Preferred Escrow Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                    )} />
+                    <FormField control={transactionForm.control} name="actualEscrowCo" render={({ field }) => (
+                      <FormItem><FormLabel>Actual Escrow Co</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                    )} />
+                  </div>
+                </div>
+                <FormField control={transactionForm.control} name="specialInstructions" render={({ field }) => (
+                  <FormItem><FormLabel>Special Instructions</FormLabel>
+                    <FormControl><Textarea rows={2} {...field} value={field.value ?? ""} /></FormControl>
+                  </FormItem>
+                )} />
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setFinancialsOpen(false)}>Cancel</Button>
+                  <Button type="submit" disabled={updateReferral.isPending}>
+                    {updateReferral.isPending ? "Saving..." : "Save Transaction Details"}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          )}
+
+          {/* Tab: Commission & Fees */}
+          {financialsTab === "commission" && (
+            <form onSubmit={closingDetailsForm.handleSubmit(onSaveClosingDetails)} className="space-y-4">
+              {/* Sale Price */}
+              <div>
+                <label className="text-xs font-medium text-muted-foreground">Sale / Transaction Price ($) *</label>
+                <Input
+                  type="number" step="0.01" min="0" className="mt-1 h-9"
+                  placeholder="e.g. 450000"
+                  {...closingDetailsForm.register("salePrice", { valueAsNumber: true })}
+                />
+                {closingDetailsForm.formState.errors.salePrice && (
+                  <p className="text-xs text-destructive mt-0.5">{closingDetailsForm.formState.errors.salePrice.message}</p>
+                )}
+              </div>
+
+              {/* Commission grid */}
+              <div className="rounded-lg border border-border overflow-hidden">
+                <div className="bg-muted px-3 py-2 border-b border-border">
+                  <p className="text-xs font-semibold text-foreground uppercase tracking-wider">Commission Percentages</p>
+                </div>
+                <div className="p-3 space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs text-muted-foreground">Gross Commission %</label>
+                      <Input type="number" step="0.001" min="0" max="100" className="mt-0.5 h-8 text-xs"
+                        {...closingDetailsForm.register("grossCommissionPercent", { valueAsNumber: true })} />
+                      {closingGrossAmt != null && (
+                        <p className="text-xs text-muted-foreground mt-0.5">= {fmt(closingGrossAmt)}</p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground">Transaction Commission %</label>
+                      <Input type="number" step="0.001" min="0" max="100" className="mt-0.5 h-8 text-xs"
+                        {...closingDetailsForm.register("transactionCommissionPercent", { valueAsNumber: true })} />
+                      {closingTransAmt != null && (
+                        <p className="text-xs text-muted-foreground mt-0.5">= {fmt(closingTransAmt)}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Referral Fee 1 */}
+                  <div className="rounded border border-primary/20 bg-primary/5 p-3 space-y-2">
+                    <p className="text-xs font-semibold text-foreground uppercase tracking-wider">Referral Fee 1</p>
+                    {referral.feePercent != null && (
+                      <p className="text-xs text-primary/80 font-medium flex items-center gap-1">
+                        <span>Agreed rate:</span>
+                        <strong>{referral.feePercent}%</strong>
+                        <span className="text-muted-foreground font-normal">— pre-filled below</span>
+                      </p>
                     )}
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground">Transaction Commission %</label>
-                    <Input type="number" step="0.001" min="0" max="100" className="mt-0.5 h-8 text-xs"
-                      {...closingDetailsForm.register("transactionCommissionPercent", { valueAsNumber: true })} />
-                    {closingTransAmt != null && (
-                      <p className="text-xs text-muted-foreground mt-0.5">= {fmt(closingTransAmt)}</p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Referral Fee 1 */}
-                <div className="rounded border border-primary/20 bg-primary/5 p-3 space-y-2">
-                  <p className="text-xs font-semibold text-foreground uppercase tracking-wider">Referral Fee 1</p>
-                  {referral.feePercent != null && (
-                    <p className="text-xs text-primary/80 font-medium flex items-center gap-1">
-                      <span>Agreed rate:</span>
-                      <strong>{referral.feePercent}%</strong>
-                      <span className="text-muted-foreground font-normal">— pre-filled below</span>
-                    </p>
-                  )}
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label className="text-xs font-medium text-foreground">Fee % *</label>
-                      <Input type="number" step="0.001" min="0" max="100" className="mt-0.5 h-8 text-xs"
-                        {...closingDetailsForm.register("referralFeePercent", { valueAsNumber: true })} />
-                      {closingRefAmt != null && (
-                        <p className="text-xs font-semibold text-primary mt-0.5">= {fmt(closingRefAmt)}</p>
-                      )}
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-foreground">Written To *</label>
-                      <Input className="mt-0.5 h-8 text-xs" placeholder="Payee name"
-                        {...closingDetailsForm.register("payableTo")} />
-                      {closingDetailsForm.formState.errors.payableTo && (
-                        <p className="text-xs text-destructive mt-0.5">{closingDetailsForm.formState.errors.payableTo.message}</p>
-                      )}
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-foreground">Pay To Address</label>
-                      <Input className="mt-0.5 h-8 text-xs" placeholder="123 Main St"
-                        {...closingDetailsForm.register("payToAddress")} />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Referral Fee 2 */}
-                <div className="rounded border border-border bg-muted/30 p-3 space-y-2">
-                  <p className="text-xs font-semibold text-foreground uppercase tracking-wider">Referral Fee 2 <span className="normal-case font-normal text-muted-foreground">(optional — second source)</span></p>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label className="text-xs text-muted-foreground">Fee %</label>
-                      <Input type="number" step="0.001" min="0" max="100" className="mt-0.5 h-8 text-xs"
-                        {...closingDetailsForm.register("referralFeePercent2", { valueAsNumber: true })} />
-                      {closingRefAmt2 != null && (
-                        <p className="text-xs font-semibold text-muted-foreground mt-0.5">= {fmt(closingRefAmt2)}</p>
-                      )}
-                    </div>
-                    <div>
-                      <label className="text-xs text-muted-foreground">Written To</label>
-                      <Input className="mt-0.5 h-8 text-xs" placeholder="Payee name"
-                        {...closingDetailsForm.register("payableTo2")} />
-                    </div>
-                    <div>
-                      <label className="text-xs text-muted-foreground">Pay To Address</label>
-                      <Input className="mt-0.5 h-8 text-xs" placeholder="123 Main St"
-                        {...closingDetailsForm.register("payToAddress2")} />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Upcharge */}
-                <div className="rounded border border-amber-200 bg-amber-50/50 p-3 space-y-2">
-                  <p className="text-xs font-semibold text-foreground uppercase tracking-wider">Upcharge % <span className="normal-case font-normal text-muted-foreground">(optional — extra % of trans. commission to department)</span></p>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label className="text-xs text-muted-foreground">Upcharge %</label>
-                      <Input type="number" step="0.001" min="0" max="100" className="mt-0.5 h-8 text-xs"
-                        {...closingDetailsForm.register("upchargePercent", { valueAsNumber: true })} />
-                      {closingUpchargeAmt != null && (
-                        <p className="text-xs font-semibold text-amber-700 mt-0.5">= {fmt(closingUpchargeAmt)}</p>
-                      )}
-                    </div>
-                    <div className="col-span-2 flex items-end">
+                    <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="text-xs text-muted-foreground">AGCI (net to company)</label>
-                        <div className="mt-0.5 h-8 flex items-center px-2 rounded border border-border bg-muted text-xs font-bold">
-                          {closingAgci != null ? fmt(closingAgci) : "—"}
+                        <label className="text-xs font-medium text-foreground">Fee % *</label>
+                        <Input type="number" step="0.001" min="0" max="100" className="mt-0.5 h-8 text-xs"
+                          {...closingDetailsForm.register("referralFeePercent", { valueAsNumber: true })} />
+                        {closingRefAmt != null && (
+                          <p className="text-xs font-semibold text-primary mt-0.5">= {fmt(closingRefAmt)}</p>
+                        )}
+                      </div>
+                      <div>
+                        <label className="text-xs font-medium text-foreground">Written To *</label>
+                        <Input className="mt-0.5 h-8 text-xs" placeholder="Payee name"
+                          {...closingDetailsForm.register("payableTo")} />
+                        {closingDetailsForm.formState.errors.payableTo && (
+                          <p className="text-xs text-destructive mt-0.5">{closingDetailsForm.formState.errors.payableTo.message}</p>
+                        )}
+                      </div>
+                      <div>
+                        <label className="text-xs font-medium text-foreground">Pay To Address</label>
+                        <Input className="mt-0.5 h-8 text-xs" placeholder="123 Main St"
+                          {...closingDetailsForm.register("payToAddress")} />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Referral Fee 2 */}
+                  <div className="rounded border border-border bg-muted/30 p-3 space-y-2">
+                    <p className="text-xs font-semibold text-foreground uppercase tracking-wider">Referral Fee 2 <span className="normal-case font-normal text-muted-foreground">(optional — second source)</span></p>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="text-xs text-muted-foreground">Fee %</label>
+                        <Input type="number" step="0.001" min="0" max="100" className="mt-0.5 h-8 text-xs"
+                          {...closingDetailsForm.register("referralFeePercent2", { valueAsNumber: true })} />
+                        {closingRefAmt2 != null && (
+                          <p className="text-xs font-semibold text-muted-foreground mt-0.5">= {fmt(closingRefAmt2)}</p>
+                        )}
+                      </div>
+                      <div>
+                        <label className="text-xs text-muted-foreground">Written To</label>
+                        <Input className="mt-0.5 h-8 text-xs" placeholder="Payee name"
+                          {...closingDetailsForm.register("payableTo2")} />
+                      </div>
+                      <div>
+                        <label className="text-xs text-muted-foreground">Pay To Address</label>
+                        <Input className="mt-0.5 h-8 text-xs" placeholder="123 Main St"
+                          {...closingDetailsForm.register("payToAddress2")} />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Upcharge */}
+                  <div className="rounded border border-amber-200 bg-amber-50/50 p-3 space-y-2">
+                    <p className="text-xs font-semibold text-foreground uppercase tracking-wider">Upcharge % <span className="normal-case font-normal text-muted-foreground">(optional — extra % of trans. commission to department)</span></p>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="text-xs text-muted-foreground">Upcharge %</label>
+                        <Input type="number" step="0.001" min="0" max="100" className="mt-0.5 h-8 text-xs"
+                          {...closingDetailsForm.register("upchargePercent", { valueAsNumber: true })} />
+                        {closingUpchargeAmt != null && (
+                          <p className="text-xs font-semibold text-amber-700 mt-0.5">= {fmt(closingUpchargeAmt)}</p>
+                        )}
+                      </div>
+                      <div className="col-span-2 flex items-end">
+                        <div>
+                          <label className="text-xs text-muted-foreground">AGCI (net to company)</label>
+                          <div className="mt-0.5 h-8 flex items-center px-2 rounded border border-border bg-muted text-xs font-bold">
+                            {closingAgci != null ? fmt(closingAgci) : "—"}
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
 
-            {/* Advance Stage */}
-            {referral.stage !== "closed won" && (
-              <div className="flex items-center gap-3 rounded-lg border border-green-200 bg-green-50 px-3 py-3">
-                <input
-                  type="checkbox"
-                  id="advanceStage"
-                  className="w-4 h-4 rounded accent-primary"
-                  {...closingDetailsForm.register("advanceStage")}
-                />
-                <label htmlFor="advanceStage" className="text-sm font-medium text-green-800 cursor-pointer select-none">
-                  Mark referral as <strong>Closed Won</strong> and set status to "closed"
-                </label>
-              </div>
-            )}
+              {/* Advance Stage */}
+              {referral.stage !== "closed won" && (
+                <div className="flex items-center gap-3 rounded-lg border border-green-200 bg-green-50 px-3 py-3">
+                  <input
+                    type="checkbox"
+                    id="advanceStage"
+                    className="w-4 h-4 rounded accent-primary"
+                    {...closingDetailsForm.register("advanceStage")}
+                  />
+                  <label htmlFor="advanceStage" className="text-sm font-medium text-green-800 cursor-pointer select-none">
+                    Mark referral as <strong>Closed Won</strong> and set status to "closed"
+                  </label>
+                </div>
+              )}
 
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setClosingDetailsOpen(false)}>Cancel</Button>
-              <Button type="submit" disabled={closeReferral.isPending} data-testid="button-save-closing-details">
-                {closeReferral.isPending ? "Saving..." : "Save Closing Details"}
-              </Button>
-            </DialogFooter>
-          </form>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setFinancialsOpen(false)}>Cancel</Button>
+                <Button type="submit" disabled={closeReferral.isPending} data-testid="button-save-closing-details">
+                  {closeReferral.isPending ? "Saving..." : "Save Commission & Fees"}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
     </div>
