@@ -1921,6 +1921,11 @@ export interface LiveUpdateContext {
   /** @nullable */
   referralDescription?: string | null;
   referralStatus: string;
+  /**
+   * Current pipeline stage of the referral
+   * @nullable
+   */
+  referralStage?: string | null;
   agentId: number;
   agentName: string;
   /** @nullable */
@@ -1937,6 +1942,8 @@ export interface LiveUpdateContext {
   feePayableTo?: string | null;
   /** @nullable */
   tenureMonths?: number | null;
+  /** Active follow-up plan for this referral, if any */
+  followUpPlan?: FollowUpPlan | null;
 }
 
 export type AgentUpdateCurrentStatus =

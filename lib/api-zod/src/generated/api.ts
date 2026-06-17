@@ -1904,6 +1904,10 @@ export const GetLiveUpdateContextResponse = zod.object({
   referralTitle: zod.string(),
   referralDescription: zod.string().nullish(),
   referralStatus: zod.string(),
+  referralStage: zod
+    .string()
+    .nullish()
+    .describe("Current pipeline stage of the referral"),
   agentId: zod.number(),
   agentName: zod.string(),
   agentEmail: zod.string().nullish(),
@@ -1913,6 +1917,58 @@ export const GetLiveUpdateContextResponse = zod.object({
   feeAmount: zod.number().nullish(),
   feePayableTo: zod.string().nullish(),
   tenureMonths: zod.number().nullish(),
+  followUpPlan: zod
+    .object({
+      id: zod.number(),
+      title: zod.string(),
+      description: zod.string().nullish(),
+      status: zod.enum(["active", "completed", "cancelled"]),
+      referralId: zod.number().nullish(),
+      referralTitle: zod.string().nullish(),
+      contactId: zod.number().nullish(),
+      contactName: zod.string().nullish(),
+      steps: zod.array(
+        zod.object({
+          id: zod.number(),
+          planId: zod.number(),
+          title: zod.string(),
+          notes: zod.string().nullish(),
+          sortOrder: zod.number(),
+          status: zod.enum(["pending", "completed", "skipped"]),
+          pipelineStage: zod
+            .union([
+              zod.literal("initial contact"),
+              zod.literal("needs assessment"),
+              zod.literal("showing/meeting scheduled"),
+              zod.literal("under contract"),
+              zod.literal("closed won"),
+              zod.literal("closed dead"),
+              zod.literal(null),
+            ])
+            .nullish()
+            .describe(
+              "Pipeline stage this step is associated with; null means the step applies to all stages",
+            ),
+          dueDate: zod.coerce.date().nullish(),
+          scheduledSendDate: zod.coerce.date().nullish(),
+          emailSentAt: zod.coerce.date().nullish(),
+          completedAt: zod.coerce.date().nullish(),
+          completedBy: zod
+            .number()
+            .nullish()
+            .describe("Contact id of whoever completed this step"),
+          completionNote: zod.string().nullish(),
+          createdAt: zod.coerce.date(),
+          updatedAt: zod.coerce.date(),
+        }),
+      ),
+      totalSteps: zod.number(),
+      completedSteps: zod.number(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    })
+    .nullish()
+    .describe("Active follow-up plan for this referral, if any"),
 });
 
 /**

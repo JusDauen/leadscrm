@@ -5,6 +5,7 @@
  * Referral CRM API
  * OpenAPI spec version: 0.1.0
  */
+import type { FollowUpPlan } from "./followUpPlan";
 
 export interface LiveUpdateContext {
   referralId: number;
@@ -12,6 +13,11 @@ export interface LiveUpdateContext {
   /** @nullable */
   referralDescription?: string | null;
   referralStatus: string;
+  /**
+   * Current pipeline stage of the referral
+   * @nullable
+   */
+  referralStage?: string | null;
   agentId: number;
   agentName: string;
   /** @nullable */
@@ -28,4 +34,6 @@ export interface LiveUpdateContext {
   feePayableTo?: string | null;
   /** @nullable */
   tenureMonths?: number | null;
+  /** Active follow-up plan for this referral, if any */
+  followUpPlan?: FollowUpPlan | null;
 }

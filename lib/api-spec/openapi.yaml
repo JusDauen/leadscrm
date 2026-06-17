@@ -4575,6 +4575,9 @@ components:
           type: ["string", "null"]
         referralStatus:
           type: string
+        referralStage:
+          type: ["string", "null"]
+          description: Current pipeline stage of the referral
         agentId:
           type: integer
         agentName:
@@ -4593,6 +4596,11 @@ components:
           type: ["string", "null"]
         tenureMonths:
           type: ["integer", "null"]
+        followUpPlan:
+          description: Active follow-up plan for this referral, if any
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/FollowUpPlan"
 
     AgentUpdate:
       type: object

@@ -1,11 +1,13 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import {
   db,
   referralsTable,
   contactsTable,
   feesTable,
   referralSourcesTable,
+  followUpPlansTable,
+  followUpStepsTable,
   agentUpdateQueueTable,
 } from "@workspace/db";
 
@@ -22,12 +24,6 @@ function formatName(c: { firstName: string; lastName: string }) {
   return `${c.firstName} ${c.lastName}`;
 }
 
-function fmtCurrency(n: string | number | null | undefined): string {
-  if (n == null) return "";
-  const num = typeof n === "string" ? parseFloat(n) : n;
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(num);
-}
-
 // GET /live/:token — referral context for the living link form (public)
 router.get("/live/:token", async (req, res): Promise<void> => {
   const { token } = req.params;
@@ -40,18 +36,42 @@ router.get("/live/:token", async (req, res): Promise<void> => {
   if (!referral) { res.status(404).json({ error: "Link not found or not yet active" }); return; }
   if (!referral.agentId) { res.status(400).json({ error: "No agent assigned" }); return; }
 
-  const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
-  const [source] = await db.select().from(referralSourcesTable).where(eq(referralSourcesTable.id, referral.referralSourceId));
-  const rawFees = await db.select().from(feesTable).where(eq(feesTable.referralId, referral.id));
-  const primaryFee = rawFees.find(f => f.type === "referral_fee") ?? rawFees[0] ?? null;
+  const [[agent], [source], rawFees] = await Promise.all([
+    db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId!)),
+    db.select().from(referralSourcesTable).where(eq(referralSourcesTable.id, referral.referralSourceId)),
+    db.select().from(feesTable).where(eq(feesTable.referralId, referral.id)),
+  ]);
 
+  const primaryFee = rawFees.find(f => f.type === "referral_fee") ?? rawFees[0] ?? null;
   const clientName = [referral.clientFirstName, referral.clientLastName].filter(Boolean).join(" ") || null;
+
+  // Load the active follow-up plan (if any)
+  let followUpPlan = null;
+  const [plan] = await db
+    .select()
+    .from(followUpPlansTable)
+    .where(and(
+      eq(followUpPlansTable.referralId, referral.id),
+      eq(followUpPlansTable.status, "active"),
+    ));
+
+  if (plan) {
+    const steps = await db
+      .select()
+      .from(followUpStepsTable)
+      .where(eq(followUpStepsTable.planId, plan.id))
+      .orderBy(followUpStepsTable.sortOrder);
+
+    const completedSteps = steps.filter(s => s.status === "completed" || s.status === "skipped").length;
+    followUpPlan = { ...plan, steps, totalSteps: steps.length, completedSteps };
+  }
 
   res.json({
     referralId: referral.id,
     referralTitle: referral.title,
     referralDescription: referral.description ?? null,
     referralStatus: referral.status,
+    referralStage: referral.stage ?? null,
     agentId: referral.agentId,
     agentName: agent ? formatName(agent) : "",
     agentEmail: agent?.email ?? null,
@@ -61,6 +81,7 @@ router.get("/live/:token", async (req, res): Promise<void> => {
     feeAmount: primaryFee?.amount ? parseFloat(primaryFee.amount) : null,
     feePayableTo: primaryFee?.payableTo ?? null,
     tenureMonths: referral.tenureMonths ?? 24,
+    followUpPlan,
   });
 });
 
@@ -76,7 +97,10 @@ router.post("/live/:token/submit", async (req, res): Promise<void> => {
   if (!referral) { res.status(404).json({ error: "Link not found or not yet active" }); return; }
   if (!referral.agentId) { res.status(400).json({ error: "No agent assigned" }); return; }
 
-  const { currentStatus, progressNotes, nextSteps, expectedCloseDate, blockers } = req.body ?? {};
+  const {
+    currentStatus, progressNotes, nextSteps, expectedCloseDate, blockers,
+    newStage, stageAnswers, stepCompletions,
+  } = req.body ?? {};
 
   if (!isValidStatus(currentStatus)) {
     res.status(400).json({ error: "Invalid or missing currentStatus" }); return;
@@ -85,11 +109,11 @@ router.post("/live/:token/submit", async (req, res): Promise<void> => {
     res.status(400).json({ error: "progressNotes is required" }); return;
   }
 
-  const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
+  const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId!));
 
   await db.insert(agentUpdateQueueTable).values({
     referralId: referral.id,
-    agentId: referral.agentId,
+    agentId: referral.agentId!,
     source: "live_update",
     requestId: null,
     referralTitle: referral.title,
@@ -99,13 +123,13 @@ router.post("/live/:token/submit", async (req, res): Promise<void> => {
     nextSteps: nextSteps ?? null,
     expectedCloseDate: expectedCloseDate ?? null,
     blockers: blockers ?? null,
+    newStage: newStage ?? null,
+    stageAnswers: stageAnswers ? JSON.stringify(stageAnswers) : null,
+    stepCompletions: stepCompletions ? JSON.stringify(stepCompletions) : null,
     status: "pending",
   });
 
-  req.log.info({ referralId: referral.id, agentId: referral.agentId }, "Live update queued for admin review");
-
-  // fmtCurrency is kept to avoid dead-code removal but is only used in display contexts
-  void fmtCurrency;
+  req.log.info({ referralId: referral.id, agentId: referral.agentId, newStage: newStage ?? null }, "Live update queued for admin review");
 
   res.status(201).json({ queued: true, message: "Your update has been received and is pending review." });
 });
