@@ -235,15 +235,15 @@ export function Sidebar() {
         { href: "/intake", label: "Intake Queue", icon: Inbox },
         { href: "/leads", label: "Lead Pipeline", icon: TrendingUp },
         { href: "/referrals", label: "Referrals", icon: Share2, badgeCount: pendingCount },
+        { href: "/update-processing", label: "Update Processing", icon: MailCheck, badgeCount: updateProcessingCount },
       ],
     },
     {
-      label: "Engagement",
+      label: "Communications",
       items: [
         { href: "/communications", label: "Communications", icon: MessageSquare },
         { href: "/reminders", label: "Reminders", icon: Bell },
         { href: "/follow-up-plans", label: "Follow-up Plans", icon: ListChecks },
-        { href: "/update-processing", label: "Update Processing", icon: MailCheck, badgeCount: updateProcessingCount },
       ],
     },
     {
