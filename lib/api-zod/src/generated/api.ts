@@ -4059,6 +4059,26 @@ export const AddLeadActivityBody = zod.object({
 });
 
 /**
+ * @summary Send an email or SMS directly to a lead
+ */
+export const SendMessageToLeadParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const SendMessageToLeadBody = zod.object({
+  channel: zod.enum(["email", "sms"]),
+  subject: zod
+    .string()
+    .optional()
+    .describe("Email subject (required for email channel)"),
+  body: zod.string().describe("Message body text"),
+});
+
+export const SendMessageToLeadResponse = zod.object({
+  ok: zod.boolean().optional(),
+});
+
+/**
  * @summary Convert a lead to a referral
  */
 export const ConvertLeadToReferralParams = zod.object({

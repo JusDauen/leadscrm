@@ -2563,6 +2563,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/LeadActivity"
 
+  /leads/{id}/send-message:
+    post:
+      operationId: sendMessageToLead
+      tags: [leads]
+      summary: Send an email or SMS directly to a lead
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageInput"
+      responses:
+        "200":
+          description: Message sent and logged
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+        "400":
+          description: Missing lead contact info
+        "404":
+          description: Lead not found
+
   /leads/{id}/convert:
     post:
       operationId: convertLeadToReferral

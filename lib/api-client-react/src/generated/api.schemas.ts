@@ -2801,6 +2801,10 @@ export const ListLeadsStage = {
   lost: "lost",
 } as const;
 
+export type SendMessageToLead200 = {
+  ok?: boolean;
+};
+
 export type IntakeWebhookBody = {
   from?: string;
   subject?: string;

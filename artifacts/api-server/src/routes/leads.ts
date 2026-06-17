@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, desc, and } from "drizzle-orm";
+import { z } from "zod";
 import {
   db,
   leadsTable,
@@ -8,6 +9,9 @@ import {
   referralSourcesTable,
   referralAssignmentHistoryTable,
 } from "@workspace/db";
+import { requireAdmin } from "../middleware/auth";
+import { getUncachableResendClient } from "../email";
+import { sendSms } from "../sms";
 
 const router: IRouter = Router();
 
@@ -208,6 +212,54 @@ router.post("/leads/:id/convert", async (req, res): Promise<void> => {
   });
 
   res.status(201).json({ referralId: referral.id, leadId: id });
+});
+
+// ── Send message to lead ──────────────────────────────────────────────────────
+
+const SendLeadMessageBody = z.object({
+  channel: z.enum(["email", "sms"]),
+  subject: z.string().optional(),
+  body: z.string().min(1, "Message body required"),
+});
+
+router.post("/leads/:id/send-message", requireAdmin, async (req, res): Promise<void> => {
+  const params = z.object({ id: z.coerce.number() }).safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const body = SendLeadMessageBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
+
+  const [lead] = await db.select().from(leadsTable).where(eq(leadsTable.id, params.data.id));
+  if (!lead) { res.status(404).json({ error: "Lead not found" }); return; }
+
+  const { channel, subject, body: msgBody } = body.data;
+
+  if (channel === "email") {
+    if (!lead.email) { res.status(400).json({ error: "No email on file for this lead" }); return; }
+    const { client, fromEmail } = await getUncachableResendClient();
+    const result = await client.emails.send({
+      from: fromEmail,
+      to: [lead.email],
+      subject: subject ?? "(no subject)",
+      html: `<p style="font-family:sans-serif;line-height:1.6">${msgBody.replace(/\n/g, "<br>")}</p>`,
+    });
+    if (result.error) {
+      req.log.error({ emailError: result.error }, "Failed to send lead message email");
+      res.status(500).json({ error: "Failed to send email" }); return;
+    }
+  } else {
+    if (!lead.phone) { res.status(400).json({ error: "No phone on file for this lead" }); return; }
+    await sendSms(lead.phone, msgBody);
+  }
+
+  await db.insert(leadActivitiesTable).values({
+    leadId: lead.id,
+    type: channel === "email" ? "email" : "call",
+    content: `Sent ${channel === "email" ? "email" : "SMS"}: ${subject ? `"${subject}" — ` : ""}${msgBody.slice(0, 120)}${msgBody.length > 120 ? "…" : ""}`,
+    createdBy: getSessionName(req),
+  });
+
+  res.json({ ok: true });
 });
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

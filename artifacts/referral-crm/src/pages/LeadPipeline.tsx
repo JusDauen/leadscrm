@@ -3,7 +3,7 @@ import {
   Phone, Mail, User, MessageSquare, Calendar, ArrowRight,
   Plus, Search, Edit, Trash2, CheckCircle2, Clock, XCircle,
   PhoneCall, PhoneOutgoing, CalendarCheck, StickyNote, TrendingUp,
-  ChevronRight,
+  ChevronRight, Send,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,11 +33,13 @@ import {
   useConvertLeadToReferral,
   useListReferralSources,
   useListContacts,
+  useSendMessageToLead,
   type Lead,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
+import { useSession } from "@/context/SessionContext";
 import { format, parseISO } from "date-fns";
 
 // ── Stage config ──────────────────────────────────────────────────────────────
@@ -92,12 +94,40 @@ function StageBadge({ stage }: { stage: string }) {
   return <Badge variant="outline" className={cfg.color}>{cfg.label}</Badge>;
 }
 
+// ── Message templates ─────────────────────────────────────────────────────────
+
+const LEAD_MESSAGE_TEMPLATES = [
+  {
+    label: "Initial Outreach",
+    subject: "Connecting with you about your real estate needs",
+    body: "Hi {leadName},\n\nI wanted to reach out and introduce myself. I'm here to help guide you through your real estate journey. When would be a good time to connect for a quick call?\n\nLooking forward to hearing from you!",
+  },
+  {
+    label: "Follow-up Check-in",
+    subject: "Checking in — any questions?",
+    body: "Hi {leadName},\n\nI just wanted to follow up and see if you have any questions or if there's anything I can help you with. The market has been active and I'd love to keep you informed.\n\nFeel free to reach out anytime!",
+  },
+  {
+    label: "Market Update",
+    subject: "Quick market update for you",
+    body: "Hi {leadName},\n\nI wanted to share a quick update on the local real estate market. There are some great opportunities available right now that might interest you.\n\nWould you like to schedule a time to chat about what's out there?",
+  },
+  {
+    label: "Ready to Move Forward?",
+    subject: "Ready to take the next step?",
+    body: "Hi {leadName},\n\nI've been thinking about your situation and wanted to check in — are you ready to take the next step toward buying or selling? I'd love to help make the process as smooth as possible for you.\n\nLet me know how I can help!",
+  },
+  { label: "Custom message…", subject: "", body: "" },
+];
+
 // ── Main component ────────────────────────────────────────────────────────────
 
 export default function LeadPipeline() {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [, navigate] = useLocation();
+  const { session } = useSession();
+  const isAdmin = session?.role === "admin";
 
   const [filterStage, setFilterStage] = useState<FilterStage>("all");
   const [search, setSearch] = useState("");
@@ -110,6 +140,13 @@ export default function LeadPipeline() {
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [activityType, setActivityType] = useState("note");
   const [activityContent, setActivityContent] = useState("");
+
+  // send message dialog
+  const [showSendMsg, setShowSendMsg] = useState(false);
+  const [msgChannel, setMsgChannel] = useState<"email" | "sms">("email");
+  const [msgTemplateIdx, setMsgTemplateIdx] = useState(0);
+  const [msgSubject, setMsgSubject] = useState("");
+  const [msgBody, setMsgBody] = useState("");
 
   const stageParam = filterStage !== "all" ? { stage: filterStage } : undefined;
   const { data: leads = [], isLoading } = useListLeads(stageParam);
@@ -124,6 +161,7 @@ export default function LeadPipeline() {
   const deleteLead = useDeleteLead();
   const addActivity = useAddLeadActivity();
   const convertLead = useConvertLeadToReferral();
+  const sendMessage = useSendMessageToLead();
 
   const agents = allContacts.filter((c: any) => c.type === "agent");
 
@@ -232,6 +270,42 @@ export default function LeadPipeline() {
     setActivityType("note");
     invalidateAll();
     refetchDetail();
+  }
+
+  function openSendMsg() {
+    const idx = 0;
+    const tpl = LEAD_MESSAGE_TEMPLATES[idx];
+    const name = detail ? fullName(detail) : "there";
+    setMsgTemplateIdx(idx);
+    setMsgChannel("email");
+    setMsgSubject(tpl.subject);
+    setMsgBody(tpl.body.replace(/\{leadName\}/g, name));
+    setShowSendMsg(true);
+  }
+
+  function applyTemplate(idx: number) {
+    const tpl = LEAD_MESSAGE_TEMPLATES[idx];
+    const name = detail ? fullName(detail) : "there";
+    setMsgTemplateIdx(idx);
+    if (tpl.subject || idx < LEAD_MESSAGE_TEMPLATES.length - 1) setMsgSubject(tpl.subject);
+    if (tpl.body) setMsgBody(tpl.body.replace(/\{leadName\}/g, name));
+    else if (idx === LEAD_MESSAGE_TEMPLATES.length - 1) { setMsgSubject(""); setMsgBody(""); }
+  }
+
+  async function handleSendMsg() {
+    if (!selectedId || !msgBody.trim()) return;
+    try {
+      await sendMessage.mutateAsync({
+        id: selectedId,
+        data: { channel: msgChannel, subject: msgChannel === "email" ? msgSubject : undefined, body: msgBody },
+      });
+      setShowSendMsg(false);
+      invalidateAll();
+      refetchDetail();
+      toast({ title: `${msgChannel === "email" ? "Email" : "SMS"} sent` });
+    } catch {
+      toast({ title: "Failed to send message", variant: "destructive" });
+    }
   }
 
   async function handleConvert() {
@@ -363,10 +437,15 @@ export default function LeadPipeline() {
                       <StageBadge stage={detail.stage} />
                     </div>
                   </div>
-                  <div className="flex gap-2 shrink-0">
+                  <div className="flex gap-2 shrink-0 flex-wrap">
                     <Button size="sm" variant="outline" onClick={openEdit}>
                       <Edit className="h-4 w-4 mr-1" /> Edit
                     </Button>
+                    {isAdmin && (
+                      <Button size="sm" variant="outline" onClick={openSendMsg}>
+                        <Send className="h-4 w-4 mr-1" /> Message
+                      </Button>
+                    )}
                     {detail.stage !== "converted" && (
                       <Button size="sm" onClick={() => { setConvertForm(blankConvert); setShowConvert(true); }}>
                         <ArrowRight className="h-4 w-4 mr-1" /> Convert
@@ -591,6 +670,101 @@ export default function LeadPipeline() {
               disabled={!convertForm.referralSourceId || convertForm.referralSourceId === "none" || convertLead.isPending}
             >
               <ArrowRight className="h-4 w-4 mr-1" /> Convert
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Send Message Dialog ── */}
+      <Dialog open={showSendMsg} onOpenChange={setShowSendMsg}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Send Message to {detail ? fullName(detail) : "Lead"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            {/* Channel picker */}
+            <div className="flex gap-2">
+              {(["email", "sms"] as const).map(ch => (
+                <button
+                  key={ch}
+                  onClick={() => setMsgChannel(ch)}
+                  className={`px-4 py-1.5 rounded text-sm font-medium border transition-colors ${
+                    msgChannel === ch
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "border-border hover:bg-muted"
+                  }`}
+                >
+                  {ch === "email" ? "📧 Email" : "💬 SMS / Text"}
+                </button>
+              ))}
+            </div>
+            {/* Contact info warning */}
+            {msgChannel === "email" && detail && !detail.email && (
+              <p className="text-xs text-destructive bg-destructive/10 px-3 py-2 rounded">
+                No email address on file for this lead. Add one by editing the lead first.
+              </p>
+            )}
+            {msgChannel === "sms" && detail && !detail.phone && (
+              <p className="text-xs text-destructive bg-destructive/10 px-3 py-2 rounded">
+                No phone number on file for this lead. Add one by editing the lead first.
+              </p>
+            )}
+            {/* Template selector */}
+            <div className="space-y-1">
+              <Label>Template</Label>
+              <Select
+                value={String(msgTemplateIdx)}
+                onValueChange={v => applyTemplate(Number(v))}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {LEAD_MESSAGE_TEMPLATES.map((t, i) => (
+                    <SelectItem key={i} value={String(i)}>{t.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {/* Subject (email only) */}
+            {msgChannel === "email" && (
+              <div className="space-y-1">
+                <Label>Subject</Label>
+                <Input
+                  value={msgSubject}
+                  onChange={e => setMsgSubject(e.target.value)}
+                  placeholder="Subject line…"
+                />
+              </div>
+            )}
+            {/* Body */}
+            <div className="space-y-1">
+              <Label>Message</Label>
+              <Textarea
+                rows={6}
+                value={msgBody}
+                onChange={e => setMsgBody(e.target.value)}
+                placeholder="Write your message…"
+                className="text-sm"
+              />
+              {msgChannel === "sms" && (
+                <p className={`text-xs text-right ${msgBody.length > 160 ? "text-amber-600" : "text-muted-foreground"}`}>
+                  {msgBody.length} chars {msgBody.length > 160 ? `(${Math.ceil(msgBody.length / 160)} segments)` : ""}
+                </p>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowSendMsg(false)}>Cancel</Button>
+            <Button
+              onClick={handleSendMsg}
+              disabled={
+                !msgBody.trim() ||
+                sendMessage.isPending ||
+                (msgChannel === "email" && !detail?.email) ||
+                (msgChannel === "sms" && !detail?.phone)
+              }
+            >
+              <Send className="h-4 w-4 mr-1" />
+              {sendMessage.isPending ? "Sending…" : `Send ${msgChannel === "email" ? "Email" : "SMS"}`}
             </Button>
           </DialogFooter>
         </DialogContent>

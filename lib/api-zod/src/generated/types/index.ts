@@ -225,6 +225,7 @@ export * from "./sendFormInput";
 export * from "./sendFormSmsResult";
 export * from "./sendMessageInput";
 export * from "./sendMessageInputChannel";
+export * from "./sendMessageToLead200";
 export * from "./sendMilestoneReminderEmailResult";
 export * from "./sendMilestoneReminderInput";
 export * from "./sendMilestoneReminderSmsInput";

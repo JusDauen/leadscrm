@@ -124,6 +124,7 @@ import type {
   SendFormInput,
   SendFormSmsResult,
   SendMessageInput,
+  SendMessageToLead200,
   SendMilestoneReminderEmailResult,
   SendMilestoneReminderInput,
   SendMilestoneReminderSmsInput,
@@ -10683,6 +10684,93 @@ export const useAddLeadActivity = <
   TContext
 > => {
   return useMutation(getAddLeadActivityMutationOptions(options));
+};
+
+/**
+ * @summary Send an email or SMS directly to a lead
+ */
+export const getSendMessageToLeadUrl = (id: number) => {
+  return `/api/leads/${id}/send-message`;
+};
+
+export const sendMessageToLead = async (
+  id: number,
+  sendMessageInput: SendMessageInput,
+  options?: RequestInit,
+): Promise<SendMessageToLead200> => {
+  return customFetch<SendMessageToLead200>(getSendMessageToLeadUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(sendMessageInput),
+  });
+};
+
+export const getSendMessageToLeadMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendMessageToLead>>,
+    TError,
+    { id: number; data: BodyType<SendMessageInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendMessageToLead>>,
+  TError,
+  { id: number; data: BodyType<SendMessageInput> },
+  TContext
+> => {
+  const mutationKey = ["sendMessageToLead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendMessageToLead>>,
+    { id: number; data: BodyType<SendMessageInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return sendMessageToLead(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendMessageToLeadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendMessageToLead>>
+>;
+export type SendMessageToLeadMutationBody = BodyType<SendMessageInput>;
+export type SendMessageToLeadMutationError = ErrorType<void>;
+
+/**
+ * @summary Send an email or SMS directly to a lead
+ */
+export const useSendMessageToLead = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendMessageToLead>>,
+    TError,
+    { id: number; data: BodyType<SendMessageInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendMessageToLead>>,
+  TError,
+  { id: number; data: BodyType<SendMessageInput> },
+  TContext
+> => {
+  return useMutation(getSendMessageToLeadMutationOptions(options));
 };
 
 /**
