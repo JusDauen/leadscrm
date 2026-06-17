@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Settings as SettingsIcon, Building2, Plus, Edit, Trash2, Users, Shield, User, Network, Globe, ToggleLeft, ToggleRight, UserX, UserCheck, X, Check } from "lucide-react";
+import { Settings as SettingsIcon, Building2, Plus, Edit, Trash2, Users, Shield, User, Network, Globe, ToggleLeft, ToggleRight, UserX, UserCheck, X, Check, Copy, CheckCheck, Webhook } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -108,6 +108,7 @@ export default function Settings() {
   const [editSource, setEditSource] = useState<{ id: number; name: string; type: string; defaultFeePercent: number | null; notes: string | null; website: string | null; isActive: boolean } | null>(null);
   const [deleteSource, setDeleteSource] = useState<{ id: number; name: string } | null>(null);
   const [showInactiveSources, setShowInactiveSources] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [contactToDeactivate, setContactToDeactivate] = useState<{ id: number; name: string } | null>(null);
 
   const { data: offices, isLoading } = useListOffices();
@@ -762,6 +763,78 @@ export default function Settings() {
           <p className="text-sm text-muted-foreground">Additional account preferences will appear here.</p>
         </CardContent>
       </Card>
+
+      {/* Webhook Setup */}
+      {session?.role === "admin" && (() => {
+        const base = `${window.location.protocol}//${window.location.host}`;
+        const smsUrl = `${base}/api/webhooks/twilio-inbound`;
+        const emailUrl = `${base}/api/webhooks/email-inbound`;
+        function copyUrl(url: string) {
+          navigator.clipboard.writeText(url).then(() => {
+            setCopiedUrl(url);
+            setTimeout(() => setCopiedUrl(u => u === url ? null : u), 2000);
+          });
+        }
+        return (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <Webhook className="w-4 h-4" /> Inbound Webhook URLs
+              </CardTitle>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Paste these URLs into Twilio and SendGrid so replies from clients and leads auto-appear in the activity timeline.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Twilio SMS */}
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-foreground flex items-center gap-1.5">
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300">SMS</span>
+                  Twilio — Inbound SMS
+                </p>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 rounded-md bg-muted px-3 py-1.5 text-xs font-mono text-muted-foreground truncate">{smsUrl}</code>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 gap-1.5 text-xs shrink-0"
+                    onClick={() => copyUrl(smsUrl)}
+                  >
+                    {copiedUrl === smsUrl ? <CheckCheck className="w-3 h-3 text-green-600" /> : <Copy className="w-3 h-3" />}
+                    {copiedUrl === smsUrl ? "Copied!" : "Copy"}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  In Twilio: <span className="font-medium">Phone Numbers → Manage → Active Numbers → select number → Messaging → "When a message comes in"</span> — set to HTTP POST and paste the URL above.
+                </p>
+              </div>
+
+              {/* SendGrid Email */}
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-foreground flex items-center gap-1.5">
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300">Email</span>
+                  SendGrid — Inbound Parse
+                </p>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 rounded-md bg-muted px-3 py-1.5 text-xs font-mono text-muted-foreground truncate">{emailUrl}</code>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 gap-1.5 text-xs shrink-0"
+                    onClick={() => copyUrl(emailUrl)}
+                  >
+                    {copiedUrl === emailUrl ? <CheckCheck className="w-3 h-3 text-green-600" /> : <Copy className="w-3 h-3" />}
+                    {copiedUrl === emailUrl ? "Copied!" : "Copy"}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  In SendGrid: <span className="font-medium">Settings → Inbound Parse → Add Host &amp; URL</span> — enter your reply-to domain and paste the URL above. Set to POST.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })()}
 
       {/* Add Office dialog */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>

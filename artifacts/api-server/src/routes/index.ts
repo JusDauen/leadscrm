@@ -25,6 +25,7 @@ import formsRouter from "./forms";
 import intakeRouter from "./intake";
 import leadsRouter from "./leads";
 import liveUpdatesRouter from "./liveUpdates";
+import webhooksRouter from "./webhooks";
 
 const router: IRouter = Router();
 
@@ -39,6 +40,8 @@ const PUBLIC_PATH_PREFIXES = [
   "/sms",
   "/emails",
   "/live/",
+  "/webhooks/twilio-inbound",
+  "/webhooks/email-inbound",
 ];
 
 router.use((req: Request, res: Response, next: NextFunction) => {
@@ -73,5 +76,6 @@ router.use(formsRouter);
 router.use(intakeRouter);
 router.use(leadsRouter);
 router.use(liveUpdatesRouter);
+router.use(webhooksRouter);
 
 export default router;
