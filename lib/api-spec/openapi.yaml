@@ -4286,6 +4286,14 @@ components:
           type: string
         blockers:
           type: string
+        newStage:
+          type: string
+          description: If provided, advance the referral to this pipeline stage
+          enum: ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead"]
+        stageAnswers:
+          type: object
+          description: Structured answers keyed to the current/new stage
+          additionalProperties: true
         stepCompletions:
           type: array
           description: Follow-up plan steps the agent is marking complete/incomplete

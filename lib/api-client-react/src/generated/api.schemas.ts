@@ -1756,6 +1756,26 @@ export const AgentUpdateSubmissionCurrentStatus = {
   lost: "lost",
 } as const;
 
+/**
+ * If provided, advance the referral to this pipeline stage
+ */
+export type AgentUpdateSubmissionNewStage =
+  (typeof AgentUpdateSubmissionNewStage)[keyof typeof AgentUpdateSubmissionNewStage];
+
+export const AgentUpdateSubmissionNewStage = {
+  initial_contact: "initial contact",
+  needs_assessment: "needs assessment",
+  "showing/meeting_scheduled": "showing/meeting scheduled",
+  under_contract: "under contract",
+  closed_won: "closed won",
+  closed_dead: "closed dead",
+} as const;
+
+/**
+ * Structured answers keyed to the current/new stage
+ */
+export type AgentUpdateSubmissionStageAnswers = { [key: string]: unknown };
+
 export type AgentUpdateSubmissionStepCompletionsItem = {
   stepId: number;
   completed: boolean;
@@ -1768,6 +1788,10 @@ export interface AgentUpdateSubmission {
   nextSteps?: string;
   expectedCloseDate?: string;
   blockers?: string;
+  /** If provided, advance the referral to this pipeline stage */
+  newStage?: AgentUpdateSubmissionNewStage;
+  /** Structured answers keyed to the current/new stage */
+  stageAnswers?: AgentUpdateSubmissionStageAnswers;
   /** Follow-up plan steps the agent is marking complete/incomplete */
   stepCompletions?: AgentUpdateSubmissionStepCompletionsItem[];
 }

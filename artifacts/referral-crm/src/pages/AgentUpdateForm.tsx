@@ -2,7 +2,7 @@ import { useParams } from "wouter";
 import { useState } from "react";
 import {
   CheckCircle, AlertCircle, Loader2, ClipboardList, User, FileText,
-  CheckSquare, Square, ChevronDown, ChevronUp, MapPin,
+  CheckSquare, Square, ChevronDown, ChevronUp, MapPin, ArrowRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,7 +20,7 @@ import {
   type FollowUpStep,
 } from "@workspace/api-client-react";
 
-// ── Stage metadata ────────────────────────────────────────────────────────────
+// ── Stage constants ────────────────────────────────────────────────────────────
 
 const STAGES = [
   "initial contact",
@@ -32,68 +32,63 @@ const STAGES = [
 ] as const;
 type Stage = typeof STAGES[number];
 
+const STAGE_ORDER: Record<Stage, number> = {
+  "initial contact": 0,
+  "needs assessment": 1,
+  "showing/meeting scheduled": 2,
+  "under contract": 3,
+  "closed won": 4,
+  "closed dead": 4,
+};
+
 const stageConfig: Record<Stage, {
   label: string;
+  shortLabel: string;
   color: string;
   badge: string;
   guidance: string;
-  statusHint: string;
-  notesPlaceholder: string;
-  nextStepsPlaceholder: string;
 }> = {
   "initial contact": {
     label: "Initial Contact",
+    shortLabel: "Initial Contact",
     color: "bg-slate-100 text-slate-700 border-slate-200",
     badge: "bg-slate-100 text-slate-700",
-    guidance: "At this stage, focus on confirming first contact has been made and the client has been reached.",
-    statusHint: "Have you been able to reach the client and introduce yourself?",
-    notesPlaceholder: "e.g. Called the client on Monday. Left a voicemail and sent an introductory email. Awaiting response...",
-    nextStepsPlaceholder: "e.g. Follow up with a second call by end of week, schedule a needs assessment meeting...",
+    guidance: "Record whether you made contact, how you reached the client, and what was discussed.",
   },
   "needs assessment": {
     label: "Needs Assessment",
+    shortLabel: "Needs Assessment",
     color: "bg-blue-100 text-blue-700 border-blue-200",
     badge: "bg-blue-100 text-blue-700",
-    guidance: "At this stage, focus on understanding the client's requirements, budget, and timeline.",
-    statusHint: "Have you completed the needs assessment? Do you have a clear picture of what the client is looking for?",
-    notesPlaceholder: "e.g. Met with the client and discussed their needs. Looking for a 3-bed home under $600k. Pre-approval in progress...",
-    nextStepsPlaceholder: "e.g. Send curated property shortlist, confirm pre-approval status, schedule first showings...",
+    guidance: "Capture what the client is looking for — property type, budget, location, and timeline.",
   },
   "showing/meeting scheduled": {
-    label: "Showing / Meeting Scheduled",
+    label: "Showing / Meeting",
+    shortLabel: "Showing/Meeting",
     color: "bg-violet-100 text-violet-700 border-violet-200",
     badge: "bg-violet-100 text-violet-700",
-    guidance: "At this stage, focus on property showings, client feedback, and narrowing down options.",
-    statusHint: "Have showings taken place? How is the client responding to properties?",
-    notesPlaceholder: "e.g. Showed 4 properties on Saturday. Client is most interested in 123 Maple St. Wants to revisit before making an offer...",
-    nextStepsPlaceholder: "e.g. Schedule second showing for 123 Maple St, prepare comparative market analysis, discuss offer strategy...",
+    guidance: "Document properties shown, client reactions, and whether they are ready to make an offer.",
   },
   "under contract": {
     label: "Under Contract",
+    shortLabel: "Under Contract",
     color: "bg-amber-100 text-amber-700 border-amber-200",
     badge: "bg-amber-100 text-amber-700",
-    guidance: "At this stage, focus on inspection results, financing progress, and any contract contingencies.",
-    statusHint: "Is the transaction on track? Are there any inspection issues or financing concerns?",
-    notesPlaceholder: "e.g. Inspection completed. Minor repairs requested. Lender confirmed financing is on track for closing on the 15th...",
-    nextStepsPlaceholder: "e.g. Negotiate repair credits, confirm closing date, coordinate with title company, final walkthrough...",
+    guidance: "Record the contract details — address, price, closing date, financing, and inspection status.",
   },
   "closed won": {
     label: "Closed — Won",
+    shortLabel: "Closed Won",
     color: "bg-green-100 text-green-700 border-green-200",
     badge: "bg-green-100 text-green-700",
-    guidance: "Congratulations! Please confirm the closing details and any outstanding items.",
-    statusHint: "Has the transaction fully closed? Any post-closing items to report?",
-    notesPlaceholder: "e.g. Closed successfully on the 15th. Keys handed over. Client is very happy with the outcome...",
-    nextStepsPlaceholder: "e.g. Send closing gift, request referral testimonial, update CRM records...",
+    guidance: "Confirm the final sale price, closing date, and any post-closing items.",
   },
   "closed dead": {
     label: "Closed — Dead",
+    shortLabel: "Closed Dead",
     color: "bg-gray-100 text-gray-600 border-gray-200",
     badge: "bg-gray-100 text-gray-600",
-    guidance: "Please provide context on why this deal did not proceed.",
-    statusHint: "What caused the deal to fall through? Are there any next steps to attempt to revive it?",
-    notesPlaceholder: "e.g. Client decided not to move forward due to personal circumstances. Financing fell through at the last stage...",
-    nextStepsPlaceholder: "e.g. Stay in touch for future opportunities, document reasons for internal review...",
+    guidance: "Explain why the deal fell through and whether it can be revived.",
   },
 };
 
@@ -101,16 +96,215 @@ function getStageConfig(stage: string | null | undefined) {
   const key = stage as Stage;
   return stageConfig[key] ?? {
     label: stage ?? "Unknown Stage",
+    shortLabel: stage ?? "Unknown",
     color: "bg-slate-100 text-slate-700 border-slate-200",
     badge: "bg-slate-100 text-slate-700",
     guidance: "Please fill in your progress update below.",
-    statusHint: "How is this referral progressing overall?",
-    notesPlaceholder: "Describe what has happened since the last update...",
-    nextStepsPlaceholder: "What actions are planned for the coming days or weeks?",
   };
 }
 
-// ── Status options ────────────────────────────────────────────────────────────
+// ── Stage-specific question definitions ───────────────────────────────────────
+
+interface QuestionField {
+  key: string;
+  label: string;
+  type: "radio" | "text" | "textarea" | "date";
+  options?: string[];
+  placeholder?: string;
+  required?: boolean;
+  dependsOn?: { key: string; value: string };
+  hint?: string;
+}
+
+const STAGE_QUESTIONS: Record<Stage, QuestionField[]> = {
+  "initial contact": [
+    {
+      key: "contactMade",
+      label: "Did you successfully make contact with the client?",
+      type: "radio",
+      options: ["Yes", "Not yet"],
+      required: true,
+    },
+    {
+      key: "contactMethod",
+      label: "How did you reach them?",
+      type: "radio",
+      options: ["Phone call", "Text message", "Email", "In-person", "Other"],
+      dependsOn: { key: "contactMade", value: "Yes" },
+    },
+    {
+      key: "conversationSummary",
+      label: "What was your conversation about?",
+      type: "textarea",
+      placeholder: "Summarize your initial conversation — what was discussed, their interest level, any key details they shared...",
+      dependsOn: { key: "contactMade", value: "Yes" },
+    },
+    {
+      key: "followUpPlan",
+      label: "What is your plan to follow up?",
+      type: "textarea",
+      placeholder: "e.g. Will call again Thursday, scheduled a Zoom for next week...",
+      dependsOn: { key: "contactMade", value: "Not yet" },
+    },
+  ],
+  "needs assessment": [
+    {
+      key: "propertyType",
+      label: "What type of property are they looking for?",
+      type: "text",
+      placeholder: "e.g. 3-bed single family home, condo, investment property...",
+    },
+    {
+      key: "priceRange",
+      label: "What is their budget or price range?",
+      type: "text",
+      placeholder: "e.g. $400k–$550k, up to $300k...",
+    },
+    {
+      key: "targetLocations",
+      label: "Which areas or neighborhoods are they considering?",
+      type: "textarea",
+      placeholder: "e.g. Westside, near good schools, within 20 miles of downtown...",
+    },
+    {
+      key: "timeline",
+      label: "What is their timeline?",
+      type: "text",
+      placeholder: "e.g. Ready to move in 60 days, flexible, needs to sell current home first...",
+    },
+    {
+      key: "mustHaves",
+      label: "Any specific requirements or must-haves?",
+      type: "textarea",
+      placeholder: "e.g. Pool, home office, large backyard, no HOA, specific school district...",
+    },
+  ],
+  "showing/meeting scheduled": [
+    {
+      key: "propertiesShown",
+      label: "How many properties have been shown so far?",
+      type: "text",
+      placeholder: "e.g. 4",
+    },
+    {
+      key: "topInterests",
+      label: "Which properties were most of interest to the client?",
+      type: "textarea",
+      placeholder: "Describe addresses, features they liked, reactions during showings...",
+    },
+    {
+      key: "clientPlan",
+      label: "What is the client's current plan?",
+      type: "textarea",
+      placeholder: "e.g. Wants to revisit two properties before deciding, waiting on financing approval, ready to write an offer...",
+    },
+    {
+      key: "readyToOffer",
+      label: "Are they ready to make an offer?",
+      type: "radio",
+      options: ["Yes, ready now", "Possibly — still evaluating", "Not yet"],
+    },
+  ],
+  "under contract": [
+    {
+      key: "propertyAddress",
+      label: "Property address",
+      type: "text",
+      placeholder: "123 Main St, City, State 00000",
+      required: true,
+    },
+    {
+      key: "contractPrice",
+      label: "Contract price",
+      type: "text",
+      placeholder: "e.g. $485,000",
+      required: true,
+    },
+    {
+      key: "expectedCloseDate",
+      label: "Expected closing date",
+      type: "date",
+    },
+    {
+      key: "earnestMoney",
+      label: "Earnest money / deposit amount",
+      type: "text",
+      placeholder: "e.g. $5,000",
+    },
+    {
+      key: "financingType",
+      label: "Financing type",
+      type: "radio",
+      options: ["Conventional", "FHA", "VA", "Cash", "Other"],
+    },
+    {
+      key: "inspectionStatus",
+      label: "Inspection status",
+      type: "radio",
+      options: ["Pending", "Scheduled", "Completed — no issues", "Completed — repairs requested", "Waived"],
+    },
+    {
+      key: "contingencies",
+      label: "Any contingencies or concerns?",
+      type: "textarea",
+      placeholder: "e.g. Financing contingency still open, appraisal pending, seller agreed to repair credit...",
+    },
+  ],
+  "closed won": [
+    {
+      key: "finalSalePrice",
+      label: "Final sale / close price",
+      type: "text",
+      placeholder: "e.g. $485,000",
+      required: true,
+    },
+    {
+      key: "closingDate",
+      label: "Actual closing date",
+      type: "date",
+    },
+    {
+      key: "postClosingNotes",
+      label: "Any post-closing notes?",
+      type: "textarea",
+      placeholder: "e.g. Client is very happy, keys handed over, any outstanding items or follow-ups needed...",
+    },
+  ],
+  "closed dead": [
+    {
+      key: "deadReason",
+      label: "What caused this deal to fall through?",
+      type: "textarea",
+      placeholder: "e.g. Client changed plans, financing fell through, found a property with another agent, personal circumstances...",
+      required: true,
+    },
+    {
+      key: "revivable",
+      label: "Is there any chance this deal can be revived?",
+      type: "radio",
+      options: ["Yes, likely", "Possibly in the future", "No — deal is fully dead"],
+    },
+    {
+      key: "deadNotes",
+      label: "Additional notes for your manager",
+      type: "textarea",
+      placeholder: "Any other context that would be helpful...",
+    },
+  ],
+};
+
+// Build a plain-text summary of stage answers for progressNotes
+function buildProgressNotes(stage: Stage, answers: Record<string, string>): string {
+  const questions = STAGE_QUESTIONS[stage] ?? [];
+  const lines: string[] = [`Stage: ${getStageConfig(stage).label}`];
+  for (const q of questions) {
+    const val = (answers[q.key] ?? "").trim();
+    if (val) lines.push(`${q.label}: ${val}`);
+  }
+  return lines.join("\n");
+}
+
+// ── Status options ─────────────────────────────────────────────────────────────
 
 const statusOptions = [
   { value: "on_track", label: "On Track", description: "Everything is proceeding as expected" },
@@ -120,21 +314,18 @@ const statusOptions = [
   { value: "lost", label: "Lost", description: "The deal was not successful" },
 ] as const;
 
-// ── Schema ────────────────────────────────────────────────────────────────────
+// ── Form schema ────────────────────────────────────────────────────────────────
 
 const submissionSchema = z.object({
   currentStatus: z.enum(["on_track", "needs_attention", "blocked", "completed", "lost"], {
     errorMap: () => ({ message: "Please select a status" }),
   }),
-  progressNotes: z.string().min(10, "Please provide at least 10 characters describing the progress"),
   nextSteps: z.string().optional(),
-  expectedCloseDate: z.string().optional(),
   blockers: z.string().optional(),
 });
-
 type SubmissionData = z.infer<typeof submissionSchema>;
 
-// ── Step state ────────────────────────────────────────────────────────────────
+// ── Step state ─────────────────────────────────────────────────────────────────
 
 interface StepState {
   checked: boolean;
@@ -142,12 +333,18 @@ interface StepState {
   noteOpen: boolean;
 }
 
-// ── Component ─────────────────────────────────────────────────────────────────
+// ── Component ──────────────────────────────────────────────────────────────────
 
 export default function AgentUpdateForm() {
   const params = useParams<{ token: string }>();
   const token = params.token ?? "";
+
+  // All hooks must be declared before any early returns
   const [submitted, setSubmitted] = useState(false);
+  const [stepStates, setStepStates] = useState<Record<number, StepState>>({});
+  const [otherExpanded, setOtherExpanded] = useState(false);
+  const [selectedStage, setSelectedStage] = useState<Stage | null>(null);
+  const [stageAnswers, setStageAnswers] = useState<Record<string, string>>({});
 
   const { data: request, isLoading, error } = useGetUpdateRequestByToken(token, {
     query: { queryKey: getGetUpdateRequestByTokenQueryKey(token), enabled: !!token },
@@ -159,33 +356,28 @@ export default function AgentUpdateForm() {
     resolver: zodResolver(submissionSchema),
     defaultValues: {
       currentStatus: undefined,
-      progressNotes: "",
       nextSteps: "",
-      expectedCloseDate: "",
       blockers: "",
     },
   });
 
   const watchedStatus = form.watch("currentStatus");
 
-  // Step checklist state — keyed by step id
-  const [stepStates, setStepStates] = useState<Record<number, StepState>>({});
-  const [otherExpanded, setOtherExpanded] = useState(false);
-
   function getStepState(step: FollowUpStep): StepState {
     if (stepStates[step.id] !== undefined) return stepStates[step.id];
-    // Default: already-completed steps start checked
     return { checked: step.status === "completed", note: step.completionNote ?? "", noteOpen: false };
+  }
+
+  function getStepStateById(stepId: number): StepState {
+    if (stepStates[stepId] !== undefined) return stepStates[stepId];
+    const step = request?.followUpPlan?.steps?.find(s => s.id === stepId);
+    return { checked: step?.status === "completed", note: step?.completionNote ?? "", noteOpen: false };
   }
 
   function toggleStep(stepId: number, currentChecked: boolean) {
     setStepStates(prev => ({
       ...prev,
-      [stepId]: {
-        ...getStepStateById(stepId),
-        checked: !currentChecked,
-        noteOpen: !currentChecked, // open note field when checking
-      },
+      [stepId]: { ...getStepStateById(stepId), checked: !currentChecked, noteOpen: !currentChecked },
     }));
   }
 
@@ -203,33 +395,49 @@ export default function AgentUpdateForm() {
     }));
   }
 
-  function getStepStateById(stepId: number): StepState {
-    if (stepStates[stepId] !== undefined) return stepStates[stepId];
-    const step = request?.followUpPlan?.steps?.find(s => s.id === stepId);
-    return { checked: step?.status === "completed", note: step?.completionNote ?? "", noteOpen: false };
-  }
-
   function onSubmit(data: SubmissionData) {
+    const activeStage = (selectedStage ?? request?.referralStage ?? null) as Stage | null;
+    const progressNotes = activeStage
+      ? buildProgressNotes(activeStage, stageAnswers)
+      : "(No details provided)";
+
     const plan = request?.followUpPlan;
     const stepCompletions = plan?.steps
       ?.filter((step: FollowUpStep) => {
         const state = getStepState(step);
-        // Only include steps whose state differs from what's persisted
-        const wasCompleted = step.status === "completed";
-        return state.checked !== wasCompleted;
+        return state.checked !== (step.status === "completed");
       })
       .map((step: FollowUpStep) => {
         const state = getStepState(step);
         return { stepId: step.id, completed: state.checked, note: state.note || undefined };
       }) ?? [];
 
+    const currentReferralStage = request?.referralStage ?? null;
+    const isStageAdvanced = activeStage && activeStage !== currentReferralStage;
+
+    // Pull expectedCloseDate from stage answers if under contract
+    const expectedCloseDate =
+      (activeStage === "under contract" ? stageAnswers["expectedCloseDate"] : undefined) ||
+      (activeStage === "closed won" ? stageAnswers["closingDate"] : undefined) ||
+      undefined;
+
     submitUpdate.mutate(
-      { token, data: { ...data, stepCompletions: stepCompletions.length > 0 ? stepCompletions : undefined } },
+      {
+        token,
+        data: {
+          ...data,
+          progressNotes,
+          expectedCloseDate: expectedCloseDate || undefined,
+          newStage: isStageAdvanced ? activeStage : undefined,
+          stageAnswers: activeStage ? stageAnswers : undefined,
+          stepCompletions: stepCompletions.length > 0 ? stepCompletions : undefined,
+        },
+      },
       { onSuccess: () => setSubmitted(true) },
     );
   }
 
-  // ── Loading / error / already-submitted states ──────────────────────────────
+  // ── Early returns (all hooks above this line) ──────────────────────────────
 
   if (isLoading) {
     return (
@@ -279,15 +487,26 @@ export default function AgentUpdateForm() {
     );
   }
 
-  const stage = request.referralStage ?? null;
-  const cfg = getStageConfig(stage);
+  // ── Derived render values ──────────────────────────────────────────────────
+
+  const currentReferralStage = (request.referralStage ?? null) as Stage | null;
+  const activeStage = selectedStage ?? currentReferralStage;
+  const cfg = getStageConfig(activeStage);
   const plan = request.followUpPlan ?? null;
   const steps: FollowUpStep[] = plan?.steps ?? [];
+  const currentStageSteps = steps.filter(s => !s.pipelineStage || s.pipelineStage === activeStage);
+  const otherSteps = steps.filter(s => s.pipelineStage && s.pipelineStage !== activeStage);
 
-  // Split steps into "current stage" and "other"
-  const currentStageSteps = steps.filter(s => !s.pipelineStage || s.pipelineStage === stage);
-  const otherSteps = steps.filter(s => s.pipelineStage && s.pipelineStage !== stage);
-  // ── Render ──────────────────────────────────────────────────────────────────
+  // Stages the agent can advance to (at or after current, plus closed dead always available)
+  const currentOrder = currentReferralStage ? STAGE_ORDER[currentReferralStage] : -1;
+  const availableStages = STAGES.filter(s => {
+    if (s === "closed dead") return true;
+    return STAGE_ORDER[s] >= currentOrder;
+  });
+
+  const activeQuestions = activeStage ? STAGE_QUESTIONS[activeStage] : [];
+
+  // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
     <div className="min-h-screen bg-background">
@@ -327,19 +546,26 @@ export default function AgentUpdateForm() {
               </div>
             </div>
 
-            {/* Stage badge */}
-            {stage && (
+            {currentReferralStage && (
               <div className="mt-4 pt-4 border-t border-border flex items-center gap-2">
                 <MapPin className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                 <span className="text-xs text-muted-foreground">Current stage:</span>
-                <Badge className={`text-xs ${cfg.badge} border`} variant="outline">
-                  {cfg.label}
+                <Badge className={`text-xs ${getStageConfig(currentReferralStage).badge} border`} variant="outline">
+                  {getStageConfig(currentReferralStage).label}
                 </Badge>
+                {selectedStage && selectedStage !== currentReferralStage && (
+                  <>
+                    <ArrowRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                    <Badge className={`text-xs ${cfg.badge} border`} variant="outline">
+                      {cfg.label}
+                    </Badge>
+                  </>
+                )}
               </div>
             )}
 
             {request.message && (
-              <div className={`mt-4 pt-4 border-t border-border`}>
+              <div className="mt-4 pt-4 border-t border-border">
                 <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1 flex items-center gap-1">
                   <FileText className="w-3 h-3" /> Message from your manager
                 </p>
@@ -349,12 +575,87 @@ export default function AgentUpdateForm() {
           </CardContent>
         </Card>
 
-        {/* Stage guidance banner */}
-        {stage && (
-          <div className={`rounded-lg border px-4 py-3 ${cfg.color}`}>
-            <p className="text-xs font-semibold uppercase tracking-wider mb-0.5">{cfg.label}</p>
-            <p className="text-sm">{cfg.guidance}</p>
-          </div>
+        {/* Stage selector */}
+        {availableStages.length > 1 && (
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base font-semibold">Pipeline Stage</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Select the stage this referral is currently in. Advancing the stage will update the pipeline.
+              </p>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {availableStages.map(stage => {
+                  const sc = getStageConfig(stage);
+                  const isActive = activeStage === stage;
+                  const isCurrent = currentReferralStage === stage;
+                  return (
+                    <button
+                      key={stage}
+                      type="button"
+                      onClick={() => {
+                        setSelectedStage(stage);
+                        setStageAnswers({});
+                      }}
+                      className={`flex flex-col items-start px-3 py-2.5 rounded-lg border-2 text-left transition-all ${
+                        isActive
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:border-primary/40"
+                      }`}
+                    >
+                      <span className={`text-xs font-semibold leading-tight ${isActive ? "text-primary" : "text-foreground"}`}>
+                        {sc.shortLabel}
+                      </span>
+                      {isCurrent && !isActive && (
+                        <span className="text-[10px] text-muted-foreground mt-0.5">current</span>
+                      )}
+                      {isActive && !isCurrent && (
+                        <span className="text-[10px] text-primary mt-0.5">advancing to</span>
+                      )}
+                      {isActive && isCurrent && (
+                        <span className="text-[10px] text-primary mt-0.5">selected</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Stage guidance + questions */}
+        {activeStage && (
+          <>
+            <div className={`rounded-lg border px-4 py-3 ${cfg.color}`}>
+              <p className="text-xs font-semibold uppercase tracking-wider mb-0.5">{cfg.label}</p>
+              <p className="text-sm">{cfg.guidance}</p>
+            </div>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base font-semibold">Stage Details</CardTitle>
+                <p className="text-sm text-muted-foreground">Answer the questions below for this stage.</p>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                {activeQuestions.map(q => {
+                  // Handle conditional rendering based on dependsOn
+                  if (q.dependsOn) {
+                    const depVal = stageAnswers[q.dependsOn.key] ?? "";
+                    if (depVal !== q.dependsOn.value) return null;
+                  }
+                  return (
+                    <StageQuestion
+                      key={q.key}
+                      field={q}
+                      value={stageAnswers[q.key] ?? ""}
+                      onChange={val => setStageAnswers(prev => ({ ...prev, [q.key]: val }))}
+                    />
+                  );
+                })}
+              </CardContent>
+            </Card>
+          </>
         )}
 
         {/* Follow-up plan checklist */}
@@ -375,7 +676,6 @@ export default function AgentUpdateForm() {
               </p>
             </CardHeader>
             <CardContent className="pt-0">
-              {/* Current-stage steps */}
               {currentStageSteps.length > 0 && (
                 <div className="space-y-2">
                   {currentStageSteps.map(step => (
@@ -386,13 +686,12 @@ export default function AgentUpdateForm() {
                       onToggle={() => toggleStep(step.id, getStepState(step).checked)}
                       onToggleNote={() => toggleNote(step.id)}
                       onNoteChange={(v) => setNote(step.id, v)}
-                      highlight={!!stage}
+                      highlight={!!activeStage}
                     />
                   ))}
                 </div>
               )}
 
-              {/* Other-stage steps (collapsed by default) */}
               {otherSteps.length > 0 && (
                 <div className={currentStageSteps.length > 0 ? "mt-3 pt-3 border-t border-border" : ""}>
                   <button
@@ -428,11 +727,11 @@ export default function AgentUpdateForm() {
           </Card>
         )}
 
-        {/* Progress update form */}
+        {/* Overall status + submission */}
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold">Progress Update</CardTitle>
-            <p className="text-sm text-muted-foreground">{cfg.statusHint}</p>
+            <CardTitle className="text-base font-semibold">Overall Status</CardTitle>
+            <p className="text-sm text-muted-foreground">How is this referral progressing overall?</p>
           </CardHeader>
           <CardContent>
             <Form {...form}>
@@ -441,11 +740,7 @@ export default function AgentUpdateForm() {
                 {/* Status */}
                 <FormField control={form.control} name="currentStatus" render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-sm font-semibold">
-                      Current Status <span className="text-destructive">*</span>
-                    </FormLabel>
-                    <FormDescription className="text-xs">How is this referral progressing overall?</FormDescription>
-                    <div className="grid grid-cols-1 gap-2 mt-2">
+                    <div className="grid grid-cols-1 gap-2">
                       {statusOptions.map(opt => (
                         <button
                           key={opt.value}
@@ -473,28 +768,7 @@ export default function AgentUpdateForm() {
                   </FormItem>
                 )} />
 
-                {/* Progress notes — stage-aware placeholder */}
-                <FormField control={form.control} name="progressNotes" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-semibold">
-                      Progress Notes <span className="text-destructive">*</span>
-                    </FormLabel>
-                    <FormDescription className="text-xs">
-                      Describe what has happened since the last update. Be specific and include key milestones.
-                    </FormDescription>
-                    <FormControl>
-                      <Textarea
-                        {...field}
-                        rows={5}
-                        placeholder={cfg.notesPlaceholder}
-                        data-testid="input-progress-notes"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-
-                {/* Next steps — stage-aware placeholder */}
+                {/* Next steps */}
                 <FormField control={form.control} name="nextSteps" render={({ field }) => (
                   <FormItem>
                     <FormLabel className="text-sm font-semibold">Next Steps</FormLabel>
@@ -503,21 +777,9 @@ export default function AgentUpdateForm() {
                       <Textarea
                         {...field}
                         rows={3}
-                        placeholder={cfg.nextStepsPlaceholder}
+                        placeholder="e.g. Schedule second showing, follow up on financing, confirm closing date..."
                         data-testid="input-next-steps"
                       />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-
-                {/* Expected close date */}
-                <FormField control={form.control} name="expectedCloseDate" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-sm font-semibold">Expected Close Date</FormLabel>
-                    <FormDescription className="text-xs">Your best estimate for when this deal will close.</FormDescription>
-                    <FormControl>
-                      <Input type="date" {...field} data-testid="input-expected-close-date" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -528,12 +790,12 @@ export default function AgentUpdateForm() {
                   <FormField control={form.control} name="blockers" render={({ field }) => (
                     <FormItem>
                       <FormLabel className="text-sm font-semibold">Blockers / Issues</FormLabel>
-                      <FormDescription className="text-xs">Describe any obstacles or issues that are preventing progress.</FormDescription>
+                      <FormDescription className="text-xs">Describe any obstacles preventing progress.</FormDescription>
                       <FormControl>
                         <Textarea
                           {...field}
                           rows={3}
-                          placeholder="e.g. Client is waiting on tax returns for mortgage approval. Need help escalating with the lender..."
+                          placeholder="e.g. Client waiting on tax returns for mortgage approval, need help escalating with the lender..."
                           data-testid="input-blockers"
                         />
                       </FormControl>
@@ -558,6 +820,8 @@ export default function AgentUpdateForm() {
                 >
                   {submitUpdate.isPending ? (
                     <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Submitting...</>
+                  ) : selectedStage && selectedStage !== currentReferralStage ? (
+                    `Submit Update & Advance to ${getStageConfig(selectedStage).shortLabel}`
                   ) : (
                     "Submit Progress Update"
                   )}
@@ -575,7 +839,74 @@ export default function AgentUpdateForm() {
   );
 }
 
-// ── Step row sub-component ────────────────────────────────────────────────────
+// ── Stage question renderer ────────────────────────────────────────────────────
+
+function StageQuestion({
+  field, value, onChange,
+}: {
+  field: QuestionField;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label className="text-sm font-semibold text-foreground">
+        {field.label}
+        {field.required && <span className="text-destructive ml-1">*</span>}
+      </label>
+
+      {field.type === "radio" && field.options && (
+        <div className="grid grid-cols-1 gap-1.5">
+          {field.options.map(opt => (
+            <button
+              key={opt}
+              type="button"
+              onClick={() => onChange(opt)}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border-2 text-left transition-all ${
+                value === opt
+                  ? "border-primary bg-primary/5"
+                  : "border-border hover:border-primary/40"
+              }`}
+            >
+              <div className={`w-2 h-2 rounded-full shrink-0 ${value === opt ? "bg-primary" : "bg-muted-foreground/30"}`} />
+              <span className={`text-sm ${value === opt ? "text-primary font-medium" : "text-foreground"}`}>{opt}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {field.type === "textarea" && (
+        <Textarea
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          rows={3}
+          placeholder={field.placeholder}
+          className="text-sm"
+        />
+      )}
+
+      {(field.type === "text") && (
+        <Input
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          placeholder={field.placeholder}
+          className="text-sm"
+        />
+      )}
+
+      {field.type === "date" && (
+        <Input
+          type="date"
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          className="text-sm"
+        />
+      )}
+    </div>
+  );
+}
+
+// ── Step row sub-component ─────────────────────────────────────────────────────
 
 function StepRow({
   step, state, onToggle, onToggleNote, onNoteChange, highlight,
@@ -605,7 +936,7 @@ function StepRow({
           title={state.checked ? "Mark as incomplete" : "Mark as complete"}
         >
           {state.checked
-            ? <CheckSquare className="w-4.5 h-4.5 w-[18px] h-[18px]" />
+            ? <CheckSquare className="w-[18px] h-[18px]" />
             : <Square className="w-[18px] h-[18px]" />
           }
         </button>
@@ -630,7 +961,6 @@ function StepRow({
             <p className="text-xs text-muted-foreground mt-0.5">{step.notes}</p>
           )}
 
-          {/* Completion note toggle */}
           {state.checked && (
             <div className="mt-1.5">
               <button

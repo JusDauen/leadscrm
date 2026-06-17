@@ -25,6 +25,8 @@ export const referralUpdatesTable = pgTable("referral_updates", {
   nextSteps: text("next_steps"),
   expectedCloseDate: text("expected_close_date"),
   blockers: text("blockers"),
+  newStage: text("new_stage"),
+  stageAnswers: text("stage_answers"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

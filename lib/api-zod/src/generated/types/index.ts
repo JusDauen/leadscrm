@@ -28,6 +28,8 @@ export * from "./agentUpdate";
 export * from "./agentUpdateCurrentStatus";
 export * from "./agentUpdateSubmission";
 export * from "./agentUpdateSubmissionCurrentStatus";
+export * from "./agentUpdateSubmissionNewStage";
+export * from "./agentUpdateSubmissionStageAnswers";
 export * from "./agentUpdateSubmissionStepCompletionsItem";
 export * from "./alert";
 export * from "./alertSeverity";

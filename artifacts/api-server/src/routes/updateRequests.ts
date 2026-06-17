@@ -168,7 +168,7 @@ router.post("/update-requests/:token/submit", async (req, res): Promise<void> =>
   if (!request) { res.status(404).json({ error: "Update request not found" }); return; }
   if (request.status === "submitted") { res.status(409).json({ error: "Already submitted" }); return; }
 
-  const { currentStatus, progressNotes, nextSteps, expectedCloseDate, blockers, stepCompletions } = req.body ?? {};
+  const { currentStatus, progressNotes, nextSteps, expectedCloseDate, blockers, stepCompletions, newStage, stageAnswers } = req.body ?? {};
 
   if (!isValidUpdateStatus(currentStatus)) {
     res.status(400).json({ error: "Invalid or missing currentStatus" }); return;
@@ -206,6 +206,17 @@ router.post("/update-requests/:token/submit", async (req, res): Promise<void> =>
     }));
   }
 
+  // If agent advanced the stage, update the referral
+  const validStages = [
+    "initial contact", "needs assessment", "showing/meeting scheduled",
+    "under contract", "closed won", "closed dead",
+  ];
+  if (newStage && typeof newStage === "string" && validStages.includes(newStage)) {
+    await db.update(referralsTable)
+      .set({ stage: newStage, stageChangedAt: new Date() })
+      .where(eq(referralsTable.id, request.referralId));
+  }
+
   const [update] = await db.insert(referralUpdatesTable).values({
     requestId: request.id,
     referralId: request.referralId,
@@ -215,6 +226,8 @@ router.post("/update-requests/:token/submit", async (req, res): Promise<void> =>
     nextSteps: nextSteps ?? null,
     expectedCloseDate: expectedCloseDate ?? null,
     blockers: blockers ?? null,
+    newStage: (newStage && typeof newStage === "string" && validStages.includes(newStage)) ? newStage : null,
+    stageAnswers: stageAnswers && typeof stageAnswers === "object" ? JSON.stringify(stageAnswers) : null,
   }).returning();
 
   await db

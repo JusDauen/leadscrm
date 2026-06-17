@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AgentUpdateSubmissionCurrentStatus } from "./agentUpdateSubmissionCurrentStatus";
+import type { AgentUpdateSubmissionNewStage } from "./agentUpdateSubmissionNewStage";
+import type { AgentUpdateSubmissionStageAnswers } from "./agentUpdateSubmissionStageAnswers";
 import type { AgentUpdateSubmissionStepCompletionsItem } from "./agentUpdateSubmissionStepCompletionsItem";
 
 export interface AgentUpdateSubmission {
@@ -14,6 +16,10 @@ export interface AgentUpdateSubmission {
   nextSteps?: string;
   expectedCloseDate?: string;
   blockers?: string;
+  /** If provided, advance the referral to this pipeline stage */
+  newStage?: AgentUpdateSubmissionNewStage;
+  /** Structured answers keyed to the current/new stage */
+  stageAnswers?: AgentUpdateSubmissionStageAnswers;
   /** Follow-up plan steps the agent is marking complete/incomplete */
   stepCompletions?: AgentUpdateSubmissionStepCompletionsItem[];
 }

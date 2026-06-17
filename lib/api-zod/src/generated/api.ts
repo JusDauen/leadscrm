@@ -1833,6 +1833,21 @@ export const SubmitUpdateRequestBody = zod.object({
   nextSteps: zod.string().optional(),
   expectedCloseDate: zod.string().optional(),
   blockers: zod.string().optional(),
+  newStage: zod
+    .enum([
+      "initial contact",
+      "needs assessment",
+      "showing/meeting scheduled",
+      "under contract",
+      "closed won",
+      "closed dead",
+    ])
+    .optional()
+    .describe("If provided, advance the referral to this pipeline stage"),
+  stageAnswers: zod
+    .record(zod.string(), zod.unknown())
+    .optional()
+    .describe("Structured answers keyed to the current\/new stage"),
   stepCompletions: zod
     .array(
       zod.object({
@@ -1887,6 +1902,21 @@ export const SubmitLiveUpdateBody = zod.object({
   nextSteps: zod.string().optional(),
   expectedCloseDate: zod.string().optional(),
   blockers: zod.string().optional(),
+  newStage: zod
+    .enum([
+      "initial contact",
+      "needs assessment",
+      "showing/meeting scheduled",
+      "under contract",
+      "closed won",
+      "closed dead",
+    ])
+    .optional()
+    .describe("If provided, advance the referral to this pipeline stage"),
+  stageAnswers: zod
+    .record(zod.string(), zod.unknown())
+    .optional()
+    .describe("Structured answers keyed to the current\/new stage"),
   stepCompletions: zod
     .array(
       zod.object({
