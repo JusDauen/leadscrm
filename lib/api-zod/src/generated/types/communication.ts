@@ -12,7 +12,8 @@ import type { CommunicationType } from "./communicationType";
 export interface Communication {
   id: number;
   type: CommunicationType;
-  contactId: number;
+  /** @nullable */
+  contactId?: number | null;
   /** @nullable */
   referralId?: number | null;
   subject: string;

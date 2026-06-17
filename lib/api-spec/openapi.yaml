@@ -3687,7 +3687,7 @@ components:
     # --- Communication ---
     Communication:
       type: object
-      required: [id, type, contactId, subject, body, direction, createdAt]
+      required: [id, type, subject, body, direction, createdAt]
       properties:
         id:
           type: integer
@@ -3695,7 +3695,7 @@ components:
           type: string
           enum: [email, call, text, in-person]
         contactId:
-          type: integer
+          type: ["integer", "null"]
         referralId:
           type: ["integer", "null"]
         subject:
@@ -3721,13 +3721,13 @@ components:
 
     CommunicationInput:
       type: object
-      required: [type, contactId, subject, body, direction, outcome]
+      required: [type, subject, body, direction, outcome]
       properties:
         type:
           type: string
           enum: [email, call, text, in-person]
         contactId:
-          type: integer
+          type: ["integer", "null"]
         referralId:
           type: integer
         subject:

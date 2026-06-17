@@ -1973,7 +1973,7 @@ export const ListCommunicationsQueryParams = zod.object({
 export const ListCommunicationsResponseItem = zod.object({
   id: zod.number(),
   type: zod.enum(["email", "call", "text", "in-person"]),
-  contactId: zod.number(),
+  contactId: zod.number().nullish(),
   referralId: zod.number().nullish(),
   subject: zod.string(),
   body: zod.string(),
@@ -1993,7 +1993,7 @@ export const ListCommunicationsResponse = zod.array(
  */
 export const CreateCommunicationBody = zod.object({
   type: zod.enum(["email", "call", "text", "in-person"]),
-  contactId: zod.number(),
+  contactId: zod.number().nullish(),
   referralId: zod.number().optional(),
   subject: zod.string(),
   body: zod.string(),
@@ -2013,7 +2013,7 @@ export const GetCommunicationParams = zod.object({
 export const GetCommunicationResponse = zod.object({
   id: zod.number(),
   type: zod.enum(["email", "call", "text", "in-person"]),
-  contactId: zod.number(),
+  contactId: zod.number().nullish(),
   referralId: zod.number().nullish(),
   subject: zod.string(),
   body: zod.string(),
@@ -2043,7 +2043,7 @@ export const UpdateCommunicationBody = zod.object({
 export const UpdateCommunicationResponse = zod.object({
   id: zod.number(),
   type: zod.enum(["email", "call", "text", "in-person"]),
-  contactId: zod.number(),
+  contactId: zod.number().nullish(),
   referralId: zod.number().nullish(),
   subject: zod.string(),
   body: zod.string(),
@@ -2878,7 +2878,7 @@ export const SendMessageToClientBody = zod.object({
 export const SendMessageToClientResponse = zod.object({
   id: zod.number(),
   type: zod.enum(["email", "call", "text", "in-person"]),
-  contactId: zod.number(),
+  contactId: zod.number().nullish(),
   referralId: zod.number().nullish(),
   subject: zod.string(),
   body: zod.string(),

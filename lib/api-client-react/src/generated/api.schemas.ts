@@ -1119,7 +1119,8 @@ export const CommunicationStatus = {
 export interface Communication {
   id: number;
   type: CommunicationType;
-  contactId: number;
+  /** @nullable */
+  contactId?: number | null;
   /** @nullable */
   referralId?: number | null;
   subject: string;
@@ -1168,7 +1169,8 @@ export const CommunicationInputStatus = {
 
 export interface CommunicationInput {
   type: CommunicationInputType;
-  contactId: number;
+  /** @nullable */
+  contactId?: number | null;
   referralId?: number;
   subject: string;
   body: string;

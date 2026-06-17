@@ -11,7 +11,8 @@ import type { CommunicationInputType } from "./communicationInputType";
 
 export interface CommunicationInput {
   type: CommunicationInputType;
-  contactId: number;
+  /** @nullable */
+  contactId?: number | null;
   referralId?: number;
   subject: string;
   body: string;
