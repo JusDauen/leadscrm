@@ -2860,6 +2860,37 @@ export const SendAcceptanceRequestBody = zod.object({
 });
 
 /**
+ * @summary Send an email or SMS directly to the referral client
+ */
+export const SendMessageToClientParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const SendMessageToClientBody = zod.object({
+  channel: zod.enum(["email", "sms"]),
+  subject: zod
+    .string()
+    .optional()
+    .describe("Email subject (required for email channel)"),
+  body: zod.string().describe("Message body text"),
+});
+
+export const SendMessageToClientResponse = zod.object({
+  id: zod.number(),
+  type: zod.enum(["email", "call", "text", "in-person"]),
+  contactId: zod.number(),
+  referralId: zod.number().nullish(),
+  subject: zod.string(),
+  body: zod.string(),
+  direction: zod.enum(["inbound", "outbound"]),
+  duration: zod.number().nullish().describe("Call duration in seconds"),
+  status: zod.enum(["sent", "received", "missed", "draft"]).optional(),
+  outcome: zod.string().nullish(),
+  contactName: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
  * @summary Get an acceptance request by token (public, for agent form)
  */
 export const GetAcceptanceRequestByTokenParams = zod.object({

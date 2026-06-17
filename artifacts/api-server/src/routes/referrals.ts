@@ -1,7 +1,10 @@
 import { Router, type IRouter } from "express";
 import { eq, and, desc } from "drizzle-orm";
-import { db, referralsTable, referralSourcesTable, contactsTable, feesTable, referralAcceptanceRequestsTable, referralAssignmentHistoryTable, activityLogsTable, followUpPlansTable, followUpStepsTable } from "@workspace/db";
+import { z } from "zod";
+import { db, referralsTable, referralSourcesTable, contactsTable, feesTable, communicationsTable, referralAcceptanceRequestsTable, referralAssignmentHistoryTable, activityLogsTable, followUpPlansTable, followUpStepsTable } from "@workspace/db";
 import { requireAdmin } from "../middleware/auth";
+import { getUncachableResendClient } from "../email";
+import { sendSms } from "../sms";
 import {
   CreateReferralBody,
   UpdateReferralBody,
@@ -474,6 +477,55 @@ router.post("/referrals/:id/close", requireAdmin, async (req, res): Promise<void
   };
 
   res.json(GetFeeResponse.parse(serialized));
+});
+
+const SendMessageBody = z.object({
+  channel: z.enum(["email", "sms"]),
+  subject: z.string().optional(),
+  body: z.string().min(1, "Message body required"),
+});
+
+router.post("/referrals/:id/send-message", requireAdmin, async (req, res): Promise<void> => {
+  const params = z.object({ id: z.coerce.number() }).safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const body = SendMessageBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
+
+  const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, params.data.id));
+  if (!referral) { res.status(404).json({ error: "Referral not found" }); return; }
+
+  const { channel, subject, body: msgBody } = body.data;
+
+  if (channel === "email") {
+    if (!referral.clientEmail) { res.status(400).json({ error: "No client email on file for this referral" }); return; }
+    const { client, fromEmail } = await getUncachableResendClient();
+    const result = await client.emails.send({
+      from: fromEmail,
+      to: [referral.clientEmail],
+      subject: subject ?? "(no subject)",
+      html: `<p style="font-family:sans-serif;line-height:1.6">${(msgBody).replace(/\n/g, "<br>")}</p>`,
+    });
+    if (result.error) {
+      req.log.error({ emailError: result.error }, "Failed to send client message email");
+      res.status(500).json({ error: "Failed to send email" }); return;
+    }
+  } else {
+    if (!referral.clientPhone) { res.status(400).json({ error: "No client phone on file for this referral" }); return; }
+    await sendSms(referral.clientPhone, msgBody);
+  }
+
+  const [comm] = await db.insert(communicationsTable).values({
+    type: channel === "email" ? "email" : "text",
+    referralId: referral.id,
+    subject: subject ?? msgBody.slice(0, 80),
+    body: msgBody,
+    direction: "outbound",
+    status: "sent",
+    outcome: "",
+  }).returning();
+
+  res.json(comm);
 });
 
 router.delete("/referrals/:id", async (req, res): Promise<void> => {

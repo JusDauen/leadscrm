@@ -16,6 +16,7 @@ import {
   useListReferrals,
   getListReferralsQueryKey,
   useCreateReferral,
+  useCreateFee,
   useListContacts,
   useListReferralSources,
 } from "@workspace/api-client-react";
@@ -49,6 +50,9 @@ const referralSchema = z.object({
   leadType: z.enum(["buyer", "seller", "renter", "relocation"]).optional(),
   stage: z.enum(["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead"]).optional(),
   feePercent: z.coerce.number().min(0).max(100).optional(),
+  fee2Percent: z.coerce.number().min(0).max(100).optional(),
+  fee2Payee: z.string().optional(),
+  upchargePercent: z.coerce.number().min(0).max(100).optional(),
   originMarket: z.string().optional(),
   destinationMarket: z.string().optional(),
   timeline: z.string().optional(),
@@ -100,6 +104,9 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
       leadType: undefined,
       stage: undefined,
       feePercent: undefined,
+      fee2Percent: undefined,
+      fee2Payee: "",
+      upchargePercent: undefined,
       originMarket: "",
       destinationMarket: "",
       timeline: "",
@@ -113,6 +120,8 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   });
 
   const clientType = useWatch({ control: form.control, name: "clientType" });
+  const selectedSourceId = useWatch({ control: form.control, name: "referralSourceId" });
+  const createFee = useCreateFee();
 
   function onSubmit(data: ReferralFormData) {
     const autoTitle = `${data.clientFirstName} ${data.clientLastName}${data.clientType ? ` (${data.clientType === "buyer" ? "Buyer" : "Seller"})` : ""}`;
@@ -151,7 +160,24 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
       deadDate: data.deadDate ? new Date(data.deadDate).toISOString() : undefined,
     };
     createReferral.mutate({ data: payload }, {
-      onSuccess: () => {
+      onSuccess: (newReferral) => {
+        const hasFeeDetails = data.feePercent || data.fee2Percent || data.fee2Payee || data.upchargePercent;
+        if (hasFeeDetails && newReferral?.id) {
+          const sourceName = referralSources?.find(s => s.id === data.referralSourceId)?.name ?? "TBD";
+          createFee.mutate({
+            data: {
+              referralId: newReferral.id,
+              type: "referral_fee",
+              amount: 0,
+              payableTo: sourceName,
+              status: "pending",
+              ...(data.feePercent !== undefined ? { referralFeePercent: data.feePercent } : {}),
+              ...(data.fee2Percent !== undefined ? { referralFeePercent2: data.fee2Percent } : {}),
+              ...(data.fee2Payee ? { payableTo2: data.fee2Payee } : {}),
+              ...(data.upchargePercent !== undefined ? { upchargePercent: data.upchargePercent } : {}),
+            }
+          });
+        }
         queryClient.invalidateQueries({ queryKey: getListReferralsQueryKey() });
         toast({ title: "Referral created" });
         form.reset();
@@ -321,29 +347,82 @@ function CreateReferralDialog({ open, onOpenChange }: { open: boolean; onOpenCha
                         <FormMessage /></FormItem>
                     )} />
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <FormField control={form.control} name="stage" render={({ field }) => (
-                      <FormItem><FormLabel>Stage <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
-                        <Select onValueChange={v => field.onChange(v === "none" ? undefined : v)} value={field.value ?? "none"}>
-                          <FormControl><SelectTrigger><SelectValue placeholder="Select stage" /></SelectTrigger></FormControl>
-                          <SelectContent>
-                            <SelectItem value="none">None</SelectItem>
-                            <SelectItem value="initial contact">Initial Contact</SelectItem>
-                            <SelectItem value="needs assessment">Needs Assessment</SelectItem>
-                            <SelectItem value="showing/meeting scheduled">Showing / Meeting Scheduled</SelectItem>
-                            <SelectItem value="under contract">Under Contract</SelectItem>
-                            <SelectItem value="closed won">Closed Won</SelectItem>
-                            <SelectItem value="closed dead">Closed Dead</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage /></FormItem>
-                    )} />
-                    <FormField control={form.control} name="feePercent" render={({ field }) => (
-                      <FormItem><FormLabel>Fee % <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
-                        <FormControl><Input type="number" step="0.01" placeholder="e.g. 25" {...field} value={field.value ?? ""} onChange={e => field.onChange(e.target.value === "" ? undefined : Number(e.target.value))} /></FormControl>
-                        <FormMessage /></FormItem>
-                    )} />
+                  <FormField control={form.control} name="stage" render={({ field }) => (
+                    <FormItem><FormLabel>Stage <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
+                      <Select onValueChange={v => field.onChange(v === "none" ? undefined : v)} value={field.value ?? "none"}>
+                        <FormControl><SelectTrigger><SelectValue placeholder="Select stage" /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          <SelectItem value="none">None</SelectItem>
+                          <SelectItem value="initial contact">Initial Contact</SelectItem>
+                          <SelectItem value="needs assessment">Needs Assessment</SelectItem>
+                          <SelectItem value="showing/meeting scheduled">Showing / Meeting Scheduled</SelectItem>
+                          <SelectItem value="under contract">Under Contract</SelectItem>
+                          <SelectItem value="closed won">Closed Won</SelectItem>
+                          <SelectItem value="closed dead">Closed Dead</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage /></FormItem>
+                  )} />
+                  {/* Referral Fees */}
+                  <div className="rounded-md border border-border bg-muted/20 p-3 space-y-3">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Referral Fees <span className="normal-case font-normal">(optional)</span></p>
+
+                    {/* Fee 1 */}
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-medium text-foreground">Fee 1</p>
+                      <div className="grid grid-cols-2 gap-3">
+                        <FormField control={form.control} name="feePercent" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs">Fee 1 %</FormLabel>
+                            <FormControl><Input type="number" step="0.01" placeholder="e.g. 25" {...field} value={field.value ?? ""} onChange={e => field.onChange(e.target.value === "" ? undefined : Number(e.target.value))} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                        <div className="space-y-1.5">
+                          <p className="text-xs font-medium leading-none">Payee</p>
+                          <p className="text-sm border border-input rounded-md px-3 py-2 bg-background text-muted-foreground min-h-[36px] flex items-center">
+                            {referralSources?.find(s => s.id === Number(selectedSourceId))?.name ?? <span className="italic text-xs">Select source above</span>}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Fee 2 */}
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-medium text-foreground">Fee 2 <span className="text-muted-foreground font-normal">(optional)</span></p>
+                      <div className="grid grid-cols-2 gap-3">
+                        <FormField control={form.control} name="fee2Percent" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs">Fee 2 %</FormLabel>
+                            <FormControl><Input type="number" step="0.01" placeholder="e.g. 10" {...field} value={field.value ?? ""} onChange={e => field.onChange(e.target.value === "" ? undefined : Number(e.target.value))} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                        <FormField control={form.control} name="fee2Payee" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs">Fee 2 Payee</FormLabel>
+                            <FormControl><Input placeholder="Payee name" {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                      </div>
+                    </div>
+
+                    {/* Upcharge */}
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-medium text-foreground">Upcharge <span className="text-muted-foreground font-normal">(optional)</span></p>
+                      <div className="grid grid-cols-2 gap-3">
+                        <FormField control={form.control} name="upchargePercent" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs">Upcharge %</FormLabel>
+                            <FormControl><Input type="number" step="0.01" placeholder="e.g. 5" {...field} value={field.value ?? ""} onChange={e => field.onChange(e.target.value === "" ? undefined : Number(e.target.value))} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                      </div>
+                    </div>
                   </div>
+
                   <div className="grid grid-cols-2 gap-3">
                     <FormField control={form.control} name="originMarket" render={({ field }) => (
                       <FormItem><FormLabel>Origin Market <span className="text-muted-foreground font-normal">(optional)</span></FormLabel><FormControl><Input placeholder="e.g. Boise, ID" {...field} /></FormControl><FormMessage /></FormItem>

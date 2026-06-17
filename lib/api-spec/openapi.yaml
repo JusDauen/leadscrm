@@ -1812,6 +1812,35 @@ paths:
         "404":
           description: Referral not found
 
+  /referrals/{id}/send-message:
+    post:
+      operationId: sendMessageToClient
+      tags: [referrals]
+      summary: Send an email or SMS directly to the referral client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageInput"
+      responses:
+        "200":
+          description: Message sent and logged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Communication"
+        "400":
+          description: Missing client contact info
+        "404":
+          description: Referral not found
+
   /acceptance-requests/{token}:
     get:
       operationId: getAcceptanceRequestByToken
@@ -4742,6 +4771,20 @@ components:
         createdAt:
           type: string
           format: date-time
+
+    SendMessageInput:
+      type: object
+      required: [channel, body]
+      properties:
+        channel:
+          type: string
+          enum: [email, sms]
+        subject:
+          type: string
+          description: Email subject (required for email channel)
+        body:
+          type: string
+          description: Message body text
 
     SendAcceptanceInput:
       type: object

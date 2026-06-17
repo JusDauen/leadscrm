@@ -39,6 +39,8 @@ import {
   useAdvanceStage,
   useCloseReferral,
   useSendAccountingSheetEmail,
+  useSendMessageToClient,
+  getListCommunicationsQueryKey,
 } from "@workspace/api-client-react";
 import { FollowUpPlanPanel } from "@/components/FollowUpPlanPanel";
 import { ReferralFormsPanel } from "@/components/ReferralFormsPanel";
@@ -315,6 +317,14 @@ function getUpdateFormUrl(token: string) {
   return `${base}/update/${token}`;
 }
 
+const CLIENT_MESSAGE_TEMPLATES = [
+  { id: "custom", label: "Custom / Freeform", subject: "", body: "" },
+  { id: "welcome", label: "Welcome Introduction", subject: "Welcome to Tomlinson Leads!", body: "Hi {clientName},\n\nWelcome! We're excited to help you with your real estate needs. Your referral has been received and we've assigned a local agent to assist you.\n\nPlease don't hesitate to reach out with any questions.\n\nWarm regards,\nTomlinson Leads" },
+  { id: "checkin", label: "Check-in", subject: "Checking In on Your Search", body: "Hi {clientName},\n\nJust reaching out to see how things are going with your search. Is there anything we can help with or any questions we can answer?\n\nBest,\nTomlinson Leads" },
+  { id: "contract", label: "Under Contract Congrats", subject: "Congratulations — You're Under Contract!", body: "Hi {clientName},\n\nCongratulations on going under contract! This is a huge milestone and we're so thrilled for you.\n\nIf you need anything between now and closing, please don't hesitate to reach out.\n\nWarm regards,\nTomlinson Leads" },
+  { id: "closing", label: "Closing Reminder", subject: "Your Closing is Coming Up!", body: "Hi {clientName},\n\nJust a friendly reminder that your closing date is approaching. Please make sure you have all necessary documents ready and feel free to contact us with any last-minute questions.\n\nCongratulations in advance!\n\nTomlinson Leads" },
+];
+
 function getAcceptanceFormUrl(token: string) {
   const base = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, "");
   return `${base}/accept/${token}`;
@@ -360,6 +370,11 @@ export default function ReferralDetail() {
   const [existingFeeAmount, setExistingFeeAmount] = useState<number | null>(null);
   const [accountingSheetOpen, setAccountingSheetOpen] = useState(false);
   const [sheetRecipients, setSheetRecipients] = useState("");
+  const [sendMsgOpen, setSendMsgOpen] = useState(false);
+  const [msgChannel, setMsgChannel] = useState<"email" | "sms">("email");
+  const [msgTemplateId, setMsgTemplateId] = useState("custom");
+  const [msgSubject, setMsgSubject] = useState("");
+  const [msgBody, setMsgBody] = useState("");
 
   const { data: referral, isLoading } = useGetReferral(id, {
     query: { enabled: !!id, queryKey: getGetReferralQueryKey(id) },
@@ -396,6 +411,7 @@ export default function ReferralDetail() {
   const advanceStage = useAdvanceStage();
   const closeReferral = useCloseReferral();
   const sendAccountingSheet = useSendAccountingSheetEmail();
+  const sendMessageToClient = useSendMessageToClient();
   const { data: acceptanceRequests } = useListAcceptanceRequests(id, {
     query: { queryKey: getListAcceptanceRequestsQueryKey(id) },
   });
@@ -1878,23 +1894,33 @@ export default function ReferralDetail() {
 
       {/* Communications */}
       <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-semibold flex items-center gap-2">
-            <MessageSquare className="w-4 h-4" /> Communications ({communications?.length ?? 0})
-          </CardTitle>
+        <CardHeader className="pb-2 pt-4">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <MessageSquare className="w-4 h-4" /> Communications ({communications?.length ?? 0})
+            </CardTitle>
+            {isAdmin && (
+              <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setMsgChannel("email"); setMsgTemplateId("custom"); setMsgSubject(""); setMsgBody(""); setSendMsgOpen(true); }}>
+                <Send className="w-3 h-3 mr-1" /> Send Message
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent className="p-0">
           {!communications?.length ? (
-            <p className="px-5 py-4 text-sm text-muted-foreground">No communications logged</p>
+            <p className="px-5 py-4 text-sm text-muted-foreground">No messages sent yet. Use "Send Message" to contact this client.</p>
           ) : (
             <ul className="divide-y divide-border">
               {communications.map(c => (
                 <li key={c.id} className="px-5 py-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-medium text-foreground">{c.subject}</p>
-                    <span className="text-xs text-muted-foreground capitalize">{c.type}</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${c.type === "email" ? "bg-blue-100 text-blue-700" : c.type === "text" ? "bg-purple-100 text-purple-700" : "bg-muted text-muted-foreground"}`}>{c.type}</span>
+                      <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${c.direction === "outbound" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>{c.direction}</span>
+                    </div>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-0.5">{c.contactName}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{new Date(c.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}</p>
                 </li>
               ))}
             </ul>
@@ -2927,6 +2953,121 @@ export default function ReferralDetail() {
               </DialogFooter>
             </form>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Send Message to Client dialog */}
+      <Dialog open={sendMsgOpen} onOpenChange={v => { setSendMsgOpen(v); }}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Send Message to Client</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-1">
+            {/* Channel picker */}
+            <div>
+              <p className="text-xs font-medium text-muted-foreground mb-2">Channel</p>
+              <div className="grid grid-cols-2 gap-2">
+                {(["email", "sms"] as const).map(ch => (
+                  <button
+                    key={ch}
+                    type="button"
+                    onClick={() => setMsgChannel(ch)}
+                    className={`flex items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors ${msgChannel === ch ? "border-primary bg-primary/5 text-primary" : "border-border bg-background text-muted-foreground hover:bg-muted"}`}
+                  >
+                    {ch === "email" ? <Mail className="w-3.5 h-3.5" /> : <MessageCircle className="w-3.5 h-3.5" />}
+                    {ch === "email" ? "Email" : "SMS / Text"}
+                  </button>
+                ))}
+              </div>
+              {msgChannel === "email" && !referral?.clientEmail && (
+                <p className="text-xs text-destructive mt-1.5">No email address on file for this client.</p>
+              )}
+              {msgChannel === "sms" && !referral?.clientPhone && (
+                <p className="text-xs text-destructive mt-1.5">No phone number on file for this client.</p>
+              )}
+            </div>
+
+            {/* Template picker */}
+            <div>
+              <p className="text-xs font-medium text-muted-foreground mb-2">Template</p>
+              <select
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                value={msgTemplateId}
+                onChange={e => {
+                  const tpl = CLIENT_MESSAGE_TEMPLATES.find(t => t.id === e.target.value);
+                  if (tpl) {
+                    setMsgTemplateId(tpl.id);
+                    const clientName = referral ? `${referral.clientFirstName ?? ""} ${referral.clientLastName ?? ""}`.trim() : "";
+                    setMsgSubject(tpl.subject);
+                    setMsgBody(tpl.body.replace(/\{clientName\}/g, clientName || "there"));
+                  }
+                }}
+              >
+                {CLIENT_MESSAGE_TEMPLATES.map(t => (
+                  <option key={t.id} value={t.id}>{t.label}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Subject (email only) */}
+            {msgChannel === "email" && (
+              <div>
+                <p className="text-xs font-medium text-muted-foreground mb-1.5">Subject</p>
+                <input
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                  placeholder="Email subject"
+                  value={msgSubject}
+                  onChange={e => setMsgSubject(e.target.value)}
+                />
+              </div>
+            )}
+
+            {/* Body */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <p className="text-xs font-medium text-muted-foreground">Message</p>
+                {msgChannel === "sms" && (
+                  <p className={`text-xs ${msgBody.length > 160 ? "text-amber-600" : "text-muted-foreground"}`}>{msgBody.length} chars</p>
+                )}
+              </div>
+              <textarea
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring min-h-[140px] resize-y"
+                placeholder="Type your message here..."
+                value={msgBody}
+                onChange={e => setMsgBody(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setSendMsgOpen(false)}>Cancel</Button>
+            <Button
+              disabled={
+                sendMessageToClient.isPending ||
+                !msgBody.trim() ||
+                (msgChannel === "email" && !referral?.clientEmail) ||
+                (msgChannel === "sms" && !referral?.clientPhone)
+              }
+              onClick={() => {
+                if (!referral) return;
+                sendMessageToClient.mutate(
+                  { id: referral.id, data: { channel: msgChannel, subject: msgChannel === "email" ? msgSubject || undefined : undefined, body: msgBody } },
+                  {
+                    onSuccess: () => {
+                      queryClient.invalidateQueries({ queryKey: getListCommunicationsQueryKey({ referralId: id }) });
+                      toast({ title: `${msgChannel === "email" ? "Email" : "SMS"} sent to client` });
+                      setSendMsgOpen(false);
+                    },
+                    onError: (err: unknown) => {
+                      const msg = (err as { message?: string })?.message ?? "Failed to send message";
+                      toast({ title: msg, variant: "destructive" });
+                    },
+                  }
+                );
+              }}
+            >
+              {sendMessageToClient.isPending ? "Sending..." : `Send ${msgChannel === "email" ? "Email" : "SMS"}`}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

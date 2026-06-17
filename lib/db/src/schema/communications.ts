@@ -9,7 +9,7 @@ export const communicationStatusEnum = ["sent", "received", "missed", "draft"] a
 export const communicationsTable = pgTable("communications", {
   id: serial("id").primaryKey(),
   type: text("type").notNull(),
-  contactId: integer("contact_id").notNull(),
+  contactId: integer("contact_id"),
   referralId: integer("referral_id"),
   subject: text("subject").notNull(),
   body: text("body").notNull(),

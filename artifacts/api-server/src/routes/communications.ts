@@ -62,7 +62,9 @@ router.get("/communications", async (req, res): Promise<void> => {
 
   const commsWithNames = await Promise.all(
     rawComms.map(async (c) => {
-      const [contact] = await db.select().from(contactsTable).where(eq(contactsTable.id, c.contactId));
+      const [contact] = c.contactId != null
+        ? await db.select().from(contactsTable).where(eq(contactsTable.id, c.contactId))
+        : [undefined];
       return {
         ...c,
         contactName: contact ? `${contact.firstName} ${contact.lastName}` : null,
@@ -81,7 +83,9 @@ router.post("/communications", requireAdmin, async (req, res): Promise<void> => 
   }
 
   const [comm] = await db.insert(communicationsTable).values(parsed.data).returning();
-  const [contact] = await db.select().from(contactsTable).where(eq(contactsTable.id, comm.contactId));
+  const [contact] = comm.contactId != null
+    ? await db.select().from(contactsTable).where(eq(contactsTable.id, comm.contactId))
+    : [undefined];
 
   res.status(201).json(GetCommunicationResponse.parse({
     ...comm,
@@ -113,7 +117,9 @@ router.get("/communications/:id", async (req, res): Promise<void> => {
     }
   }
 
-  const [contact] = await db.select().from(contactsTable).where(eq(contactsTable.id, comm.contactId));
+  const [contact] = comm.contactId != null
+    ? await db.select().from(contactsTable).where(eq(contactsTable.id, comm.contactId))
+    : [undefined];
 
   res.json(GetCommunicationResponse.parse({
     ...comm,
@@ -150,7 +156,9 @@ router.patch("/communications/:id", requireAdmin, async (req, res): Promise<void
     return;
   }
 
-  const [contact] = await db.select().from(contactsTable).where(eq(contactsTable.id, comm.contactId));
+  const [contact] = comm.contactId != null
+    ? await db.select().from(contactsTable).where(eq(contactsTable.id, comm.contactId))
+    : [undefined];
 
   res.json(UpdateCommunicationResponse.parse({
     ...comm,

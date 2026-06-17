@@ -1,2 +1,2 @@
-- [Orval params-type collision](orval-params-collision.md) — endpoint with BOTH path+query params causes duplicate FooParams export; fix by using query-only.
-- [Referral sources migration](referral-sources-migration.md) — legacy contacts with type='referral_source' auto-migrated to referral_sources on startup; migration is idempotent (skips if table non-empty).
+- [contactId-nullable-comms](contactId-nullable-comms.md) — communications.contact_id is nullable; all eq(contactsTable.id, c.contactId) calls must guard against null
+- [zod-in-api-server](zod-in-api-server.md) — api-server did not have zod as a direct dep; added "zod": "catalog:" to use inline z.object() in route handlers

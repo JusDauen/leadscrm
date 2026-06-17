@@ -223,6 +223,8 @@ export * from "./sendAccountingSheetResult";
 export * from "./sendFormEmailResult";
 export * from "./sendFormInput";
 export * from "./sendFormSmsResult";
+export * from "./sendMessageInput";
+export * from "./sendMessageInputChannel";
 export * from "./sendMilestoneReminderEmailResult";
 export * from "./sendMilestoneReminderInput";
 export * from "./sendMilestoneReminderSmsInput";

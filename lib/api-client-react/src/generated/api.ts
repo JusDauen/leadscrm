@@ -123,6 +123,7 @@ import type {
   SendFormEmailResult,
   SendFormInput,
   SendFormSmsResult,
+  SendMessageInput,
   SendMilestoneReminderEmailResult,
   SendMilestoneReminderInput,
   SendMilestoneReminderSmsInput,
@@ -7474,6 +7475,93 @@ export const useSendAcceptanceRequest = <
   TContext
 > => {
   return useMutation(getSendAcceptanceRequestMutationOptions(options));
+};
+
+/**
+ * @summary Send an email or SMS directly to the referral client
+ */
+export const getSendMessageToClientUrl = (id: number) => {
+  return `/api/referrals/${id}/send-message`;
+};
+
+export const sendMessageToClient = async (
+  id: number,
+  sendMessageInput: SendMessageInput,
+  options?: RequestInit,
+): Promise<Communication> => {
+  return customFetch<Communication>(getSendMessageToClientUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(sendMessageInput),
+  });
+};
+
+export const getSendMessageToClientMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendMessageToClient>>,
+    TError,
+    { id: number; data: BodyType<SendMessageInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendMessageToClient>>,
+  TError,
+  { id: number; data: BodyType<SendMessageInput> },
+  TContext
+> => {
+  const mutationKey = ["sendMessageToClient"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendMessageToClient>>,
+    { id: number; data: BodyType<SendMessageInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return sendMessageToClient(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendMessageToClientMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendMessageToClient>>
+>;
+export type SendMessageToClientMutationBody = BodyType<SendMessageInput>;
+export type SendMessageToClientMutationError = ErrorType<void>;
+
+/**
+ * @summary Send an email or SMS directly to the referral client
+ */
+export const useSendMessageToClient = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendMessageToClient>>,
+    TError,
+    { id: number; data: BodyType<SendMessageInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendMessageToClient>>,
+  TError,
+  { id: number; data: BodyType<SendMessageInput> },
+  TContext
+> => {
+  return useMutation(getSendMessageToClientMutationOptions(options));
 };
 
 /**

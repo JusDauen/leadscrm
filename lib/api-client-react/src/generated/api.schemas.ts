@@ -2127,6 +2127,22 @@ export interface AcceptanceRequestPublic {
   createdAt?: string;
 }
 
+export type SendMessageInputChannel =
+  (typeof SendMessageInputChannel)[keyof typeof SendMessageInputChannel];
+
+export const SendMessageInputChannel = {
+  email: "email",
+  sms: "sms",
+} as const;
+
+export interface SendMessageInput {
+  channel: SendMessageInputChannel;
+  /** Email subject (required for email channel) */
+  subject?: string;
+  /** Message body text */
+  body: string;
+}
+
 export type SendAcceptanceInputDelivery =
   (typeof SendAcceptanceInputDelivery)[keyof typeof SendAcceptanceInputDelivery];
 
