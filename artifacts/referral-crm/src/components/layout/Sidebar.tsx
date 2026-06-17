@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import {
   LayoutDashboard, Users, Share2, MessageSquare, DollarSign,
   Settings, TrendingUp, Bell, ListChecks, BarChart2,
-  AlertCircle, CheckCircle, AlertTriangle, LogOut, ChevronRight, FormInput, Inbox, MailCheck,
+  AlertCircle, CheckCircle, AlertTriangle, LogOut, ChevronRight,
+  FormInput, Inbox, MailCheck, ChevronDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -19,28 +20,21 @@ import {
 import { useSession } from "@/context/SessionContext";
 import { Link as WouterLink } from "wouter";
 
-const adminNavItems = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/contacts", label: "Contacts", icon: Users },
-  { href: "/intake", label: "Intake Queue", icon: Inbox },
-  { href: "/leads", label: "Lead Pipeline", icon: TrendingUp },
-  { href: "/referrals", label: "Referrals", icon: Share2 },
-  { href: "/communications", label: "Communications", icon: MessageSquare },
-  { href: "/reminders", label: "Reminders", icon: Bell },
-  { href: "/follow-up-plans", label: "Follow-up Plans", icon: ListChecks },
-  { href: "/form-builder", label: "Form Builder", icon: FormInput },
-  { href: "/update-processing", label: "Update Processing", icon: MailCheck },
-  { href: "/reports", label: "Reports", icon: BarChart2 },
-  { href: "/finances", label: "Finances", icon: DollarSign },
-  { href: "/settings", label: "Settings", icon: Settings },
-];
+// ── Types ────────────────────────────────────────────────────────────────────
 
-const agentNavItems = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/referrals", label: "Referrals", icon: Share2 },
-  { href: "/reminders", label: "Reminders", icon: Bell },
-  { href: "/communications", label: "Communications", icon: MessageSquare },
-];
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ElementType;
+  badgeCount?: number;
+}
+
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+// ── Alert helpers ─────────────────────────────────────────────────────────────
 
 const SEVERITY_ICON: Record<string, React.ElementType> = {
   info: CheckCircle,
@@ -98,6 +92,88 @@ function AlertItem({ alert, onNavigate }: { alert: Alert; onNavigate: () => void
   );
 }
 
+// ── Nav item component ────────────────────────────────────────────────────────
+
+function NavLink({ item, isActive }: { item: NavItem; isActive: boolean }) {
+  return (
+    <Link href={item.href}>
+      <div
+        data-testid={`nav-${item.label.toLowerCase()}`}
+        className={cn(
+          "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer",
+          isActive
+            ? "bg-sidebar-primary text-sidebar-primary-foreground"
+            : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+        )}
+      >
+        <item.icon className="w-4 h-4 shrink-0" />
+        <span className="flex-1">{item.label}</span>
+        {(item.badgeCount ?? 0) > 0 && (
+          <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none">
+            {(item.badgeCount ?? 0) > 99 ? "99+" : item.badgeCount}
+          </span>
+        )}
+      </div>
+    </Link>
+  );
+}
+
+// ── Collapsible group ─────────────────────────────────────────────────────────
+
+function NavGroupSection({
+  group,
+  location,
+  defaultOpen,
+}: {
+  group: NavGroup;
+  location: string;
+  defaultOpen: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const groupBadgeTotal = group.items.reduce((sum, i) => sum + (i.badgeCount ?? 0), 0);
+  const hasActive = group.items.some(i =>
+    i.href === "/" ? location === "/" : location.startsWith(i.href)
+  );
+
+  return (
+    <div className="mt-1">
+      <button
+        onClick={() => setOpen(v => !v)}
+        className={cn(
+          "flex items-center justify-between w-full px-3 py-1.5 rounded-md text-xs font-semibold uppercase tracking-wider transition-colors",
+          hasActive && !open
+            ? "text-sidebar-foreground/90 bg-sidebar-accent/60"
+            : "text-sidebar-foreground/40 hover:text-sidebar-foreground/70 hover:bg-sidebar-accent/40"
+        )}
+      >
+        <span>{group.label}</span>
+        <span className="flex items-center gap-1.5">
+          {!open && groupBadgeTotal > 0 && (
+            <span className="inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full bg-red-500 text-white text-[9px] font-bold leading-none">
+              {groupBadgeTotal > 99 ? "99+" : groupBadgeTotal}
+            </span>
+          )}
+          {open
+            ? <ChevronDown className="w-3.5 h-3.5" />
+            : <ChevronRight className="w-3.5 h-3.5" />
+          }
+        </span>
+      </button>
+
+      {open && (
+        <div className="mt-0.5 space-y-0.5">
+          {group.items.map(item => {
+            const isActive = item.href === "/" ? location === "/" : location.startsWith(item.href);
+            return <NavLink key={item.href} item={item} isActive={isActive} />;
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Main Sidebar ──────────────────────────────────────────────────────────────
+
 export function Sidebar() {
   const [location, setLocation] = useLocation();
   const { session } = useSession();
@@ -119,7 +195,7 @@ export function Sidebar() {
 
   const isAdmin = !session || session.role === "admin";
 
-  const { data: queueItems = [] } = useQuery<{ id: number }[]>({
+  const { data: inboundItems = [] } = useQuery<{ id: number }[]>({
     queryKey: ["inbound-queue"],
     queryFn: async () => {
       const r = await fetch("/api/webhooks/unmatched");
@@ -129,17 +205,65 @@ export function Sidebar() {
     enabled: isAdmin,
     refetchInterval: 60_000,
   });
-  const queueCount = queueItems.length;
+
+  const { data: agentUpdateItems = [] } = useQuery<{ id: number }[]>({
+    queryKey: ["agent-update-queue"],
+    queryFn: async () => {
+      const r = await fetch("/api/update-processing/agent-updates");
+      if (!r.ok) return [];
+      return r.json();
+    },
+    enabled: isAdmin,
+    refetchInterval: 60_000,
+  });
 
   const deleteSession = useDeleteSession();
 
-  const navItems = isAdmin ? adminNavItems : agentNavItems;
   const pendingCount = notifCount?.count ?? 0;
+  const updateProcessingCount = inboundItems.length + agentUpdateItems.length;
 
   const agentAlerts = (alerts?.agentAlerts ?? []).filter(a => !dismissedIds.has(a.id));
   const adminAlerts = (alerts?.adminAlerts ?? []).filter(a => !dismissedIds.has(a.id));
   const totalAlertCount = agentAlerts.length + adminAlerts.length;
   const totalBadge = pendingCount + totalAlertCount;
+
+  // ── Admin grouped nav ──────────────────────────────────────────────────────
+  const adminGroups: NavGroup[] = useMemo(() => [
+    {
+      label: "Pipeline",
+      items: [
+        { href: "/intake", label: "Intake Queue", icon: Inbox },
+        { href: "/leads", label: "Lead Pipeline", icon: TrendingUp },
+        { href: "/referrals", label: "Referrals", icon: Share2, badgeCount: pendingCount },
+      ],
+    },
+    {
+      label: "Engagement",
+      items: [
+        { href: "/communications", label: "Communications", icon: MessageSquare },
+        { href: "/reminders", label: "Reminders", icon: Bell },
+        { href: "/follow-up-plans", label: "Follow-up Plans", icon: ListChecks },
+        { href: "/update-processing", label: "Update Processing", icon: MailCheck, badgeCount: updateProcessingCount },
+      ],
+    },
+    {
+      label: "Admin",
+      items: [
+        { href: "/contacts", label: "Contacts", icon: Users },
+        { href: "/form-builder", label: "Form Builder", icon: FormInput },
+        { href: "/reports", label: "Reports", icon: BarChart2 },
+        { href: "/finances", label: "Finances", icon: DollarSign },
+        { href: "/settings", label: "Settings", icon: Settings },
+      ],
+    },
+  ], [pendingCount, updateProcessingCount]);
+
+  const agentNavItems: NavItem[] = [
+    { href: "/", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/referrals", label: "Referrals", icon: Share2 },
+    { href: "/reminders", label: "Reminders", icon: Bell },
+    { href: "/communications", label: "Communications", icon: MessageSquare },
+  ];
 
   function dismiss(id: string) {
     setDismissedIds(prev => {
@@ -157,9 +281,17 @@ export function Sidebar() {
     });
   }
 
+  // Determine which group contains the current route (for default-open logic)
+  function groupContainsLocation(group: NavGroup) {
+    return group.items.some(i =>
+      i.href === "/" ? location === "/" : location.startsWith(i.href)
+    );
+  }
+
   return (
     <>
       <aside className="flex flex-col w-60 min-h-screen bg-sidebar border-r border-sidebar-border shrink-0">
+        {/* Logo */}
         <div className="flex items-center gap-2.5 px-5 py-5 border-b border-sidebar-border">
           <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary">
             <TrendingUp className="w-4 h-4 text-primary-foreground" />
@@ -182,6 +314,7 @@ export function Sidebar() {
           </button>
         </div>
 
+        {/* Session label */}
         {session && (
           <div className="px-4 py-2 border-b border-sidebar-border bg-sidebar-accent/30">
             <p className="text-xs text-sidebar-foreground/60">
@@ -190,38 +323,45 @@ export function Sidebar() {
           </div>
         )}
 
-        <nav className="flex-1 px-3 py-4 space-y-0.5">
-          {navItems.map(({ href, label, icon: Icon }) => {
-            const isActive = href === "/" ? location === "/" : location.startsWith(href);
-            const showBadge = (href === "/referrals" && pendingCount > 0) || (href === "/update-processing" && queueCount > 0);
-            return (
-              <Link key={href} href={href}>
-                <div
-                  data-testid={`nav-${label.toLowerCase()}`}
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer",
-                    isActive
-                      ? "bg-sidebar-primary text-sidebar-primary-foreground"
-                      : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                  )}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="flex-1">{label}</span>
-                  {showBadge && (
-                    <button
-                      type="button"
-                      className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none hover:bg-red-600 transition-colors"
-                      onClick={e => { e.preventDefault(); e.stopPropagation(); setLocation("/notifications"); }}
-                    >
-                      {pendingCount > 99 ? "99+" : pendingCount}
-                    </button>
-                  )}
-                </div>
-              </Link>
-            );
-          })}
-        </nav>
+        {/* Nav */}
+        {isAdmin ? (
+          <nav className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto">
+            {/* Dashboard — always visible, ungrouped */}
+            <Link href="/">
+              <div
+                data-testid="nav-dashboard"
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer",
+                  location === "/"
+                    ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                    : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                )}
+              >
+                <LayoutDashboard className="w-4 h-4 shrink-0" />
+                Dashboard
+              </div>
+            </Link>
 
+            {/* Collapsible groups */}
+            {adminGroups.map(group => (
+              <NavGroupSection
+                key={group.label}
+                group={group}
+                location={location}
+                defaultOpen={groupContainsLocation(group) || group.label === "Pipeline"}
+              />
+            ))}
+          </nav>
+        ) : (
+          <nav className="flex-1 px-3 py-4 space-y-0.5">
+            {agentNavItems.map(item => {
+              const isActive = item.href === "/" ? location === "/" : location.startsWith(item.href);
+              return <NavLink key={item.href} item={item} isActive={isActive} />;
+            })}
+          </nav>
+        )}
+
+        {/* Footer */}
         <div className="px-3 py-3 border-t border-sidebar-border">
           <button
             className="flex items-center gap-2 w-full px-3 py-2 rounded-md text-xs text-sidebar-foreground/50 hover:bg-sidebar-accent hover:text-sidebar-foreground/80 transition-colors"
@@ -253,7 +393,6 @@ export function Sidebar() {
               </div>
             ) : (
               <>
-                {/* Agent alerts */}
                 {agentAlerts.length > 0 && (
                   <div className="space-y-2">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Your Alerts</p>
@@ -270,7 +409,6 @@ export function Sidebar() {
                   </div>
                 )}
 
-                {/* Pending assignment count */}
                 {pendingCount > 0 && (
                   <div className="space-y-2">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Assignments</p>
@@ -293,7 +431,6 @@ export function Sidebar() {
                   </div>
                 )}
 
-                {/* Admin alerts */}
                 {isAdmin && adminAlerts.length > 0 && (
                   <div className="space-y-2">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Admin Alerts</p>
