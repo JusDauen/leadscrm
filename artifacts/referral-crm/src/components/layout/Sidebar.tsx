@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import {
   LayoutDashboard, Users, Share2, MessageSquare, DollarSign,
   Settings, TrendingUp, Bell, ListChecks, BarChart2,
-  AlertCircle, CheckCircle, AlertTriangle, LogOut, ChevronRight, FormInput, Inbox,
+  AlertCircle, CheckCircle, AlertTriangle, LogOut, ChevronRight, FormInput, Inbox, MailCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -28,6 +29,7 @@ const adminNavItems = [
   { href: "/reminders", label: "Reminders", icon: Bell },
   { href: "/follow-up-plans", label: "Follow-up Plans", icon: ListChecks },
   { href: "/form-builder", label: "Form Builder", icon: FormInput },
+  { href: "/update-processing", label: "Update Processing", icon: MailCheck },
   { href: "/reports", label: "Reports", icon: BarChart2 },
   { href: "/finances", label: "Finances", icon: DollarSign },
   { href: "/settings", label: "Settings", icon: Settings },
@@ -115,9 +117,22 @@ export function Sidebar() {
     query: { queryKey: getGetAlertsQueryKey(), refetchInterval: 120_000, retry: false },
   });
 
+  const isAdmin = !session || session.role === "admin";
+
+  const { data: queueItems = [] } = useQuery<{ id: number }[]>({
+    queryKey: ["inbound-queue"],
+    queryFn: async () => {
+      const r = await fetch("/api/webhooks/unmatched");
+      if (!r.ok) return [];
+      return r.json();
+    },
+    enabled: isAdmin,
+    refetchInterval: 60_000,
+  });
+  const queueCount = queueItems.length;
+
   const deleteSession = useDeleteSession();
 
-  const isAdmin = !session || session.role === "admin";
   const navItems = isAdmin ? adminNavItems : agentNavItems;
   const pendingCount = notifCount?.count ?? 0;
 
@@ -178,7 +193,7 @@ export function Sidebar() {
         <nav className="flex-1 px-3 py-4 space-y-0.5">
           {navItems.map(({ href, label, icon: Icon }) => {
             const isActive = href === "/" ? location === "/" : location.startsWith(href);
-            const showBadge = href === "/referrals" && pendingCount > 0;
+            const showBadge = (href === "/referrals" && pendingCount > 0) || (href === "/update-processing" && queueCount > 0);
             return (
               <Link key={href} href={href}>
                 <div

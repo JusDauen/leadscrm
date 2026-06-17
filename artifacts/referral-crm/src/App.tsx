@@ -25,6 +25,7 @@ import Reminders from "@/pages/Reminders";
 import FollowUpPlans from "@/pages/FollowUpPlans";
 import PendingAssignments from "@/pages/PendingAssignments";
 import Reports from "@/pages/Reports";
+import ReplyProcessing from "@/pages/ReplyProcessing";
 import Login from "@/pages/Login";
 
 const queryClient = new QueryClient({
@@ -36,7 +37,7 @@ const queryClient = new QueryClient({
   },
 });
 
-const AGENT_FORBIDDEN_PATHS = ["/contacts", "/finances", "/reports", "/settings", "/follow-up-plans"];
+const AGENT_FORBIDDEN_PATHS = ["/contacts", "/finances", "/reports", "/settings", "/follow-up-plans", "/update-processing"];
 
 function SessionGuard({ children }: { children: React.ReactNode }) {
   const { session, loading } = useSession();
@@ -98,6 +99,7 @@ function Router() {
               <Route path="/form-builder" component={FormBuilder} />
               <Route path="/intake" component={IntakeQueue} />
               <Route path="/leads" component={LeadPipeline} />
+              <Route path="/update-processing" component={ReplyProcessing} />
               <Route path="/settings" component={Settings} />
               <Route component={NotFound} />
             </Switch>

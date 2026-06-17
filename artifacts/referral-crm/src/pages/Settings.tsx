@@ -1,4 +1,5 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
+import { Link } from "wouter";
 import { Settings as SettingsIcon, Building2, Plus, Edit, Trash2, Users, Shield, User, Network, Globe, ToggleLeft, ToggleRight, UserX, UserCheck, X, Check, Copy, CheckCheck, Webhook } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -109,25 +110,6 @@ export default function Settings() {
   const [deleteSource, setDeleteSource] = useState<{ id: number; name: string } | null>(null);
   const [showInactiveSources, setShowInactiveSources] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
-  const [expandedUnmatched, setExpandedUnmatched] = useState<number | null>(null);
-
-  const { data: unmatchedMessages, refetch: refetchUnmatched } = useQuery({
-    queryKey: ["webhooks-unmatched"],
-    queryFn: async () => {
-      const r = await fetch("/api/webhooks/unmatched");
-      if (!r.ok) return [];
-      return r.json() as Promise<{ id: number; channel: string; sender: string; subject: string | null; body: string; receivedAt: string }[]>;
-    },
-    enabled: session?.role === "admin",
-    refetchInterval: 30_000,
-  });
-
-  const dismissUnmatched = useMutation({
-    mutationFn: async (id: number) => {
-      await fetch(`/api/webhooks/unmatched/${id}`, { method: "DELETE" });
-    },
-    onSuccess: () => refetchUnmatched(),
-  });
   const [contactToDeactivate, setContactToDeactivate] = useState<{ id: number; name: string } | null>(null);
 
   const { data: offices, isLoading } = useListOffices();
@@ -851,74 +833,15 @@ export default function Settings() {
                 </p>
               </div>
 
-              {/* Unmatched messages */}
-              {(() => {
-                const msgs = unmatchedMessages ?? [];
-                return (
-                  <div className="space-y-2 pt-2 border-t">
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                        Unmatched Replies
-                        {msgs.length > 0 && (
-                          <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold">{msgs.length}</span>
-                        )}
-                      </p>
-                      {msgs.length > 0 && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-6 text-xs text-muted-foreground px-2"
-                          onClick={() => msgs.forEach(m => dismissUnmatched.mutate(m.id))}
-                        >
-                          Dismiss all
-                        </Button>
-                      )}
-                    </div>
-                    {msgs.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">No unmatched replies — everything is routing correctly.</p>
-                    ) : (
-                      <ul className="space-y-1.5">
-                        {msgs.map(m => (
-                          <li key={m.id} className="rounded-md border bg-muted/30 px-3 py-2 text-xs">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${m.channel === "sms" ? "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300"}`}>
-                                    {m.channel.toUpperCase()}
-                                  </span>
-                                  <span className="font-medium text-foreground truncate">{m.sender}</span>
-                                  {m.subject && <span className="text-muted-foreground truncate">· {m.subject}</span>}
-                                </div>
-                                <p className="text-muted-foreground mt-0.5 leading-relaxed">
-                                  {expandedUnmatched === m.id ? m.body : m.body.slice(0, 100)}
-                                  {m.body.length > 100 && (
-                                    <button
-                                      className="ml-1 text-primary hover:underline"
-                                      onClick={() => setExpandedUnmatched(expandedUnmatched === m.id ? null : m.id)}
-                                    >
-                                      {expandedUnmatched === m.id ? "less" : "more"}
-                                    </button>
-                                  )}
-                                </p>
-                                <p className="text-muted-foreground/60 mt-0.5">{new Date(m.receivedAt).toLocaleString()}</p>
-                              </div>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-6 w-6 p-0 shrink-0 text-muted-foreground hover:text-destructive"
-                                onClick={() => dismissUnmatched.mutate(m.id)}
-                                title="Dismiss"
-                              >
-                                <X className="w-3 h-3" />
-                              </Button>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                );
-              })()}
+              {/* Update Processing link */}
+              <div className="pt-2 border-t">
+                <p className="text-xs text-muted-foreground">
+                  Inbound replies are held for review before being placed on a lead or referral.{" "}
+                  <Link href="/update-processing" className="text-primary hover:underline font-medium">
+                    Open Update Processing →
+                  </Link>
+                </p>
+              </div>
             </CardContent>
           </Card>
         );

@@ -30,9 +30,7 @@ function stripRePrefix(subject: string): string {
 }
 
 // ── Inbound SMS (Twilio webhook) ──────────────────────────────────────────────
-// Configure in Twilio: Messaging → Phone Numbers → incoming webhook URL =
-// https://<your-domain>/api/webhooks/twilio-inbound
-// Method: HTTP POST
+// All messages go to the processing queue first — staff reviews before routing.
 
 router.post("/webhooks/twilio-inbound", async (req, res): Promise<void> => {
   const from: string = (req.body?.From as string) ?? "";
@@ -44,20 +42,21 @@ router.post("/webhooks/twilio-inbound", async (req, res): Promise<void> => {
   }
 
   const normalizedFrom = normalizePhone(from);
-
-  req.log.info({ from, normalizedFrom }, "Inbound SMS received");
+  req.log.info({ from, normalizedFrom }, "Inbound SMS received — queuing for review");
 
   const leads = await db.select().from(leadsTable);
   const matchedLead = leads.find(l => l.phone && normalizePhone(l.phone) === normalizedFrom);
 
   if (matchedLead) {
-    await db.insert(leadActivitiesTable).values({
-      leadId: matchedLead.id,
-      type: "note",
-      content: `Inbound SMS: ${body.trim()}`,
-      createdBy: from,
+    await db.insert(unmatchedInboundMessagesTable).values({
+      channel: "sms",
+      sender: from,
+      body: body.trim(),
+      matchType: "client_lead",
+      suggestedLeadId: matchedLead.id,
+      status: "pending",
     });
-    req.log.info({ leadId: matchedLead.id }, "Inbound SMS matched to lead");
+    req.log.info({ leadId: matchedLead.id }, "Inbound SMS queued — matched to lead");
     res.status(200).type("text/xml").send("<Response/>");
     return;
   }
@@ -66,34 +65,31 @@ router.post("/webhooks/twilio-inbound", async (req, res): Promise<void> => {
   const matchedReferral = referrals.find(r => r.clientPhone && normalizePhone(r.clientPhone) === normalizedFrom);
 
   if (matchedReferral) {
-    await db.insert(communicationsTable).values({
-      type: "text",
-      referralId: matchedReferral.id,
-      subject: `Inbound SMS from ${from}`,
+    await db.insert(unmatchedInboundMessagesTable).values({
+      channel: "sms",
+      sender: from,
       body: body.trim(),
-      direction: "inbound",
-      status: "received",
-      outcome: "",
+      matchType: "client_referral",
+      suggestedReferralId: matchedReferral.id,
+      status: "pending",
     });
-    req.log.info({ referralId: matchedReferral.id }, "Inbound SMS matched to referral");
+    req.log.info({ referralId: matchedReferral.id }, "Inbound SMS queued — matched to referral");
     res.status(200).type("text/xml").send("<Response/>");
     return;
   }
 
-  req.log.warn({ from }, "Inbound SMS — no lead or referral matched sender phone");
   await db.insert(unmatchedInboundMessagesTable).values({
     channel: "sms",
     sender: from,
     body: body.trim(),
+    matchType: "none",
+    status: "pending",
   });
-
+  req.log.warn({ from }, "Inbound SMS queued — no lead or referral matched");
   res.status(200).type("text/xml").send("<Response/>");
 });
 
 // ── Inbound Email (SendGrid Inbound Parse webhook) ────────────────────────────
-// Configure in SendGrid: Settings → Inbound Parse → add host/URL:
-// https://<your-domain>/api/webhooks/email-inbound
-// SendGrid sends application/x-www-form-urlencoded
 
 router.post("/webhooks/email-inbound", async (req, res): Promise<void> => {
   const fromRaw: string = (req.body?.from as string) ?? "";
@@ -106,21 +102,24 @@ router.post("/webhooks/email-inbound", async (req, res): Promise<void> => {
   }
 
   const fromEmail = extractEmail(fromRaw);
-  req.log.info({ from: fromEmail, subject }, "Inbound email received");
+  req.log.info({ from: fromEmail, subject }, "Inbound email received — queuing for review");
 
-  const snippet = text.slice(0, 500).trim();
+  const snippet = text.slice(0, 2000).trim();
 
   // ── 1. Match against lead email ──────────────────────────────────────────────
   const leads = await db.select().from(leadsTable);
   const matchedLead = leads.find(l => l.email && l.email.toLowerCase() === fromEmail);
   if (matchedLead) {
-    await db.insert(leadActivitiesTable).values({
-      leadId: matchedLead.id,
-      type: "email",
-      content: [subject ? `Subject: ${subject}` : null, snippet].filter(Boolean).join("\n"),
-      createdBy: fromRaw,
+    await db.insert(unmatchedInboundMessagesTable).values({
+      channel: "email",
+      sender: fromRaw,
+      subject: subject || null,
+      body: snippet,
+      matchType: "client_lead",
+      suggestedLeadId: matchedLead.id,
+      status: "pending",
     });
-    req.log.info({ leadId: matchedLead.id }, "Inbound email matched to lead (client)");
+    req.log.info({ leadId: matchedLead.id }, "Inbound email queued — matched to lead");
     res.status(200).json({ ok: true });
     return;
   }
@@ -129,24 +128,21 @@ router.post("/webhooks/email-inbound", async (req, res): Promise<void> => {
   const referrals = await db.select().from(referralsTable);
   const matchedClientReferral = referrals.find(r => r.clientEmail && r.clientEmail.toLowerCase() === fromEmail);
   if (matchedClientReferral) {
-    await db.insert(communicationsTable).values({
-      type: "email",
-      referralId: matchedClientReferral.id,
-      subject: subject || `Inbound email from ${fromRaw}`,
+    await db.insert(unmatchedInboundMessagesTable).values({
+      channel: "email",
+      sender: fromRaw,
+      subject: subject || null,
       body: snippet,
-      direction: "inbound",
-      status: "received",
-      outcome: "",
+      matchType: "client_referral",
+      suggestedReferralId: matchedClientReferral.id,
+      status: "pending",
     });
-    req.log.info({ referralId: matchedClientReferral.id }, "Inbound email matched to referral (client)");
+    req.log.info({ referralId: matchedClientReferral.id }, "Inbound email queued — matched to referral (client)");
     res.status(200).json({ ok: true });
     return;
   }
 
   // ── 3. Match against assigned agent email ────────────────────────────────────
-  // An agent can be assigned to multiple referrals, so we use the subject line
-  // to disambiguate: strip Re:/Fwd: and match against outbound communications
-  // for that agent's referrals.
   const [matchedContact] = await db
     .select({ id: contactsTable.id })
     .from(contactsTable)
@@ -156,24 +152,22 @@ router.post("/webhooks/email-inbound", async (req, res): Promise<void> => {
     const agentReferrals = referrals.filter(r => r.agentId === matchedContact.id);
 
     if (agentReferrals.length === 1) {
-      // Unambiguous — only one referral for this agent
-      await db.insert(communicationsTable).values({
-        type: "email",
-        referralId: agentReferrals[0].id,
-        contactId: matchedContact.id,
-        subject: subject || `Inbound email from ${fromRaw}`,
+      await db.insert(unmatchedInboundMessagesTable).values({
+        channel: "email",
+        sender: fromRaw,
+        subject: subject || null,
         body: snippet,
-        direction: "inbound",
-        status: "received",
-        outcome: "",
+        matchType: "agent_unambiguous",
+        suggestedReferralId: agentReferrals[0].id,
+        suggestedContactId: matchedContact.id,
+        status: "pending",
       });
-      req.log.info({ referralId: agentReferrals[0].id, contactId: matchedContact.id }, "Inbound email matched to referral (assigned agent, unambiguous)");
+      req.log.info({ referralId: agentReferrals[0].id, contactId: matchedContact.id }, "Inbound email queued — agent, unambiguous referral");
       res.status(200).json({ ok: true });
       return;
     }
 
     if (agentReferrals.length > 1) {
-      // Multiple referrals — try to narrow down by subject line
       const referralIds = agentReferrals.map(r => r.id);
       const recentComms = await db
         .select({ referralId: communicationsTable.referralId, subject: communicationsTable.subject })
@@ -186,57 +180,139 @@ router.post("/webhooks/email-inbound", async (req, res): Promise<void> => {
         : null;
 
       if (subjectMatch?.referralId) {
-        await db.insert(communicationsTable).values({
-          type: "email",
-          referralId: subjectMatch.referralId,
-          contactId: matchedContact.id,
-          subject: subject || `Inbound email from ${fromRaw}`,
+        await db.insert(unmatchedInboundMessagesTable).values({
+          channel: "email",
+          sender: fromRaw,
+          subject: subject || null,
           body: snippet,
-          direction: "inbound",
-          status: "received",
-          outcome: "",
+          matchType: "agent_subject_match",
+          suggestedReferralId: subjectMatch.referralId,
+          suggestedContactId: matchedContact.id,
+          status: "pending",
         });
-        req.log.info({ referralId: subjectMatch.referralId, contactId: matchedContact.id }, "Inbound email matched to referral (assigned agent, subject match)");
+        req.log.info({ referralId: subjectMatch.referralId, contactId: matchedContact.id }, "Inbound email queued — agent, subject-matched referral");
         res.status(200).json({ ok: true });
         return;
       }
 
-      // Agent matched but referral is ambiguous — store as unmatched with context
-      req.log.warn({ from: fromEmail, contactId: matchedContact.id, candidateReferralIds: referralIds }, "Inbound email — agent matched but referral ambiguous (multiple referrals, subject did not match)");
       await db.insert(unmatchedInboundMessagesTable).values({
         channel: "email",
         sender: fromRaw,
         subject: subject || null,
-        body: `[Agent contact #${matchedContact.id}, candidate referrals: ${referralIds.join(", ")}]\n\n${text.slice(0, 2000).trim()}`,
+        body: snippet,
+        matchType: "agent_ambiguous",
+        suggestedContactId: matchedContact.id,
+        status: "pending",
       });
+      req.log.warn({ from: fromEmail, contactId: matchedContact.id, candidateReferralIds: referralIds }, "Inbound email queued — agent matched, referral ambiguous");
       res.status(200).json({ ok: true });
       return;
     }
   }
 
   // ── 4. No match found ────────────────────────────────────────────────────────
-  req.log.warn({ from: fromEmail }, "Inbound email — no match found");
   await db.insert(unmatchedInboundMessagesTable).values({
     channel: "email",
     sender: fromRaw,
     subject: subject || null,
-    body: text.slice(0, 2000).trim(),
+    body: snippet,
+    matchType: "none",
+    status: "pending",
   });
-
+  req.log.warn({ from: fromEmail }, "Inbound email queued — no match found");
   res.status(200).json({ ok: true });
 });
 
-// ── List unmatched inbound messages (admin only) ──────────────────────────────
+// ── List pending inbound queue (admin only) ───────────────────────────────────
 
 router.get("/webhooks/unmatched", requireAdmin, async (req, res): Promise<void> => {
   const rows = await db
     .select()
     .from(unmatchedInboundMessagesTable)
-    .orderBy(unmatchedInboundMessagesTable.receivedAt);
-  res.json(rows);
+    .where(eq(unmatchedInboundMessagesTable.status, "pending"))
+    .orderBy(desc(unmatchedInboundMessagesTable.receivedAt));
+
+  if (rows.length === 0) {
+    res.json([]);
+    return;
+  }
+
+  const leadIds = rows.map(r => r.suggestedLeadId).filter((x): x is number => x !== null);
+  const referralIds = rows.map(r => r.suggestedReferralId).filter((x): x is number => x !== null);
+
+  const leads = leadIds.length
+    ? await db.select({ id: leadsTable.id, firstName: leadsTable.firstName, lastName: leadsTable.lastName })
+        .from(leadsTable).where(inArray(leadsTable.id, leadIds))
+    : [];
+  const referrals = referralIds.length
+    ? await db.select({ id: referralsTable.id, clientFirstName: referralsTable.clientFirstName, clientLastName: referralsTable.clientLastName })
+        .from(referralsTable).where(inArray(referralsTable.id, referralIds))
+    : [];
+
+  const leadMap = Object.fromEntries(leads.map(l => [l.id, `${l.firstName} ${l.lastName}`.trim()]));
+  const referralMap = Object.fromEntries(referrals.map(r => [r.id, `${r.clientFirstName} ${r.clientLastName}`.trim()]));
+
+  const enriched = rows.map(r => ({
+    ...r,
+    suggestedLeadName: r.suggestedLeadId != null ? (leadMap[r.suggestedLeadId] ?? null) : null,
+    suggestedReferralName: r.suggestedReferralId != null ? (referralMap[r.suggestedReferralId] ?? null) : null,
+  }));
+
+  res.json(enriched);
 });
 
-// ── Dismiss (delete) an unmatched message ────────────────────────────────────
+// ── Approve (route to lead or referral) ──────────────────────────────────────
+
+router.post("/webhooks/unmatched/:id/approve", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(String(req.params.id), 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const { leadId, referralId } = (req.body ?? {}) as { leadId?: number; referralId?: number };
+
+  const [item] = await db
+    .select()
+    .from(unmatchedInboundMessagesTable)
+    .where(eq(unmatchedInboundMessagesTable.id, id));
+
+  if (!item) { res.status(404).json({ error: "Not found" }); return; }
+
+  const resolvedLeadId = leadId ?? item.suggestedLeadId ?? null;
+  const resolvedReferralId = referralId ?? item.suggestedReferralId ?? null;
+
+  if (resolvedLeadId) {
+    const content = [
+      item.subject ? `Subject: ${item.subject}` : null,
+      item.body,
+    ].filter(Boolean).join("\n");
+    await db.insert(leadActivitiesTable).values({
+      leadId: resolvedLeadId,
+      type: item.channel === "sms" ? "note" : "email",
+      content,
+      createdBy: item.sender,
+    });
+    req.log.info({ leadId: resolvedLeadId, queueId: id }, "Inbound message approved → lead activity");
+  } else if (resolvedReferralId) {
+    await db.insert(communicationsTable).values({
+      type: item.channel === "sms" ? "text" : "email",
+      referralId: resolvedReferralId,
+      contactId: item.suggestedContactId ?? null,
+      subject: item.subject || `Inbound ${item.channel.toUpperCase()} from ${item.sender}`,
+      body: item.body,
+      direction: "inbound",
+      status: "received",
+      outcome: "",
+    });
+    req.log.info({ referralId: resolvedReferralId, queueId: id }, "Inbound message approved → communication");
+  } else {
+    res.status(400).json({ error: "No lead or referral to route to — provide leadId or referralId" });
+    return;
+  }
+
+  await db.delete(unmatchedInboundMessagesTable).where(eq(unmatchedInboundMessagesTable.id, id));
+  res.json({ ok: true });
+});
+
+// ── Dismiss (delete from queue) ───────────────────────────────────────────────
 
 router.delete("/webhooks/unmatched/:id", requireAdmin, async (req, res): Promise<void> => {
   const id = parseInt(String(req.params.id), 10);
