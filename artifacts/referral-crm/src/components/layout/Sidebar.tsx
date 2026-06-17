@@ -239,14 +239,6 @@ export function Sidebar() {
       ],
     },
     {
-      label: "Communications",
-      items: [
-        { href: "/communications", label: "Communications", icon: MessageSquare },
-        { href: "/reminders", label: "Reminders", icon: Bell },
-        { href: "/follow-up-plans", label: "Follow-up Plans", icon: ListChecks },
-      ],
-    },
-    {
       label: "Admin",
       items: [
         { href: "/contacts", label: "Contacts", icon: Users },
@@ -339,6 +331,21 @@ export function Sidebar() {
               >
                 <LayoutDashboard className="w-4 h-4 shrink-0" />
                 Dashboard
+              </div>
+            </Link>
+
+            {/* Communications — ungrouped standalone link */}
+            <Link href="/communications">
+              <div
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer",
+                  location.startsWith("/communications") || location.startsWith("/reminders") || location.startsWith("/follow-up-plans")
+                    ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                    : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                )}
+              >
+                <MessageSquare className="w-4 h-4 shrink-0" />
+                Communications
               </div>
             </Link>
 
