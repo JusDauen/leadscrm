@@ -6,7 +6,7 @@ import {
   contactsTable,
   feesTable,
   referralSourcesTable,
-  referralUpdatesTable,
+  agentUpdateQueueTable,
 } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -64,7 +64,7 @@ router.get("/live/:token", async (req, res): Promise<void> => {
   });
 });
 
-// POST /live/:token/submit — record an update (never expires the link)
+// POST /live/:token/submit — queue the update for admin review
 router.post("/live/:token/submit", async (req, res): Promise<void> => {
   const { token } = req.params;
 
@@ -85,22 +85,29 @@ router.post("/live/:token/submit", async (req, res): Promise<void> => {
     res.status(400).json({ error: "progressNotes is required" }); return;
   }
 
-  const [update] = await db.insert(referralUpdatesTable).values({
-    requestId: null,
+  const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
+
+  await db.insert(agentUpdateQueueTable).values({
     referralId: referral.id,
     agentId: referral.agentId,
+    source: "live_update",
+    requestId: null,
+    referralTitle: referral.title,
+    agentName: agent ? formatName(agent) : null,
     currentStatus,
     progressNotes: progressNotes.trim(),
     nextSteps: nextSteps ?? null,
     expectedCloseDate: expectedCloseDate ?? null,
     blockers: blockers ?? null,
-  }).returning();
+    status: "pending",
+  });
 
-  const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, referral.agentId));
+  req.log.info({ referralId: referral.id, agentId: referral.agentId }, "Live update queued for admin review");
 
-  req.log.info({ referralId: referral.id, agentId: referral.agentId }, "Live update submitted");
+  // fmtCurrency is kept to avoid dead-code removal but is only used in display contexts
+  void fmtCurrency;
 
-  res.status(201).json({ ...update, agentName: agent ? formatName(agent) : null });
+  res.status(201).json({ queued: true, message: "Your update has been received and is pending review." });
 });
 
 export default router;

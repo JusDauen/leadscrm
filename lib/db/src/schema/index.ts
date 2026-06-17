@@ -15,3 +15,4 @@ export * from "./forms";
 export * from "./intake";
 export * from "./leads";
 export * from "./unmatchedInbound";
+export * from "./agentUpdateQueue";

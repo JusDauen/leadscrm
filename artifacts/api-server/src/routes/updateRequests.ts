@@ -9,6 +9,7 @@ import {
   contactsTable,
   followUpPlansTable,
   followUpStepsTable,
+  agentUpdateQueueTable,
 } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -103,10 +104,16 @@ router.get("/update-requests/:token", async (req, res): Promise<void> => {
 
   if (!request) { res.status(404).json({ error: "Update request not found" }); return; }
 
-  const [[referral], [agent], [existingUpdate]] = await Promise.all([
+  const [[referral], [agent], [existingUpdate], [pendingQueueItem]] = await Promise.all([
     db.select().from(referralsTable).where(eq(referralsTable.id, request.referralId)),
     db.select().from(contactsTable).where(eq(contactsTable.id, request.agentId)),
     db.select().from(referralUpdatesTable).where(eq(referralUpdatesTable.requestId, request.id)),
+    db.select().from(agentUpdateQueueTable).where(
+      and(
+        eq(agentUpdateQueueTable.requestId, request.id),
+        eq(agentUpdateQueueTable.status, "pending"),
+      )
+    ),
   ]);
 
   // Load the active follow-up plan for this referral (if any)
@@ -151,7 +158,7 @@ router.get("/update-requests/:token", async (req, res): Promise<void> => {
     agentId: request.agentId,
     agentName: agent ? formatName(agent) : "",
     agentEmail: agent?.email ?? "",
-    alreadySubmitted: !!existingUpdate || request.status === "submitted",
+    alreadySubmitted: !!existingUpdate || !!pendingQueueItem || request.status === "submitted",
     createdAt: request.createdAt,
     followUpPlan,
   });
@@ -168,6 +175,16 @@ router.post("/update-requests/:token/submit", async (req, res): Promise<void> =>
   if (!request) { res.status(404).json({ error: "Update request not found" }); return; }
   if (request.status === "submitted") { res.status(409).json({ error: "Already submitted" }); return; }
 
+  // Check if already in queue (pending review)
+  const [existing] = await db
+    .select()
+    .from(agentUpdateQueueTable)
+    .where(and(
+      eq(agentUpdateQueueTable.requestId, request.id),
+      eq(agentUpdateQueueTable.status, "pending"),
+    ));
+  if (existing) { res.status(409).json({ error: "Already submitted" }); return; }
+
   const { currentStatus, progressNotes, nextSteps, expectedCloseDate, blockers, stepCompletions, newStage, stageAnswers } = req.body ?? {};
 
   if (!isValidUpdateStatus(currentStatus)) {
@@ -177,67 +194,44 @@ router.post("/update-requests/:token/submit", async (req, res): Promise<void> =>
     res.status(400).json({ error: "progressNotes is required" }); return;
   }
 
-  // Process follow-up step completions submitted by the agent
-  if (Array.isArray(stepCompletions) && stepCompletions.length > 0) {
-    const now = new Date();
-    await Promise.all(stepCompletions.map(async (sc: { stepId: number; completed: boolean; note?: string }) => {
-      if (typeof sc.stepId !== "number") return;
-      if (sc.completed) {
-        await db.update(followUpStepsTable)
-          .set({
-            status: "completed",
-            completedAt: now,
-            completionNote: sc.note ?? null,
-            updatedAt: now,
-          })
-          .where(and(
-            eq(followUpStepsTable.id, sc.stepId),
-            eq(followUpStepsTable.status, "pending"),
-          ));
-      } else {
-        // Agent unchecked a previously completed step — revert to pending
-        await db.update(followUpStepsTable)
-          .set({ status: "pending", completedAt: null, completionNote: null, updatedAt: now })
-          .where(and(
-            eq(followUpStepsTable.id, sc.stepId),
-            eq(followUpStepsTable.status, "completed"),
-          ));
-      }
-    }));
-  }
-
-  // If agent advanced the stage, update the referral
   const validStages = [
     "initial contact", "needs assessment", "showing/meeting scheduled",
     "under contract", "closed won", "closed dead",
   ];
-  if (newStage && typeof newStage === "string" && validStages.includes(newStage)) {
-    await db.update(referralsTable)
-      .set({ stage: newStage, stageChangedAt: new Date() })
-      .where(eq(referralsTable.id, request.referralId));
-  }
 
-  const [update] = await db.insert(referralUpdatesTable).values({
-    requestId: request.id,
+  const [referral] = await db.select().from(referralsTable).where(eq(referralsTable.id, request.referralId));
+  const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, request.agentId));
+
+  // Queue for admin review instead of applying immediately
+  await db.insert(agentUpdateQueueTable).values({
     referralId: request.referralId,
     agentId: request.agentId,
+    source: "update_request",
+    requestId: request.id,
+    referralTitle: referral?.title ?? null,
+    agentName: agent ? formatName(agent) : null,
     currentStatus,
-    progressNotes,
+    progressNotes: progressNotes.trim(),
     nextSteps: nextSteps ?? null,
     expectedCloseDate: expectedCloseDate ?? null,
     blockers: blockers ?? null,
     newStage: (newStage && typeof newStage === "string" && validStages.includes(newStage)) ? newStage : null,
     stageAnswers: stageAnswers && typeof stageAnswers === "object" ? JSON.stringify(stageAnswers) : null,
-  }).returning();
+    stepCompletions: Array.isArray(stepCompletions) && stepCompletions.length > 0
+      ? JSON.stringify(stepCompletions)
+      : null,
+    status: "pending",
+  });
 
+  // Mark the request as submitted so the agent can't re-submit
   await db
     .update(referralUpdateRequestsTable)
     .set({ status: "submitted", updatedAt: new Date() })
     .where(eq(referralUpdateRequestsTable.id, request.id));
 
-  const [agent] = await db.select().from(contactsTable).where(eq(contactsTable.id, update.agentId));
+  req.log.info({ requestId: request.id, referralId: request.referralId }, "Update request queued for admin review");
 
-  res.status(201).json({ ...update, agentName: agent ? formatName(agent) : null });
+  res.status(201).json({ queued: true, message: "Your update has been received and is pending review." });
 });
 
 export default router;

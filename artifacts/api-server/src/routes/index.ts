@@ -26,6 +26,7 @@ import intakeRouter from "./intake";
 import leadsRouter from "./leads";
 import liveUpdatesRouter from "./liveUpdates";
 import webhooksRouter from "./webhooks";
+import updateProcessingRouter from "./updateProcessing";
 
 const router: IRouter = Router();
 
@@ -77,5 +78,6 @@ router.use(intakeRouter);
 router.use(leadsRouter);
 router.use(liveUpdatesRouter);
 router.use(webhooksRouter);
+router.use(updateProcessingRouter);
 
 export default router;
