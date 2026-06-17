@@ -26,6 +26,7 @@ import FollowUpPlans from "@/pages/FollowUpPlans";
 import PendingAssignments from "@/pages/PendingAssignments";
 import Reports from "@/pages/Reports";
 import ReplyProcessing from "@/pages/ReplyProcessing";
+import EmailParsers from "@/pages/EmailParsers";
 import Login from "@/pages/Login";
 
 const queryClient = new QueryClient({
@@ -100,6 +101,7 @@ function Router() {
               <Route path="/intake" component={IntakeQueue} />
               <Route path="/leads" component={LeadPipeline} />
               <Route path="/update-processing" component={ReplyProcessing} />
+              <Route path="/email-parsers" component={EmailParsers} />
               <Route path="/settings" component={Settings} />
               <Route component={NotFound} />
             </Switch>

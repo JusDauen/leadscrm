@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Users, Share2, MessageSquare, DollarSign,
   Settings, TrendingUp, Bell, ListChecks, BarChart2,
   AlertCircle, CheckCircle, AlertTriangle, LogOut, ChevronRight,
-  FormInput, Inbox, MailCheck, ChevronDown,
+  FormInput, Inbox, MailCheck, ChevronDown, ScanText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -243,6 +243,7 @@ export function Sidebar() {
       items: [
         { href: "/contacts", label: "Contacts", icon: Users },
         { href: "/form-builder", label: "Form Builder", icon: FormInput },
+        { href: "/email-parsers", label: "Email Parsers", icon: ScanText },
         { href: "/reports", label: "Reports", icon: BarChart2 },
         { href: "/finances", label: "Finances", icon: DollarSign },
         { href: "/settings", label: "Settings", icon: Settings },

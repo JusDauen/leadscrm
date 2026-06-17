@@ -2572,6 +2572,76 @@ export interface IntakeConvertResult {
   intakeId: number;
 }
 
+export type EmailParserRuleTargetField =
+  (typeof EmailParserRuleTargetField)[keyof typeof EmailParserRuleTargetField];
+
+export const EmailParserRuleTargetField = {
+  clientFirstName: "clientFirstName",
+  clientLastName: "clientLastName",
+  clientPhone: "clientPhone",
+  clientEmail: "clientEmail",
+  comments: "comments",
+  referralSource: "referralSource",
+} as const;
+
+export type EmailParserRuleExtractType =
+  (typeof EmailParserRuleExtractType)[keyof typeof EmailParserRuleExtractType];
+
+export const EmailParserRuleExtractType = {
+  after_label: "after_label",
+  regex: "regex",
+  between: "between",
+} as const;
+
+export interface EmailParserRule {
+  id: string;
+  targetField: EmailParserRuleTargetField;
+  extractType: EmailParserRuleExtractType;
+  /** @nullable */
+  label?: string | null;
+  /** @nullable */
+  pattern?: string | null;
+  /** @nullable */
+  betweenStart?: string | null;
+  /** @nullable */
+  betweenEnd?: string | null;
+}
+
+export interface EmailParserConfig {
+  id: number;
+  name: string;
+  /** @nullable */
+  description?: string | null;
+  /** @nullable */
+  matchSenderDomain?: string | null;
+  /** @nullable */
+  matchSubjectContains?: string | null;
+  isActive: boolean;
+  rules: EmailParserRule[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EmailParserCreate {
+  name: string;
+  description?: string;
+  matchSenderDomain?: string;
+  matchSubjectContains?: string;
+  isActive?: boolean;
+  rules?: EmailParserRule[];
+}
+
+export interface EmailParserTestInput {
+  rules: EmailParserRule[];
+  emailText: string;
+}
+
+export type EmailParserTestResultExtracted = { [key: string]: string };
+
+export interface EmailParserTestResult {
+  extracted: EmailParserTestResultExtracted;
+}
+
 export type ListOfficesParams = {
   brand?: ListOfficesBrand;
   state?: string;

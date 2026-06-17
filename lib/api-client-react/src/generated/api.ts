@@ -45,6 +45,10 @@ import type {
   DeadLeadRow,
   DeclineAssignmentInput,
   DownloadReportCsvParams,
+  EmailParserConfig,
+  EmailParserCreate,
+  EmailParserTestInput,
+  EmailParserTestResult,
   Fee,
   FeeInput,
   FeePipelineReport,
@@ -11491,4 +11495,509 @@ export const useConvertIntakeToReferral = <
   TContext
 > => {
   return useMutation(getConvertIntakeToReferralMutationOptions(options));
+};
+
+/**
+ * @summary List all email parser configs
+ */
+export const getListEmailParsersUrl = () => {
+  return `/api/email-parsers`;
+};
+
+export const listEmailParsers = async (
+  options?: RequestInit,
+): Promise<EmailParserConfig[]> => {
+  return customFetch<EmailParserConfig[]>(getListEmailParsersUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListEmailParsersQueryKey = () => {
+  return [`/api/email-parsers`] as const;
+};
+
+export const getListEmailParsersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listEmailParsers>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listEmailParsers>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListEmailParsersQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listEmailParsers>>
+  > = ({ signal }) => listEmailParsers({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listEmailParsers>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListEmailParsersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listEmailParsers>>
+>;
+export type ListEmailParsersQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all email parser configs
+ */
+
+export function useListEmailParsers<
+  TData = Awaited<ReturnType<typeof listEmailParsers>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listEmailParsers>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListEmailParsersQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create an email parser config
+ */
+export const getCreateEmailParserUrl = () => {
+  return `/api/email-parsers`;
+};
+
+export const createEmailParser = async (
+  emailParserCreate: EmailParserCreate,
+  options?: RequestInit,
+): Promise<EmailParserConfig> => {
+  return customFetch<EmailParserConfig>(getCreateEmailParserUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(emailParserCreate),
+  });
+};
+
+export const getCreateEmailParserMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createEmailParser>>,
+    TError,
+    { data: BodyType<EmailParserCreate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createEmailParser>>,
+  TError,
+  { data: BodyType<EmailParserCreate> },
+  TContext
+> => {
+  const mutationKey = ["createEmailParser"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createEmailParser>>,
+    { data: BodyType<EmailParserCreate> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createEmailParser(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateEmailParserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createEmailParser>>
+>;
+export type CreateEmailParserMutationBody = BodyType<EmailParserCreate>;
+export type CreateEmailParserMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create an email parser config
+ */
+export const useCreateEmailParser = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createEmailParser>>,
+    TError,
+    { data: BodyType<EmailParserCreate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createEmailParser>>,
+  TError,
+  { data: BodyType<EmailParserCreate> },
+  TContext
+> => {
+  return useMutation(getCreateEmailParserMutationOptions(options));
+};
+
+/**
+ * @summary Test parser rules against sample email text
+ */
+export const getTestEmailParserUrl = () => {
+  return `/api/email-parsers/test`;
+};
+
+export const testEmailParser = async (
+  emailParserTestInput: EmailParserTestInput,
+  options?: RequestInit,
+): Promise<EmailParserTestResult> => {
+  return customFetch<EmailParserTestResult>(getTestEmailParserUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(emailParserTestInput),
+  });
+};
+
+export const getTestEmailParserMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof testEmailParser>>,
+    TError,
+    { data: BodyType<EmailParserTestInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof testEmailParser>>,
+  TError,
+  { data: BodyType<EmailParserTestInput> },
+  TContext
+> => {
+  const mutationKey = ["testEmailParser"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof testEmailParser>>,
+    { data: BodyType<EmailParserTestInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return testEmailParser(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type TestEmailParserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof testEmailParser>>
+>;
+export type TestEmailParserMutationBody = BodyType<EmailParserTestInput>;
+export type TestEmailParserMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Test parser rules against sample email text
+ */
+export const useTestEmailParser = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof testEmailParser>>,
+    TError,
+    { data: BodyType<EmailParserTestInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof testEmailParser>>,
+  TError,
+  { data: BodyType<EmailParserTestInput> },
+  TContext
+> => {
+  return useMutation(getTestEmailParserMutationOptions(options));
+};
+
+/**
+ * @summary Get one email parser config
+ */
+export const getGetEmailParserUrl = (id: number) => {
+  return `/api/email-parsers/${id}`;
+};
+
+export const getEmailParser = async (
+  id: number,
+  options?: RequestInit,
+): Promise<EmailParserConfig> => {
+  return customFetch<EmailParserConfig>(getGetEmailParserUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetEmailParserQueryKey = (id: number) => {
+  return [`/api/email-parsers/${id}`] as const;
+};
+
+export const getGetEmailParserQueryOptions = <
+  TData = Awaited<ReturnType<typeof getEmailParser>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getEmailParser>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetEmailParserQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getEmailParser>>> = ({
+    signal,
+  }) => getEmailParser(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getEmailParser>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetEmailParserQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getEmailParser>>
+>;
+export type GetEmailParserQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get one email parser config
+ */
+
+export function useGetEmailParser<
+  TData = Awaited<ReturnType<typeof getEmailParser>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getEmailParser>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetEmailParserQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update an email parser config
+ */
+export const getUpdateEmailParserUrl = (id: number) => {
+  return `/api/email-parsers/${id}`;
+};
+
+export const updateEmailParser = async (
+  id: number,
+  emailParserCreate: EmailParserCreate,
+  options?: RequestInit,
+): Promise<EmailParserConfig> => {
+  return customFetch<EmailParserConfig>(getUpdateEmailParserUrl(id), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(emailParserCreate),
+  });
+};
+
+export const getUpdateEmailParserMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateEmailParser>>,
+    TError,
+    { id: number; data: BodyType<EmailParserCreate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateEmailParser>>,
+  TError,
+  { id: number; data: BodyType<EmailParserCreate> },
+  TContext
+> => {
+  const mutationKey = ["updateEmailParser"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateEmailParser>>,
+    { id: number; data: BodyType<EmailParserCreate> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateEmailParser(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateEmailParserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateEmailParser>>
+>;
+export type UpdateEmailParserMutationBody = BodyType<EmailParserCreate>;
+export type UpdateEmailParserMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update an email parser config
+ */
+export const useUpdateEmailParser = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateEmailParser>>,
+    TError,
+    { id: number; data: BodyType<EmailParserCreate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateEmailParser>>,
+  TError,
+  { id: number; data: BodyType<EmailParserCreate> },
+  TContext
+> => {
+  return useMutation(getUpdateEmailParserMutationOptions(options));
+};
+
+/**
+ * @summary Delete an email parser config
+ */
+export const getDeleteEmailParserUrl = (id: number) => {
+  return `/api/email-parsers/${id}`;
+};
+
+export const deleteEmailParser = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteEmailParserUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteEmailParserMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteEmailParser>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteEmailParser>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteEmailParser"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteEmailParser>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteEmailParser(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteEmailParserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteEmailParser>>
+>;
+
+export type DeleteEmailParserMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete an email parser config
+ */
+export const useDeleteEmailParser = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteEmailParser>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteEmailParser>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteEmailParserMutationOptions(options));
 };

@@ -47,6 +47,8 @@ tags:
     description: Email intake queue — inbound parsed emails become intake records for admin review
   - name: leads
     description: Lead incubation and qualification pipeline
+  - name: email-parsers
+    description: Email parser configurations for structured lead extraction from inbound emails
 
 paths:
   /healthz:
@@ -2758,6 +2760,109 @@ paths:
               schema:
                 $ref: "#/components/schemas/IntakeConvertResult"
 
+  /email-parsers:
+    get:
+      operationId: listEmailParsers
+      tags: [email-parsers]
+      summary: List all email parser configs
+      responses:
+        "200":
+          description: List of email parser configs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EmailParserConfig"
+    post:
+      operationId: createEmailParser
+      tags: [email-parsers]
+      summary: Create an email parser config
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailParserCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailParserConfig"
+
+  /email-parsers/test:
+    post:
+      operationId: testEmailParser
+      tags: [email-parsers]
+      summary: Test parser rules against sample email text
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailParserTestInput"
+      responses:
+        "200":
+          description: Extracted fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailParserTestResult"
+
+  /email-parsers/{id}:
+    get:
+      operationId: getEmailParser
+      tags: [email-parsers]
+      summary: Get one email parser config
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Email parser config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailParserConfig"
+    put:
+      operationId: updateEmailParser
+      tags: [email-parsers]
+      summary: Update an email parser config
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailParserCreate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailParserConfig"
+    delete:
+      operationId: deleteEmailParser
+      tags: [email-parsers]
+      summary: Delete an email parser config
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
 components:
   schemas:
     # --- Email ---
@@ -5319,3 +5424,90 @@ components:
           type: integer
         intakeId:
           type: integer
+
+    EmailParserRule:
+      type: object
+      required: [id, targetField, extractType]
+      properties:
+        id:
+          type: string
+        targetField:
+          type: string
+          enum: [clientFirstName, clientLastName, clientPhone, clientEmail, comments, referralSource]
+        extractType:
+          type: string
+          enum: [after_label, regex, between]
+        label:
+          type: ["string", "null"]
+        pattern:
+          type: ["string", "null"]
+        betweenStart:
+          type: ["string", "null"]
+        betweenEnd:
+          type: ["string", "null"]
+
+    EmailParserConfig:
+      type: object
+      required: [id, name, isActive, rules, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        matchSenderDomain:
+          type: ["string", "null"]
+        matchSubjectContains:
+          type: ["string", "null"]
+        isActive:
+          type: boolean
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmailParserRule"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    EmailParserCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        matchSenderDomain:
+          type: string
+        matchSubjectContains:
+          type: string
+        isActive:
+          type: boolean
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmailParserRule"
+
+    EmailParserTestInput:
+      type: object
+      required: [rules, emailText]
+      properties:
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmailParserRule"
+        emailText:
+          type: string
+
+    EmailParserTestResult:
+      type: object
+      required: [extracted]
+      properties:
+        extracted:
+          type: object
+          additionalProperties:
+            type: string

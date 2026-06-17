@@ -10,7 +10,9 @@ import {
   contactsTable,
   unmatchedInboundMessagesTable,
   intakeSubmissionsTable,
+  emailParserConfigsTable,
 } from "@workspace/db";
+import { applyParser } from "../lib/emailParser";
 import { requireAdmin } from "../middleware/auth";
 
 const router: IRouter = Router();
@@ -144,17 +146,41 @@ router.post("/webhooks/email-inbound", multipartFields, async (req, res): Promis
 
   // ── leads.tomlinsonbd.com → always intake queue ───────────────────────────────
   if (toDomain === "leads.tomlinsonbd.com" || toDomain === "") {
-    const { firstName, lastName } = parseName(fromRaw);
+    // Find first matching active parser
+    const parsers = await db
+      .select()
+      .from(emailParserConfigsTable)
+      .where(eq(emailParserConfigsTable.isActive, true));
+
+    const matchingParser = parsers.find(p => {
+      const domainMatch = !p.matchSenderDomain ||
+        fromEmail.endsWith(`@${p.matchSenderDomain.toLowerCase()}`);
+      const subjectMatch = !p.matchSubjectContains ||
+        subject.toLowerCase().includes(p.matchSubjectContains.toLowerCase());
+      return domainMatch && subjectMatch;
+    });
+
+    let extracted: Record<string, string> = {};
+    if (matchingParser) {
+      extracted = applyParser(matchingParser.rules, snippet) as Record<string, string>;
+      req.log.info({ parserId: matchingParser.id, extracted }, "Applied email parser");
+    }
+
+    const { firstName: parsedFirst, lastName: parsedLast } = parseName(fromRaw);
     await db.insert(intakeSubmissionsTable).values({
       status: "pending",
-      clientFirstName: firstName,
-      clientLastName: lastName,
-      clientEmail: fromEmail || null,
+      clientFirstName: extracted.clientFirstName ?? parsedFirst,
+      clientLastName: extracted.clientLastName ?? parsedLast,
+      clientEmail: extracted.clientEmail ?? (fromEmail || null),
+      clientPhone: extracted.clientPhone ?? null,
+      referralSource: extracted.referralSource ?? null,
+      comments: extracted.comments ?? null,
       rawEmailFrom: fromRaw,
       rawEmailSubject: subject || null,
       rawEmailBody: snippet,
     });
-    req.log.info({ from: fromEmail }, "Inbound email (leads domain) — created intake submission");
+    req.log.info({ from: fromEmail, parserId: matchingParser?.id ?? null },
+      "Inbound email (leads domain) — created intake submission");
     res.status(200).json({ ok: true });
     return;
   }

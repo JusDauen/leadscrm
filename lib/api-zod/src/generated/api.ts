@@ -4307,3 +4307,203 @@ export const ConvertIntakeToReferralBody = zod.object({
   agentId: zod.number().optional(),
   notes: zod.string().optional(),
 });
+
+/**
+ * @summary List all email parser configs
+ */
+export const ListEmailParsersResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  description: zod.string().nullish(),
+  matchSenderDomain: zod.string().nullish(),
+  matchSubjectContains: zod.string().nullish(),
+  isActive: zod.boolean(),
+  rules: zod.array(
+    zod.object({
+      id: zod.string(),
+      targetField: zod.enum([
+        "clientFirstName",
+        "clientLastName",
+        "clientPhone",
+        "clientEmail",
+        "comments",
+        "referralSource",
+      ]),
+      extractType: zod.enum(["after_label", "regex", "between"]),
+      label: zod.string().nullish(),
+      pattern: zod.string().nullish(),
+      betweenStart: zod.string().nullish(),
+      betweenEnd: zod.string().nullish(),
+    }),
+  ),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+export const ListEmailParsersResponse = zod.array(ListEmailParsersResponseItem);
+
+/**
+ * @summary Create an email parser config
+ */
+export const CreateEmailParserBody = zod.object({
+  name: zod.string(),
+  description: zod.string().optional(),
+  matchSenderDomain: zod.string().optional(),
+  matchSubjectContains: zod.string().optional(),
+  isActive: zod.boolean().optional(),
+  rules: zod
+    .array(
+      zod.object({
+        id: zod.string(),
+        targetField: zod.enum([
+          "clientFirstName",
+          "clientLastName",
+          "clientPhone",
+          "clientEmail",
+          "comments",
+          "referralSource",
+        ]),
+        extractType: zod.enum(["after_label", "regex", "between"]),
+        label: zod.string().nullish(),
+        pattern: zod.string().nullish(),
+        betweenStart: zod.string().nullish(),
+        betweenEnd: zod.string().nullish(),
+      }),
+    )
+    .optional(),
+});
+
+/**
+ * @summary Test parser rules against sample email text
+ */
+export const TestEmailParserBody = zod.object({
+  rules: zod.array(
+    zod.object({
+      id: zod.string(),
+      targetField: zod.enum([
+        "clientFirstName",
+        "clientLastName",
+        "clientPhone",
+        "clientEmail",
+        "comments",
+        "referralSource",
+      ]),
+      extractType: zod.enum(["after_label", "regex", "between"]),
+      label: zod.string().nullish(),
+      pattern: zod.string().nullish(),
+      betweenStart: zod.string().nullish(),
+      betweenEnd: zod.string().nullish(),
+    }),
+  ),
+  emailText: zod.string(),
+});
+
+export const TestEmailParserResponse = zod.object({
+  extracted: zod.record(zod.string(), zod.string()),
+});
+
+/**
+ * @summary Get one email parser config
+ */
+export const GetEmailParserParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetEmailParserResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  description: zod.string().nullish(),
+  matchSenderDomain: zod.string().nullish(),
+  matchSubjectContains: zod.string().nullish(),
+  isActive: zod.boolean(),
+  rules: zod.array(
+    zod.object({
+      id: zod.string(),
+      targetField: zod.enum([
+        "clientFirstName",
+        "clientLastName",
+        "clientPhone",
+        "clientEmail",
+        "comments",
+        "referralSource",
+      ]),
+      extractType: zod.enum(["after_label", "regex", "between"]),
+      label: zod.string().nullish(),
+      pattern: zod.string().nullish(),
+      betweenStart: zod.string().nullish(),
+      betweenEnd: zod.string().nullish(),
+    }),
+  ),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Update an email parser config
+ */
+export const UpdateEmailParserParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateEmailParserBody = zod.object({
+  name: zod.string(),
+  description: zod.string().optional(),
+  matchSenderDomain: zod.string().optional(),
+  matchSubjectContains: zod.string().optional(),
+  isActive: zod.boolean().optional(),
+  rules: zod
+    .array(
+      zod.object({
+        id: zod.string(),
+        targetField: zod.enum([
+          "clientFirstName",
+          "clientLastName",
+          "clientPhone",
+          "clientEmail",
+          "comments",
+          "referralSource",
+        ]),
+        extractType: zod.enum(["after_label", "regex", "between"]),
+        label: zod.string().nullish(),
+        pattern: zod.string().nullish(),
+        betweenStart: zod.string().nullish(),
+        betweenEnd: zod.string().nullish(),
+      }),
+    )
+    .optional(),
+});
+
+export const UpdateEmailParserResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  description: zod.string().nullish(),
+  matchSenderDomain: zod.string().nullish(),
+  matchSubjectContains: zod.string().nullish(),
+  isActive: zod.boolean(),
+  rules: zod.array(
+    zod.object({
+      id: zod.string(),
+      targetField: zod.enum([
+        "clientFirstName",
+        "clientLastName",
+        "clientPhone",
+        "clientEmail",
+        "comments",
+        "referralSource",
+      ]),
+      extractType: zod.enum(["after_label", "regex", "between"]),
+      label: zod.string().nullish(),
+      pattern: zod.string().nullish(),
+      betweenStart: zod.string().nullish(),
+      betweenEnd: zod.string().nullish(),
+    }),
+  ),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete an email parser config
+ */
+export const DeleteEmailParserParams = zod.object({
+  id: zod.coerce.number(),
+});
