@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, desc } from "drizzle-orm";
 import {
   db,
   leadsTable,
@@ -234,6 +234,15 @@ router.get("/webhooks/unmatched", requireAdmin, async (req, res): Promise<void> 
     .from(unmatchedInboundMessagesTable)
     .orderBy(unmatchedInboundMessagesTable.receivedAt);
   res.json(rows);
+});
+
+// ── Dismiss (delete) an unmatched message ────────────────────────────────────
+
+router.delete("/webhooks/unmatched/:id", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(String(req.params.id), 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  await db.delete(unmatchedInboundMessagesTable).where(eq(unmatchedInboundMessagesTable.id, id));
+  res.json({ ok: true });
 });
 
 export default router;
