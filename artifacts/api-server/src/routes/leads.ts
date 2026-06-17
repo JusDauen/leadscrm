@@ -243,6 +243,7 @@ router.post("/leads/:id/send-message", requireAdmin, async (req, res): Promise<v
       subject: subject ?? "(no subject)",
       html: `<p style="font-family:sans-serif;line-height:1.6">${msgBody.replace(/\n/g, "<br>")}</p>`,
     });
+    // Note: leads have no direct agent FK so reply-to falls back to undefined
     if (result.error) {
       req.log.error({ emailError: result.error }, "Failed to send lead message email");
       res.status(500).json({ error: "Failed to send email" }); return;

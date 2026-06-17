@@ -5,6 +5,7 @@ import { db, referralsTable, referralSourcesTable, contactsTable, feesTable, com
 import { requireAdmin } from "../middleware/auth";
 import { getUncachableResendClient } from "../email";
 import { sendSms } from "../sms";
+import { getOfficeForAgent, officeReplyTo } from "../lib/officeContext";
 import {
   CreateReferralBody,
   UpdateReferralBody,
@@ -500,9 +501,12 @@ router.post("/referrals/:id/send-message", requireAdmin, async (req, res): Promi
   if (channel === "email") {
     if (!referral.clientEmail) { res.status(400).json({ error: "No client email on file for this referral" }); return; }
     const { client, fromEmail } = await getUncachableResendClient();
+    const office = referral.agentId ? await getOfficeForAgent(referral.agentId) : null;
+    const replyTo = officeReplyTo(office);
     const result = await client.emails.send({
       from: fromEmail,
       to: [referral.clientEmail],
+      ...(replyTo ? { replyTo } : {}),
       subject: subject ?? "(no subject)",
       html: `<p style="font-family:sans-serif;line-height:1.6">${(msgBody).replace(/\n/g, "<br>")}</p>`,
     });
