@@ -4803,6 +4803,21 @@ components:
                 type: ["string", "null"]
         feeTotal:
           type: ["number", "null"]
+        referralFeePercent:
+          type: ["number", "null"]
+          description: Primary referral fee percentage
+        referralFeePercent2:
+          type: ["number", "null"]
+          description: Second referral fee percentage
+        referralFeePercent3:
+          type: ["number", "null"]
+          description: Third referral fee percentage
+        upchargePercent:
+          type: ["number", "null"]
+          description: Upcharge percentage
+        feePercentTotal:
+          type: ["number", "null"]
+          description: Sum of all referral fee and upcharge percentages
         tenureMonths:
           type: ["integer", "null"]
         alreadyAccepted:

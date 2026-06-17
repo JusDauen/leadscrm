@@ -2985,6 +2985,23 @@ export const GetAcceptanceRequestByTokenResponse = zod.object({
     )
     .optional(),
   feeTotal: zod.number().nullish(),
+  referralFeePercent: zod
+    .number()
+    .nullish()
+    .describe("Primary referral fee percentage"),
+  referralFeePercent2: zod
+    .number()
+    .nullish()
+    .describe("Second referral fee percentage"),
+  referralFeePercent3: zod
+    .number()
+    .nullish()
+    .describe("Third referral fee percentage"),
+  upchargePercent: zod.number().nullish().describe("Upcharge percentage"),
+  feePercentTotal: zod
+    .number()
+    .nullish()
+    .describe("Sum of all referral fee and upcharge percentages"),
   tenureMonths: zod.number().nullish(),
   alreadyAccepted: zod.boolean(),
   createdAt: zod.coerce.date().optional(),

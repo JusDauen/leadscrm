@@ -2130,6 +2130,31 @@ export interface AcceptanceRequestPublic {
   fees?: AcceptanceRequestPublicFeesItem[];
   /** @nullable */
   feeTotal?: number | null;
+  /**
+   * Primary referral fee percentage
+   * @nullable
+   */
+  referralFeePercent?: number | null;
+  /**
+   * Second referral fee percentage
+   * @nullable
+   */
+  referralFeePercent2?: number | null;
+  /**
+   * Third referral fee percentage
+   * @nullable
+   */
+  referralFeePercent3?: number | null;
+  /**
+   * Upcharge percentage
+   * @nullable
+   */
+  upchargePercent?: number | null;
+  /**
+   * Sum of all referral fee and upcharge percentages
+   * @nullable
+   */
+  feePercentTotal?: number | null;
   /** @nullable */
   tenureMonths?: number | null;
   alreadyAccepted: boolean;

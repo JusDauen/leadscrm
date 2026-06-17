@@ -235,6 +235,41 @@ export default function AgentAcceptanceForm() {
             <CardTitle className="text-sm font-semibold">Fee & Agreement Terms</CardTitle>
           </CardHeader>
           <CardContent className="pb-4 space-y-3">
+            {/* Percentage breakdown — shown when at least one percent is set */}
+            {request.feePercentTotal != null && request.feePercentTotal > 0 && (
+              <div className="rounded-lg bg-blue-50 border border-blue-200 px-4 py-3 text-sm">
+                <p className="text-xs font-semibold text-blue-700 uppercase tracking-wider mb-2">Total Referral Fee</p>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  {request.referralFeePercent != null && request.referralFeePercent > 0 && (
+                    <span className="inline-flex items-center gap-1 font-medium text-blue-900">
+                      <DollarSign className="w-3.5 h-3.5" />
+                      Referral fee: {request.referralFeePercent}%
+                    </span>
+                  )}
+                  {request.referralFeePercent2 != null && request.referralFeePercent2 > 0 && (
+                    <>
+                      <span className="text-blue-400">+</span>
+                      <span className="font-medium text-blue-900">{request.referralFeePercent2}%</span>
+                    </>
+                  )}
+                  {request.referralFeePercent3 != null && request.referralFeePercent3 > 0 && (
+                    <>
+                      <span className="text-blue-400">+</span>
+                      <span className="font-medium text-blue-900">{request.referralFeePercent3}%</span>
+                    </>
+                  )}
+                  {request.upchargePercent != null && request.upchargePercent > 0 && (
+                    <>
+                      <span className="text-blue-400">+</span>
+                      <span className="font-medium text-blue-900">upcharge: {request.upchargePercent}%</span>
+                    </>
+                  )}
+                  <span className="text-blue-400">=</span>
+                  <span className="text-lg font-bold text-blue-900">{request.feePercentTotal}%</span>
+                </div>
+              </div>
+            )}
+
             {(request.fees && request.fees.length > 0) ? (
               <div className="rounded-lg border border-border overflow-hidden">
                 <table className="w-full text-sm">

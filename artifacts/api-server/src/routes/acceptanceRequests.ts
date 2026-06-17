@@ -193,6 +193,14 @@ router.get("/acceptance-requests/:token", async (req, res): Promise<void> => {
   }));
   const feeTotal = feesFormatted.reduce((sum, f) => sum + f.amount, 0) || null;
 
+  const referralFeePercent = primaryFee?.referralFeePercent ? parseFloat(primaryFee.referralFeePercent) : null;
+  const referralFeePercent2 = primaryFee?.referralFeePercent2 ? parseFloat(primaryFee.referralFeePercent2) : null;
+  const referralFeePercent3 = primaryFee?.referralFeePercent3 ? parseFloat(primaryFee.referralFeePercent3) : null;
+  const upchargePercent = primaryFee?.upchargePercent ? parseFloat(primaryFee.upchargePercent) : null;
+  const feePercentTotal = [referralFeePercent, referralFeePercent2, referralFeePercent3, upchargePercent]
+    .filter((p): p is number => p !== null && p > 0)
+    .reduce((sum, p) => sum + p, 0) || null;
+
   const clientName = referral
     ? [referral.clientFirstName, referral.clientLastName].filter(Boolean).join(" ") || null
     : null;
@@ -220,6 +228,11 @@ router.get("/acceptance-requests/:token", async (req, res): Promise<void> => {
     feeType: primaryFee?.type ?? null,
     fees: feesFormatted,
     feeTotal,
+    referralFeePercent,
+    referralFeePercent2,
+    referralFeePercent3,
+    upchargePercent,
+    feePercentTotal,
     tenureMonths: referral?.tenureMonths ?? 24,
     alreadyAccepted: referralAlreadyAccepted,
     createdAt: request.createdAt,
