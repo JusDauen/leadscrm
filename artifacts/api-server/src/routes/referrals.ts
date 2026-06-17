@@ -375,15 +375,27 @@ router.post("/referrals/:id/close", requireAdmin, async (req, res): Promise<void
     return;
   }
 
-  const { salePrice, grossCommissionPercent, transactionCommissionPercent, referralFeePercent, payableTo, payToAddress, advanceStage, confirmRecalculate } = parsed.data;
+  const {
+    salePrice, grossCommissionPercent, transactionCommissionPercent,
+    referralFeePercent, payableTo, payToAddress,
+    referralFeePercent2, payableTo2, payToAddress2,
+    upchargePercent,
+    advanceStage, confirmRecalculate,
+  } = parsed.data;
 
-  // Formula: grossAmt = salePrice × grossCommPct/100
-  //          transCommAmt = salePrice × transCommPct/100
-  //          fee = transCommAmt × refFeePct/100
-  //          AGCI = transCommAmt − fee
+  // Formula:
+  //   transCommAmt = salePrice × transCommPct/100
+  //   fee1 = transCommAmt × refFeePct/100
+  //   fee2 = transCommAmt × refFeePct2/100  (if provided)
+  //   upcharge = transCommAmt × upchargePct/100  (if provided)
+  //   AGCI = transCommAmt − fee1 − fee2 − upcharge
   const transCommAmt = (salePrice * transactionCommissionPercent) / 100;
   const feeAmt = (transCommAmt * referralFeePercent) / 100;
-  const agciAmt = transCommAmt - feeAmt;
+  const fee2Amt = (referralFeePercent2 != null && referralFeePercent2 > 0)
+    ? (transCommAmt * referralFeePercent2) / 100 : 0;
+  const upchargeAmt = (upchargePercent != null && upchargePercent > 0)
+    ? (transCommAmt * upchargePercent) / 100 : 0;
+  const agciAmt = transCommAmt - feeAmt - fee2Amt - upchargeAmt;
 
   const feeData = {
     salePrice: String(salePrice),
@@ -393,6 +405,12 @@ router.post("/referrals/:id/close", requireAdmin, async (req, res): Promise<void
     amount: String(feeAmt.toFixed(2)),
     payableTo,
     payToAddress: payToAddress ?? null,
+    referralFeePercent2: referralFeePercent2 != null ? String(referralFeePercent2) : null,
+    amount2: fee2Amt > 0 ? String(fee2Amt.toFixed(2)) : null,
+    payableTo2: payableTo2 ?? null,
+    payToAddress2: payToAddress2 ?? null,
+    upchargePercent: upchargePercent != null ? String(upchargePercent) : null,
+    upchargeAmount: upchargeAmt > 0 ? String(upchargeAmt.toFixed(2)) : null,
     companyAmount: String(agciAmt.toFixed(2)),
     type: "referral_fee" as const,
     status: "pending" as const,
@@ -446,6 +464,8 @@ router.post("/referrals/:id/close", requireAdmin, async (req, res): Promise<void
     referralFeePercent2: fee.referralFeePercent2 != null ? parseFloat(fee.referralFeePercent2) : null,
     amount3: fee.amount3 != null ? parseFloat(fee.amount3) : null,
     referralFeePercent3: fee.referralFeePercent3 != null ? parseFloat(fee.referralFeePercent3) : null,
+    upchargePercent: fee.upchargePercent != null ? parseFloat(fee.upchargePercent) : null,
+    upchargeAmount: fee.upchargeAmount != null ? parseFloat(fee.upchargeAmount) : null,
     companyAmount: fee.companyAmount != null ? parseFloat(fee.companyAmount) : null,
     payToAddress: fee.payToAddress,
     payToAddress2: fee.payToAddress2,

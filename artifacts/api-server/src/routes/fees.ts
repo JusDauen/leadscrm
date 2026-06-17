@@ -28,6 +28,8 @@ function serializeFee(f: typeof feesTable.$inferSelect, referralTitle: string | 
     referralFeePercent2: f.referralFeePercent2 != null ? parseFloat(f.referralFeePercent2) : null,
     amount3: f.amount3 != null ? parseFloat(f.amount3) : null,
     referralFeePercent3: f.referralFeePercent3 != null ? parseFloat(f.referralFeePercent3) : null,
+    upchargePercent: f.upchargePercent != null ? parseFloat(f.upchargePercent) : null,
+    upchargeAmount: f.upchargeAmount != null ? parseFloat(f.upchargeAmount) : null,
     companyAmount: f.companyAmount != null ? parseFloat(f.companyAmount) : null,
     payToAddress: f.payToAddress,
     payToAddress2: f.payToAddress2,
@@ -43,6 +45,7 @@ function toDbValues(data: Record<string, unknown>): Record<string, unknown> {
     "referralFeePercent", "companyAmount",
     "amount2", "referralFeePercent2",
     "amount3", "referralFeePercent3",
+    "upchargePercent", "upchargeAmount",
   ];
   for (const field of numericFields) {
     if (field in out && out[field] != null) out[field] = String(out[field]);

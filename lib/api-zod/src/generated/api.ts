@@ -1584,9 +1584,32 @@ export const CloseReferralBody = zod.object({
     ),
   referralFeePercent: zod
     .number()
-    .describe("Referral fee % of transaction commission"),
-  payableTo: zod.string().describe("Name written on the referral fee check"),
-  payToAddress: zod.string().nullish().describe("Pay-to address for the check"),
+    .describe("Referral fee % of transaction commission (Fee 1)"),
+  payableTo: zod.string().describe("Name written on the referral fee 1 check"),
+  payToAddress: zod
+    .string()
+    .nullish()
+    .describe("Pay-to address for fee 1 check"),
+  referralFeePercent2: zod
+    .number()
+    .optional()
+    .describe(
+      "Second referral fee % of transaction commission (optional — second referral source)",
+    ),
+  payableTo2: zod
+    .string()
+    .nullish()
+    .describe("Name written on the referral fee 2 check"),
+  payToAddress2: zod
+    .string()
+    .nullish()
+    .describe("Pay-to address for fee 2 check"),
+  upchargePercent: zod
+    .number()
+    .optional()
+    .describe(
+      "Upcharge % of transaction commission paid to the department out of the agent's commission",
+    ),
   advanceStage: zod
     .boolean()
     .optional()
@@ -1626,10 +1649,18 @@ export const CloseReferralResponse = zod.object({
   amount3: zod.number().nullish(),
   payableTo3: zod.string().nullish(),
   payToAddress3: zod.string().nullish(),
+  upchargePercent: zod
+    .number()
+    .nullish()
+    .describe("Upcharge % of transaction commission paid to the department"),
+  upchargeAmount: zod
+    .number()
+    .nullish()
+    .describe("Calculated dollar amount of the upcharge"),
   companyAmount: zod
     .number()
     .nullish()
-    .describe("AGCI — company amount after referral fees"),
+    .describe("AGCI — company amount after referral fees and upcharge"),
   purpose: zod.string().nullish(),
   referralTitle: zod.string().nullish(),
   createdAt: zod.coerce.date(),
@@ -2063,10 +2094,18 @@ export const ListFeesResponseItem = zod.object({
   amount3: zod.number().nullish(),
   payableTo3: zod.string().nullish(),
   payToAddress3: zod.string().nullish(),
+  upchargePercent: zod
+    .number()
+    .nullish()
+    .describe("Upcharge % of transaction commission paid to the department"),
+  upchargeAmount: zod
+    .number()
+    .nullish()
+    .describe("Calculated dollar amount of the upcharge"),
   companyAmount: zod
     .number()
     .nullish()
-    .describe("AGCI — company amount after referral fees"),
+    .describe("AGCI — company amount after referral fees and upcharge"),
   purpose: zod.string().nullish(),
   referralTitle: zod.string().nullish(),
   createdAt: zod.coerce.date(),
@@ -2135,10 +2174,18 @@ export const GetFeeResponse = zod.object({
   amount3: zod.number().nullish(),
   payableTo3: zod.string().nullish(),
   payToAddress3: zod.string().nullish(),
+  upchargePercent: zod
+    .number()
+    .nullish()
+    .describe("Upcharge % of transaction commission paid to the department"),
+  upchargeAmount: zod
+    .number()
+    .nullish()
+    .describe("Calculated dollar amount of the upcharge"),
   companyAmount: zod
     .number()
     .nullish()
-    .describe("AGCI — company amount after referral fees"),
+    .describe("AGCI — company amount after referral fees and upcharge"),
   purpose: zod.string().nullish(),
   referralTitle: zod.string().nullish(),
   createdAt: zod.coerce.date(),
@@ -2202,10 +2249,18 @@ export const UpdateFeeResponse = zod.object({
   amount3: zod.number().nullish(),
   payableTo3: zod.string().nullish(),
   payToAddress3: zod.string().nullish(),
+  upchargePercent: zod
+    .number()
+    .nullish()
+    .describe("Upcharge % of transaction commission paid to the department"),
+  upchargeAmount: zod
+    .number()
+    .nullish()
+    .describe("Calculated dollar amount of the upcharge"),
   companyAmount: zod
     .number()
     .nullish()
-    .describe("AGCI — company amount after referral fees"),
+    .describe("AGCI — company amount after referral fees and upcharge"),
   purpose: zod.string().nullish(),
   referralTitle: zod.string().nullish(),
   createdAt: zod.coerce.date(),

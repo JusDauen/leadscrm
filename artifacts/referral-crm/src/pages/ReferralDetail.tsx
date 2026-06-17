@@ -176,6 +176,10 @@ const closingDetailsSchema = z.object({
   referralFeePercent: z.coerce.number().min(0).max(100),
   payableTo: z.string().min(1, "Required"),
   payToAddress: z.string().optional().nullable(),
+  referralFeePercent2: z.coerce.number().min(0).max(100).optional().nullable(),
+  payableTo2: z.string().optional().nullable(),
+  payToAddress2: z.string().optional().nullable(),
+  upchargePercent: z.coerce.number().min(0).max(100).optional().nullable(),
   advanceStage: z.boolean().default(false),
 });
 type ClosingDetailsData = z.infer<typeof closingDetailsSchema>;
@@ -470,16 +474,25 @@ export default function ReferralDetail() {
       referralFeePercent: 0,
       payableTo: "",
       payToAddress: "",
+      referralFeePercent2: null,
+      payableTo2: "",
+      payToAddress2: "",
+      upchargePercent: null,
       advanceStage: false,
     },
   });
-  const [wSalePrice, wGrossPct, wTransPct, wRefPct] = closingDetailsForm.watch([
+  const [wSalePrice, wGrossPct, wTransPct, wRefPct, wRefPct2, wUpchargePct] = closingDetailsForm.watch([
     "salePrice", "grossCommissionPercent", "transactionCommissionPercent", "referralFeePercent",
+    "referralFeePercent2", "upchargePercent",
   ]);
   const closingGrossAmt = wSalePrice && wGrossPct ? (wSalePrice * wGrossPct) / 100 : null;
   const closingTransAmt = wSalePrice && wTransPct ? (wSalePrice * wTransPct) / 100 : null;
   const closingRefAmt = closingTransAmt != null && wRefPct ? (closingTransAmt * wRefPct) / 100 : null;
-  const closingAgci = closingTransAmt != null && closingRefAmt != null ? closingTransAmt - closingRefAmt : null;
+  const closingRefAmt2 = closingTransAmt != null && wRefPct2 ? (closingTransAmt * wRefPct2) / 100 : null;
+  const closingUpchargeAmt = closingTransAmt != null && wUpchargePct ? (closingTransAmt * wUpchargePct) / 100 : null;
+  const closingAgci = closingTransAmt != null && closingRefAmt != null
+    ? closingTransAmt - closingRefAmt - (closingRefAmt2 ?? 0) - (closingUpchargeAmt ?? 0)
+    : null;
 
   const clientInfoForm = useForm<ClientInfoData>({
     resolver: zodResolver(clientInfoSchema),
@@ -836,6 +849,10 @@ export default function ReferralDetail() {
       referralFeePercent: primaryFee?.referralFeePercent ?? referral.feePercent ?? 0,
       payableTo: primaryFee?.payableTo ?? referral.referralSourceName ?? "",
       payToAddress: primaryFee?.payToAddress ?? "",
+      referralFeePercent2: primaryFee?.referralFeePercent2 ?? null,
+      payableTo2: primaryFee?.payableTo2 ?? "",
+      payToAddress2: primaryFee?.payToAddress2 ?? "",
+      upchargePercent: primaryFee?.upchargePercent ?? null,
       advanceStage: false,
     });
     setClosingDetailsOpen(true);
@@ -849,6 +866,10 @@ export default function ReferralDetail() {
       referralFeePercent: data.referralFeePercent,
       payableTo: data.payableTo,
       payToAddress: data.payToAddress || null,
+      referralFeePercent2: data.referralFeePercent2 ?? undefined,
+      payableTo2: data.payableTo2 || null,
+      payToAddress2: data.payToAddress2 || null,
+      upchargePercent: data.upchargePercent ?? undefined,
       advanceStage: data.advanceStage,
       confirmRecalculate: confirm || undefined,
     }}, {
@@ -1618,8 +1639,11 @@ export default function ReferralDetail() {
           ? (primaryFee.salePrice! * primaryFee.transactionCommissionPercent) / 100 : null;
         const feeAmt = transAmt != null && primaryFee?.referralFeePercent != null
           ? (transAmt * primaryFee.referralFeePercent) / 100 : null;
-        const agciAmt = transAmt != null
-          ? transAmt - (primaryFee?.amount ?? 0) : null;
+        const fee2Amt = transAmt != null && primaryFee?.referralFeePercent2 != null
+          ? (transAmt * primaryFee.referralFeePercent2) / 100 : null;
+        const upchargeDisplayAmt = transAmt != null && primaryFee?.upchargePercent != null
+          ? (transAmt * primaryFee.upchargePercent) / 100 : null;
+        const agciAmt = primaryFee?.companyAmount != null ? primaryFee.companyAmount : null;
         const agreedFeeRate = referral.feePercent;
 
         return (
@@ -1748,11 +1772,11 @@ export default function ReferralDetail() {
                           </div>
                         </div>
 
-                        {/* Referral fee row — highlighted as the payout line */}
+                        {/* Referral Fee 1 row */}
                         <div className="border-t border-border bg-primary/5 grid grid-cols-3 divide-x divide-border text-sm">
                           <div className="px-3 py-2.5 col-span-1">
                             <p className="text-xs text-muted-foreground">
-                              Referral Fee
+                              Referral Fee 1
                               {agreedFeeRate != null && primaryFee?.referralFeePercent != null && Number(agreedFeeRate) === primaryFee.referralFeePercent && (
                                 <span className="ml-1 text-primary/70">(agreed rate)</span>
                               )}
@@ -1763,13 +1787,41 @@ export default function ReferralDetail() {
                               : <p className="text-sm font-bold text-primary">{fmt(primaryFee!.amount)}</p>}
                             <p className="text-xs text-muted-foreground mt-0.5">to {primaryFee!.payableTo}</p>
                           </div>
-                          <div className="px-3 py-2.5 col-span-2 flex items-center">
-                            <div>
-                              <p className="text-xs text-muted-foreground">AGCI (Company Remainder)</p>
-                              <p className="font-semibold text-foreground">
-                                {agciAmt != null ? fmt(agciAmt) : (primaryFee?.companyAmount != null ? fmt(primaryFee.companyAmount) : "—")}
-                              </p>
+                          <div className="px-3 py-2.5 col-span-2" />
+                        </div>
+
+                        {/* Referral Fee 2 row — only shown when a second referral source exists */}
+                        {primaryFee?.referralFeePercent2 != null && (
+                          <div className="border-t border-border bg-primary/5 grid grid-cols-3 divide-x divide-border text-sm">
+                            <div className="px-3 py-2.5 col-span-1">
+                              <p className="text-xs text-muted-foreground">Referral Fee 2</p>
+                              <p className="font-bold text-primary">{fmtPct(primaryFee.referralFeePercent2)}</p>
+                              {fee2Amt != null && <p className="text-sm font-bold text-primary">= {fmt(fee2Amt)}</p>}
+                              {primaryFee.payableTo2 && <p className="text-xs text-muted-foreground mt-0.5">to {primaryFee.payableTo2}</p>}
                             </div>
+                            <div className="px-3 py-2.5 col-span-2" />
+                          </div>
+                        )}
+
+                        {/* Upcharge row — only shown when upcharge % is set */}
+                        {primaryFee?.upchargePercent != null && (
+                          <div className="border-t border-border bg-amber-50/50 grid grid-cols-3 divide-x divide-border text-sm">
+                            <div className="px-3 py-2.5 col-span-1">
+                              <p className="text-xs text-muted-foreground">Upcharge</p>
+                              <p className="font-bold text-amber-700">{fmtPct(primaryFee.upchargePercent)}</p>
+                              {upchargeDisplayAmt != null && <p className="text-sm font-bold text-amber-700">= {fmt(upchargeDisplayAmt)}</p>}
+                            </div>
+                            <div className="px-3 py-2.5 col-span-2" />
+                          </div>
+                        )}
+
+                        {/* AGCI row */}
+                        <div className="border-t border-border bg-green-50/50 grid grid-cols-3 divide-x divide-border text-sm">
+                          <div className="px-3 py-2.5 col-span-3">
+                            <p className="text-xs text-muted-foreground">AGCI (Company Remainder)</p>
+                            <p className="font-semibold text-foreground text-base">
+                              {agciAmt != null ? fmt(agciAmt) : "—"}
+                            </p>
                           </div>
                         </div>
                       </div>
@@ -2813,17 +2865,19 @@ export default function ReferralDetail() {
                   </div>
                 </div>
 
+                {/* Referral Fee 1 */}
                 <div className="rounded border border-primary/20 bg-primary/5 p-3 space-y-2">
+                  <p className="text-xs font-semibold text-foreground uppercase tracking-wider">Referral Fee 1</p>
                   {referral.feePercent != null && (
                     <p className="text-xs text-primary/80 font-medium flex items-center gap-1">
-                      <span>Agreed referral fee rate:</span>
+                      <span>Agreed rate:</span>
                       <strong>{referral.feePercent}%</strong>
                       <span className="text-muted-foreground font-normal">— pre-filled below</span>
                     </p>
                   )}
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="text-xs font-medium text-foreground">Referral Fee % *</label>
+                      <label className="text-xs font-medium text-foreground">Fee % *</label>
                       <Input type="number" step="0.001" min="0" max="100" className="mt-0.5 h-8 text-xs"
                         {...closingDetailsForm.register("referralFeePercent", { valueAsNumber: true })} />
                       {closingRefAmt != null && (
@@ -2831,30 +2885,68 @@ export default function ReferralDetail() {
                       )}
                     </div>
                     <div>
-                      <label className="text-xs font-medium text-foreground">AGCI (calculated)</label>
-                      <div className="mt-0.5 h-8 flex items-center px-2 rounded border border-border bg-muted text-xs font-bold">
-                        {closingAgci != null ? fmt(closingAgci) : "—"}
+                      <label className="text-xs font-medium text-foreground">Written To *</label>
+                      <Input className="mt-0.5 h-8 text-xs" placeholder="Payee name"
+                        {...closingDetailsForm.register("payableTo")} />
+                      {closingDetailsForm.formState.errors.payableTo && (
+                        <p className="text-xs text-destructive mt-0.5">{closingDetailsForm.formState.errors.payableTo.message}</p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-foreground">Pay To Address</label>
+                      <Input className="mt-0.5 h-8 text-xs" placeholder="123 Main St"
+                        {...closingDetailsForm.register("payToAddress")} />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Referral Fee 2 */}
+                <div className="rounded border border-border bg-muted/30 p-3 space-y-2">
+                  <p className="text-xs font-semibold text-foreground uppercase tracking-wider">Referral Fee 2 <span className="normal-case font-normal text-muted-foreground">(optional — second source)</span></p>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="text-xs text-muted-foreground">Fee %</label>
+                      <Input type="number" step="0.001" min="0" max="100" className="mt-0.5 h-8 text-xs"
+                        {...closingDetailsForm.register("referralFeePercent2", { valueAsNumber: true })} />
+                      {closingRefAmt2 != null && (
+                        <p className="text-xs font-semibold text-muted-foreground mt-0.5">= {fmt(closingRefAmt2)}</p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground">Written To</label>
+                      <Input className="mt-0.5 h-8 text-xs" placeholder="Payee name"
+                        {...closingDetailsForm.register("payableTo2")} />
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground">Pay To Address</label>
+                      <Input className="mt-0.5 h-8 text-xs" placeholder="123 Main St"
+                        {...closingDetailsForm.register("payToAddress2")} />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Upcharge */}
+                <div className="rounded border border-amber-200 bg-amber-50/50 p-3 space-y-2">
+                  <p className="text-xs font-semibold text-foreground uppercase tracking-wider">Upcharge % <span className="normal-case font-normal text-muted-foreground">(optional — extra % of trans. commission to department)</span></p>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="text-xs text-muted-foreground">Upcharge %</label>
+                      <Input type="number" step="0.001" min="0" max="100" className="mt-0.5 h-8 text-xs"
+                        {...closingDetailsForm.register("upchargePercent", { valueAsNumber: true })} />
+                      {closingUpchargeAmt != null && (
+                        <p className="text-xs font-semibold text-amber-700 mt-0.5">= {fmt(closingUpchargeAmt)}</p>
+                      )}
+                    </div>
+                    <div className="col-span-2 flex items-end">
+                      <div>
+                        <label className="text-xs text-muted-foreground">AGCI (net to company)</label>
+                        <div className="mt-0.5 h-8 flex items-center px-2 rounded border border-border bg-muted text-xs font-bold">
+                          {closingAgci != null ? fmt(closingAgci) : "—"}
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            </div>
-
-            {/* Payable To */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs font-medium text-muted-foreground">Written To (Payee) *</label>
-                <Input className="mt-1 h-9" placeholder="Payee name"
-                  {...closingDetailsForm.register("payableTo")} />
-                {closingDetailsForm.formState.errors.payableTo && (
-                  <p className="text-xs text-destructive mt-0.5">{closingDetailsForm.formState.errors.payableTo.message}</p>
-                )}
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground">Pay To Address</label>
-                <Input className="mt-1 h-9" placeholder="123 Main St, City, ST"
-                  {...closingDetailsForm.register("payToAddress")} />
               </div>
             </div>
 

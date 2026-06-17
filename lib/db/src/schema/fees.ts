@@ -33,7 +33,10 @@ export const feesTable = pgTable("fees", {
   amount3: numeric("amount_3", { precision: 12, scale: 2 }),
   payableTo3: text("payable_to_3"),
   payToAddress3: text("pay_to_address_3"),
-  // AGCI = TransComm - fee1 - fee2 - fee3
+  // Upcharge = extra % of trans commission paid to the department
+  upchargePercent: numeric("upcharge_percent", { precision: 6, scale: 3 }),
+  upchargeAmount: numeric("upcharge_amount", { precision: 12, scale: 2 }),
+  // AGCI = TransComm - fee1 - fee2 - fee3 - upcharge
   companyAmount: numeric("company_amount", { precision: 12, scale: 2 }),
   purpose: text("purpose"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

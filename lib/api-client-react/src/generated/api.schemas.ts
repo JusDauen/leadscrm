@@ -1260,7 +1260,17 @@ export interface Fee {
   /** @nullable */
   payToAddress3?: string | null;
   /**
-   * AGCI — company amount after referral fees
+   * Upcharge % of transaction commission paid to the department
+   * @nullable
+   */
+  upchargePercent?: number | null;
+  /**
+   * Calculated dollar amount of the upcharge
+   * @nullable
+   */
+  upchargeAmount?: number | null;
+  /**
+   * AGCI — company amount after referral fees and upcharge
    * @nullable
    */
   companyAmount?: number | null;
@@ -1388,15 +1398,29 @@ export interface ClosingDetailsInput {
   grossCommissionPercent: number;
   /** Transaction commission % of sale price (the share flowing through this referral) */
   transactionCommissionPercent: number;
-  /** Referral fee % of transaction commission */
+  /** Referral fee % of transaction commission (Fee 1) */
   referralFeePercent: number;
-  /** Name written on the referral fee check */
+  /** Name written on the referral fee 1 check */
   payableTo: string;
   /**
-   * Pay-to address for the check
+   * Pay-to address for fee 1 check
    * @nullable
    */
   payToAddress?: string | null;
+  /** Second referral fee % of transaction commission (optional — second referral source) */
+  referralFeePercent2?: number;
+  /**
+   * Name written on the referral fee 2 check
+   * @nullable
+   */
+  payableTo2?: string | null;
+  /**
+   * Pay-to address for fee 2 check
+   * @nullable
+   */
+  payToAddress2?: string | null;
+  /** Upcharge % of transaction commission paid to the department out of the agent's commission */
+  upchargePercent?: number;
   /** If true, advances the referral stage to "closed won" and marks status "closed" */
   advanceStage?: boolean;
   /** Must be true if a non-zero fee already exists; omitting it when a fee exists returns 409 so the UI can prompt for confirmation */

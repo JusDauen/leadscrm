@@ -52,7 +52,17 @@ export interface Fee {
   /** @nullable */
   payToAddress3?: string | null;
   /**
-   * AGCI — company amount after referral fees
+   * Upcharge % of transaction commission paid to the department
+   * @nullable
+   */
+  upchargePercent?: number | null;
+  /**
+   * Calculated dollar amount of the upcharge
+   * @nullable
+   */
+  upchargeAmount?: number | null;
+  /**
+   * AGCI — company amount after referral fees and upcharge
    * @nullable
    */
   companyAmount?: number | null;

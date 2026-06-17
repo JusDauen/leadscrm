@@ -3758,9 +3758,15 @@ components:
           type: ["string", "null"]
         payToAddress3:
           type: ["string", "null"]
+        upchargePercent:
+          type: ["number", "null"]
+          description: Upcharge % of transaction commission paid to the department
+        upchargeAmount:
+          type: ["number", "null"]
+          description: Calculated dollar amount of the upcharge
         companyAmount:
           type: ["number", "null"]
-          description: AGCI — company amount after referral fees
+          description: AGCI — company amount after referral fees and upcharge
         purpose:
           type: ["string", "null"]
         referralTitle:
@@ -3891,13 +3897,25 @@ components:
           description: Transaction commission % of sale price (the share flowing through this referral)
         referralFeePercent:
           type: number
-          description: Referral fee % of transaction commission
+          description: Referral fee % of transaction commission (Fee 1)
         payableTo:
           type: string
-          description: Name written on the referral fee check
+          description: Name written on the referral fee 1 check
         payToAddress:
           type: ["string", "null"]
-          description: Pay-to address for the check
+          description: Pay-to address for fee 1 check
+        referralFeePercent2:
+          type: number
+          description: Second referral fee % of transaction commission (optional — second referral source)
+        payableTo2:
+          type: ["string", "null"]
+          description: Name written on the referral fee 2 check
+        payToAddress2:
+          type: ["string", "null"]
+          description: Pay-to address for fee 2 check
+        upchargePercent:
+          type: number
+          description: Upcharge % of transaction commission paid to the department out of the agent's commission
         advanceStage:
           type: boolean
           description: If true, advances the referral stage to "closed won" and marks status "closed"
