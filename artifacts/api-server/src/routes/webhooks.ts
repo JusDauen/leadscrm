@@ -47,37 +47,37 @@ function parseName(raw: string): { firstName: string | null; lastName: string | 
 }
 
 // ── Inbound SMS (Twilio webhook) ──────────────────────────────────────────────
-// All messages go to the processing queue first — staff reviews before routing.
+// Matched leads/referrals are logged directly. Unrecognised numbers go to queue.
 
 router.post("/webhooks/twilio-inbound", async (req, res): Promise<void> => {
   const from: string = (req.body?.From as string) ?? "";
   const body: string = (req.body?.Body as string) ?? "";
 
   if (!from || !body.trim()) {
-    res.status(200).send("<Response/>");
-    return;
-  }
-
-  const normalizedFrom = normalizePhone(from);
-  req.log.info({ from, normalizedFrom }, "Inbound SMS received — queuing for review");
-
-  const leads = await db.select().from(leadsTable);
-  const matchedLead = leads.find(l => l.phone && normalizePhone(l.phone) === normalizedFrom);
-
-  if (matchedLead) {
-    await db.insert(unmatchedInboundMessagesTable).values({
-      channel: "sms",
-      sender: from,
-      body: body.trim(),
-      matchType: "client_lead",
-      suggestedLeadId: matchedLead.id,
-      status: "pending",
-    });
-    req.log.info({ leadId: matchedLead.id }, "Inbound SMS queued — matched to lead");
     res.status(200).type("text/xml").send("<Response/>");
     return;
   }
 
+  const normalizedFrom = normalizePhone(from);
+  req.log.info({ from, normalizedFrom }, "Inbound SMS received");
+
+  // ── Match against leads ────────────────────────────────────────────────────
+  const leads = await db.select().from(leadsTable);
+  const matchedLead = leads.find(l => l.phone && normalizePhone(l.phone) === normalizedFrom);
+
+  if (matchedLead) {
+    await db.insert(leadActivitiesTable).values({
+      leadId: matchedLead.id,
+      type: "note",
+      content: `Inbound SMS: ${body.trim()}`,
+      createdBy: "client",
+    });
+    req.log.info({ leadId: matchedLead.id }, "Inbound SMS logged to lead");
+    res.status(200).type("text/xml").send("<Response/>");
+    return;
+  }
+
+  // ── Match against referrals ────────────────────────────────────────────────
   const referrals = await db.select().from(referralsTable);
   const matchedReferral = referrals.find(r => r.clientPhone && normalizePhone(r.clientPhone) === normalizedFrom);
 
@@ -95,6 +95,7 @@ router.post("/webhooks/twilio-inbound", async (req, res): Promise<void> => {
     return;
   }
 
+  // ── No match — send to review queue ───────────────────────────────────────
   await db.insert(unmatchedInboundMessagesTable).values({
     channel: "sms",
     sender: from,
