@@ -1802,6 +1802,9 @@ export const GetUpdateRequestByTokenResponse = zod.object({
       referralTitle: zod.string().nullish(),
       contactId: zod.number().nullish(),
       contactName: zod.string().nullish(),
+      leadId: zod.number().nullish(),
+      leadName: zod.string().nullish(),
+      startDate: zod.coerce.date().nullish(),
       steps: zod.array(
         zod.object({
           id: zod.number(),
@@ -1824,6 +1827,23 @@ export const GetUpdateRequestByTokenResponse = zod.object({
             .describe(
               "Pipeline stage this step is associated with; null means the step applies to all stages",
             ),
+          channel: zod
+            .string()
+            .nullish()
+            .describe(
+              "Communication channel (Phone, Text, Email, System, etc.)",
+            ),
+          phase: zod
+            .string()
+            .nullish()
+            .describe("Cadence phase label (e.g. Phase 1 - Speed to Lead)"),
+          dayOffset: zod
+            .number()
+            .describe("Days from plan start date this step is scheduled"),
+          touchNumber: zod
+            .number()
+            .nullish()
+            .describe("Sequential touch number within the cadence"),
           dueDate: zod.coerce.date().nullish(),
           scheduledSendDate: zod.coerce.date().nullish(),
           emailSentAt: zod.coerce.date().nullish(),
@@ -1832,6 +1852,10 @@ export const GetUpdateRequestByTokenResponse = zod.object({
             .number()
             .nullish()
             .describe("Contact id of whoever completed this step"),
+          completedByName: zod
+            .string()
+            .nullish()
+            .describe("Resolved name of the person who completed this step"),
           completionNote: zod.string().nullish(),
           createdAt: zod.coerce.date(),
           updatedAt: zod.coerce.date(),
@@ -1927,6 +1951,9 @@ export const GetLiveUpdateContextResponse = zod.object({
       referralTitle: zod.string().nullish(),
       contactId: zod.number().nullish(),
       contactName: zod.string().nullish(),
+      leadId: zod.number().nullish(),
+      leadName: zod.string().nullish(),
+      startDate: zod.coerce.date().nullish(),
       steps: zod.array(
         zod.object({
           id: zod.number(),
@@ -1949,6 +1976,23 @@ export const GetLiveUpdateContextResponse = zod.object({
             .describe(
               "Pipeline stage this step is associated with; null means the step applies to all stages",
             ),
+          channel: zod
+            .string()
+            .nullish()
+            .describe(
+              "Communication channel (Phone, Text, Email, System, etc.)",
+            ),
+          phase: zod
+            .string()
+            .nullish()
+            .describe("Cadence phase label (e.g. Phase 1 - Speed to Lead)"),
+          dayOffset: zod
+            .number()
+            .describe("Days from plan start date this step is scheduled"),
+          touchNumber: zod
+            .number()
+            .nullish()
+            .describe("Sequential touch number within the cadence"),
           dueDate: zod.coerce.date().nullish(),
           scheduledSendDate: zod.coerce.date().nullish(),
           emailSentAt: zod.coerce.date().nullish(),
@@ -1957,6 +2001,10 @@ export const GetLiveUpdateContextResponse = zod.object({
             .number()
             .nullish()
             .describe("Contact id of whoever completed this step"),
+          completedByName: zod
+            .string()
+            .nullish()
+            .describe("Resolved name of the person who completed this step"),
           completionNote: zod.string().nullish(),
           createdAt: zod.coerce.date(),
           updatedAt: zod.coerce.date(),
@@ -3067,6 +3115,7 @@ export const ListAcceptanceRequestsResponse = zod.array(
 export const ListFollowUpPlansQueryParams = zod.object({
   referralId: zod.coerce.number().optional(),
   contactId: zod.coerce.number().optional(),
+  leadId: zod.coerce.number().optional(),
   status: zod.enum(["active", "completed", "cancelled"]).optional(),
 });
 
@@ -3079,6 +3128,9 @@ export const ListFollowUpPlansResponseItem = zod.object({
   referralTitle: zod.string().nullish(),
   contactId: zod.number().nullish(),
   contactName: zod.string().nullish(),
+  leadId: zod.number().nullish(),
+  leadName: zod.string().nullish(),
+  startDate: zod.coerce.date().nullish(),
   steps: zod.array(
     zod.object({
       id: zod.number(),
@@ -3101,6 +3153,21 @@ export const ListFollowUpPlansResponseItem = zod.object({
         .describe(
           "Pipeline stage this step is associated with; null means the step applies to all stages",
         ),
+      channel: zod
+        .string()
+        .nullish()
+        .describe("Communication channel (Phone, Text, Email, System, etc.)"),
+      phase: zod
+        .string()
+        .nullish()
+        .describe("Cadence phase label (e.g. Phase 1 - Speed to Lead)"),
+      dayOffset: zod
+        .number()
+        .describe("Days from plan start date this step is scheduled"),
+      touchNumber: zod
+        .number()
+        .nullish()
+        .describe("Sequential touch number within the cadence"),
       dueDate: zod.coerce.date().nullish(),
       scheduledSendDate: zod.coerce.date().nullish(),
       emailSentAt: zod.coerce.date().nullish(),
@@ -3109,6 +3176,10 @@ export const ListFollowUpPlansResponseItem = zod.object({
         .number()
         .nullish()
         .describe("Contact id of whoever completed this step"),
+      completedByName: zod
+        .string()
+        .nullish()
+        .describe("Resolved name of the person who completed this step"),
       completionNote: zod.string().nullish(),
       createdAt: zod.coerce.date(),
       updatedAt: zod.coerce.date(),
@@ -3131,6 +3202,8 @@ export const CreateFollowUpPlanBody = zod.object({
   description: zod.string().optional(),
   referralId: zod.number().optional(),
   contactId: zod.number().optional(),
+  leadId: zod.number().optional(),
+  startDate: zod.coerce.date().optional(),
   steps: zod
     .array(
       zod.object({
@@ -3146,6 +3219,10 @@ export const CreateFollowUpPlanBody = zod.object({
             "closed dead",
           ])
           .optional(),
+        channel: zod.string().optional(),
+        phase: zod.string().optional(),
+        dayOffset: zod.number().optional(),
+        touchNumber: zod.number().optional(),
         dueDate: zod.coerce.date().optional(),
         scheduledSendDate: zod.coerce.date().optional(),
       }),
@@ -3169,6 +3246,9 @@ export const GetFollowUpPlanResponse = zod.object({
   referralTitle: zod.string().nullish(),
   contactId: zod.number().nullish(),
   contactName: zod.string().nullish(),
+  leadId: zod.number().nullish(),
+  leadName: zod.string().nullish(),
+  startDate: zod.coerce.date().nullish(),
   steps: zod.array(
     zod.object({
       id: zod.number(),
@@ -3191,6 +3271,21 @@ export const GetFollowUpPlanResponse = zod.object({
         .describe(
           "Pipeline stage this step is associated with; null means the step applies to all stages",
         ),
+      channel: zod
+        .string()
+        .nullish()
+        .describe("Communication channel (Phone, Text, Email, System, etc.)"),
+      phase: zod
+        .string()
+        .nullish()
+        .describe("Cadence phase label (e.g. Phase 1 - Speed to Lead)"),
+      dayOffset: zod
+        .number()
+        .describe("Days from plan start date this step is scheduled"),
+      touchNumber: zod
+        .number()
+        .nullish()
+        .describe("Sequential touch number within the cadence"),
       dueDate: zod.coerce.date().nullish(),
       scheduledSendDate: zod.coerce.date().nullish(),
       emailSentAt: zod.coerce.date().nullish(),
@@ -3199,6 +3294,10 @@ export const GetFollowUpPlanResponse = zod.object({
         .number()
         .nullish()
         .describe("Contact id of whoever completed this step"),
+      completedByName: zod
+        .string()
+        .nullish()
+        .describe("Resolved name of the person who completed this step"),
       completionNote: zod.string().nullish(),
       createdAt: zod.coerce.date(),
       updatedAt: zod.coerce.date(),
@@ -3222,6 +3321,8 @@ export const UpdateFollowUpPlanBody = zod.object({
   description: zod.string().optional(),
   referralId: zod.number().optional(),
   contactId: zod.number().optional(),
+  leadId: zod.number().optional(),
+  startDate: zod.coerce.date().optional(),
   steps: zod
     .array(
       zod.object({
@@ -3237,6 +3338,10 @@ export const UpdateFollowUpPlanBody = zod.object({
             "closed dead",
           ])
           .optional(),
+        channel: zod.string().optional(),
+        phase: zod.string().optional(),
+        dayOffset: zod.number().optional(),
+        touchNumber: zod.number().optional(),
         dueDate: zod.coerce.date().optional(),
         scheduledSendDate: zod.coerce.date().optional(),
       }),
@@ -3253,6 +3358,9 @@ export const UpdateFollowUpPlanResponse = zod.object({
   referralTitle: zod.string().nullish(),
   contactId: zod.number().nullish(),
   contactName: zod.string().nullish(),
+  leadId: zod.number().nullish(),
+  leadName: zod.string().nullish(),
+  startDate: zod.coerce.date().nullish(),
   steps: zod.array(
     zod.object({
       id: zod.number(),
@@ -3275,6 +3383,21 @@ export const UpdateFollowUpPlanResponse = zod.object({
         .describe(
           "Pipeline stage this step is associated with; null means the step applies to all stages",
         ),
+      channel: zod
+        .string()
+        .nullish()
+        .describe("Communication channel (Phone, Text, Email, System, etc.)"),
+      phase: zod
+        .string()
+        .nullish()
+        .describe("Cadence phase label (e.g. Phase 1 - Speed to Lead)"),
+      dayOffset: zod
+        .number()
+        .describe("Days from plan start date this step is scheduled"),
+      touchNumber: zod
+        .number()
+        .nullish()
+        .describe("Sequential touch number within the cadence"),
       dueDate: zod.coerce.date().nullish(),
       scheduledSendDate: zod.coerce.date().nullish(),
       emailSentAt: zod.coerce.date().nullish(),
@@ -3283,6 +3406,10 @@ export const UpdateFollowUpPlanResponse = zod.object({
         .number()
         .nullish()
         .describe("Contact id of whoever completed this step"),
+      completedByName: zod
+        .string()
+        .nullish()
+        .describe("Resolved name of the person who completed this step"),
       completionNote: zod.string().nullish(),
       createdAt: zod.coerce.date(),
       updatedAt: zod.coerce.date(),
@@ -3334,6 +3461,21 @@ export const CompleteFollowUpPlanStepResponse = zod.object({
     .describe(
       "Pipeline stage this step is associated with; null means the step applies to all stages",
     ),
+  channel: zod
+    .string()
+    .nullish()
+    .describe("Communication channel (Phone, Text, Email, System, etc.)"),
+  phase: zod
+    .string()
+    .nullish()
+    .describe("Cadence phase label (e.g. Phase 1 - Speed to Lead)"),
+  dayOffset: zod
+    .number()
+    .describe("Days from plan start date this step is scheduled"),
+  touchNumber: zod
+    .number()
+    .nullish()
+    .describe("Sequential touch number within the cadence"),
   dueDate: zod.coerce.date().nullish(),
   scheduledSendDate: zod.coerce.date().nullish(),
   emailSentAt: zod.coerce.date().nullish(),
@@ -3342,6 +3484,10 @@ export const CompleteFollowUpPlanStepResponse = zod.object({
     .number()
     .nullish()
     .describe("Contact id of whoever completed this step"),
+  completedByName: zod
+    .string()
+    .nullish()
+    .describe("Resolved name of the person who completed this step"),
   completionNote: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
@@ -3376,6 +3522,21 @@ export const UncompleteFollowUpPlanStepResponse = zod.object({
     .describe(
       "Pipeline stage this step is associated with; null means the step applies to all stages",
     ),
+  channel: zod
+    .string()
+    .nullish()
+    .describe("Communication channel (Phone, Text, Email, System, etc.)"),
+  phase: zod
+    .string()
+    .nullish()
+    .describe("Cadence phase label (e.g. Phase 1 - Speed to Lead)"),
+  dayOffset: zod
+    .number()
+    .describe("Days from plan start date this step is scheduled"),
+  touchNumber: zod
+    .number()
+    .nullish()
+    .describe("Sequential touch number within the cadence"),
   dueDate: zod.coerce.date().nullish(),
   scheduledSendDate: zod.coerce.date().nullish(),
   emailSentAt: zod.coerce.date().nullish(),
@@ -3384,6 +3545,10 @@ export const UncompleteFollowUpPlanStepResponse = zod.object({
     .number()
     .nullish()
     .describe("Contact id of whoever completed this step"),
+  completedByName: zod
+    .string()
+    .nullish()
+    .describe("Resolved name of the person who completed this step"),
   completionNote: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
@@ -3421,6 +3586,21 @@ export const CompleteFollowUpStepResponse = zod.object({
     .describe(
       "Pipeline stage this step is associated with; null means the step applies to all stages",
     ),
+  channel: zod
+    .string()
+    .nullish()
+    .describe("Communication channel (Phone, Text, Email, System, etc.)"),
+  phase: zod
+    .string()
+    .nullish()
+    .describe("Cadence phase label (e.g. Phase 1 - Speed to Lead)"),
+  dayOffset: zod
+    .number()
+    .describe("Days from plan start date this step is scheduled"),
+  touchNumber: zod
+    .number()
+    .nullish()
+    .describe("Sequential touch number within the cadence"),
   dueDate: zod.coerce.date().nullish(),
   scheduledSendDate: zod.coerce.date().nullish(),
   emailSentAt: zod.coerce.date().nullish(),
@@ -3429,6 +3609,10 @@ export const CompleteFollowUpStepResponse = zod.object({
     .number()
     .nullish()
     .describe("Contact id of whoever completed this step"),
+  completedByName: zod
+    .string()
+    .nullish()
+    .describe("Resolved name of the person who completed this step"),
   completionNote: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
@@ -3462,6 +3646,21 @@ export const UncompleteFollowUpStepResponse = zod.object({
     .describe(
       "Pipeline stage this step is associated with; null means the step applies to all stages",
     ),
+  channel: zod
+    .string()
+    .nullish()
+    .describe("Communication channel (Phone, Text, Email, System, etc.)"),
+  phase: zod
+    .string()
+    .nullish()
+    .describe("Cadence phase label (e.g. Phase 1 - Speed to Lead)"),
+  dayOffset: zod
+    .number()
+    .describe("Days from plan start date this step is scheduled"),
+  touchNumber: zod
+    .number()
+    .nullish()
+    .describe("Sequential touch number within the cadence"),
   dueDate: zod.coerce.date().nullish(),
   scheduledSendDate: zod.coerce.date().nullish(),
   emailSentAt: zod.coerce.date().nullish(),
@@ -3470,6 +3669,10 @@ export const UncompleteFollowUpStepResponse = zod.object({
     .number()
     .nullish()
     .describe("Contact id of whoever completed this step"),
+  completedByName: zod
+    .string()
+    .nullish()
+    .describe("Resolved name of the person who completed this step"),
   completionNote: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
@@ -3598,6 +3801,7 @@ export const AssignPlanTemplateParams = zod.object({
 export const AssignPlanTemplateBody = zod.object({
   contactId: zod.number().optional(),
   referralId: zod.number().optional(),
+  leadId: zod.number().optional(),
   startDate: zod.coerce
     .date()
     .optional()

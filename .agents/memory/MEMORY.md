@@ -1,2 +1,3 @@
-- [contactId-nullable-comms](contactId-nullable-comms.md) — communications.contact_id is nullable; all eq(contactsTable.id, c.contactId) calls must guard against null
-- [zod-in-api-server](zod-in-api-server.md) — api-server did not have zod as a direct dep; added "zod": "catalog:" to use inline z.object() in route handlers
+- [Cadence system schema](cadence-schema.md) — follow_up_steps/plan_template_steps have channel/phase/dayOffset/touchNumber/completedByName; follow_up_plans has leadId/startDate
+- [DB migration pattern](db-migration-pattern.md) — use direct psql ALTER TABLE, never drizzle push; update Drizzle schema file in lockstep
+- [API route write guard](api-write-guard.md) — the write tool requires a read call in the same session before overwriting a file

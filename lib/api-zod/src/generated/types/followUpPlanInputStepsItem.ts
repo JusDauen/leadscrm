@@ -11,6 +11,10 @@ export type FollowUpPlanInputStepsItem = {
   title: string;
   notes?: string;
   pipelineStage?: FollowUpPlanInputStepsItemPipelineStage;
+  channel?: string;
+  phase?: string;
+  dayOffset?: number;
+  touchNumber?: number;
   dueDate?: Date;
   scheduledSendDate?: Date;
 };

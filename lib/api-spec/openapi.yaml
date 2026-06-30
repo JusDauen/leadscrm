@@ -1950,6 +1950,9 @@ paths:
         - name: contactId
           in: query
           schema: { type: integer }
+        - name: leadId
+          in: query
+          schema: { type: integer }
         - name: status
           in: query
           schema: { type: string, enum: [active, completed, cancelled] }
@@ -4504,7 +4507,7 @@ components:
 
     FollowUpStep:
       type: object
-      required: [id, planId, title, sortOrder, status, createdAt, updatedAt]
+      required: [id, planId, title, sortOrder, status, dayOffset, createdAt, updatedAt]
       properties:
         id:
           type: integer
@@ -4523,6 +4526,18 @@ components:
           type: ["string", "null"]
           enum: ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead", null]
           description: Pipeline stage this step is associated with; null means the step applies to all stages
+        channel:
+          type: ["string", "null"]
+          description: Communication channel (Phone, Text, Email, System, etc.)
+        phase:
+          type: ["string", "null"]
+          description: Cadence phase label (e.g. Phase 1 - Speed to Lead)
+        dayOffset:
+          type: integer
+          description: Days from plan start date this step is scheduled
+        touchNumber:
+          type: ["integer", "null"]
+          description: Sequential touch number within the cadence
         dueDate:
           type: ["string", "null"]
           format: date-time
@@ -4538,6 +4553,9 @@ components:
         completedBy:
           type: ["integer", "null"]
           description: Contact id of whoever completed this step
+        completedByName:
+          type: ["string", "null"]
+          description: Resolved name of the person who completed this step
         completionNote:
           type: ["string", "null"]
         createdAt:
@@ -4568,6 +4586,13 @@ components:
           type: ["integer", "null"]
         contactName:
           type: ["string", "null"]
+        leadId:
+          type: ["integer", "null"]
+        leadName:
+          type: ["string", "null"]
+        startDate:
+          type: ["string", "null"]
+          format: date-time
         steps:
           type: array
           items:
@@ -4595,6 +4620,11 @@ components:
           type: integer
         contactId:
           type: integer
+        leadId:
+          type: integer
+        startDate:
+          type: string
+          format: date-time
         steps:
           type: array
           items:
@@ -4608,6 +4638,14 @@ components:
               pipelineStage:
                 type: string
                 enum: ["initial contact", "needs assessment", "showing/meeting scheduled", "under contract", "closed won", "closed dead"]
+              channel:
+                type: string
+              phase:
+                type: string
+              dayOffset:
+                type: integer
+              touchNumber:
+                type: integer
               dueDate:
                 type: string
                 format: date-time
@@ -4812,6 +4850,8 @@ components:
         contactId:
           type: integer
         referralId:
+          type: integer
+        leadId:
           type: integer
         startDate:
           type: string

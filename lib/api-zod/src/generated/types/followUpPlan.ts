@@ -22,6 +22,12 @@ export interface FollowUpPlan {
   contactId?: number | null;
   /** @nullable */
   contactName?: string | null;
+  /** @nullable */
+  leadId?: number | null;
+  /** @nullable */
+  leadName?: string | null;
+  /** @nullable */
+  startDate?: Date | null;
   steps: FollowUpStep[];
   totalSteps: number;
   completedSteps: number;

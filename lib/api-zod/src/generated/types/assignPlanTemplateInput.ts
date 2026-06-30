@@ -9,6 +9,7 @@
 export interface AssignPlanTemplateInput {
   contactId?: number;
   referralId?: number;
+  leadId?: number;
   /** Date from which day offsets are calculated (defaults to today) */
   startDate?: Date;
 }

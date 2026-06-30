@@ -1710,6 +1710,23 @@ export interface FollowUpStep {
    * @nullable
    */
   pipelineStage?: FollowUpStepPipelineStage;
+  /**
+   * Communication channel (Phone, Text, Email, System, etc.)
+   * @nullable
+   */
+  channel?: string | null;
+  /**
+   * Cadence phase label (e.g. Phase 1 - Speed to Lead)
+   * @nullable
+   */
+  phase?: string | null;
+  /** Days from plan start date this step is scheduled */
+  dayOffset: number;
+  /**
+   * Sequential touch number within the cadence
+   * @nullable
+   */
+  touchNumber?: number | null;
   /** @nullable */
   dueDate?: string | null;
   /** @nullable */
@@ -1723,6 +1740,11 @@ export interface FollowUpStep {
    * @nullable
    */
   completedBy?: number | null;
+  /**
+   * Resolved name of the person who completed this step
+   * @nullable
+   */
+  completedByName?: string | null;
   /** @nullable */
   completionNote?: string | null;
   createdAt: string;
@@ -1743,6 +1765,12 @@ export interface FollowUpPlan {
   contactId?: number | null;
   /** @nullable */
   contactName?: string | null;
+  /** @nullable */
+  leadId?: number | null;
+  /** @nullable */
+  leadName?: string | null;
+  /** @nullable */
+  startDate?: string | null;
   steps: FollowUpStep[];
   totalSteps: number;
   completedSteps: number;
@@ -1846,6 +1874,10 @@ export type FollowUpPlanInputStepsItem = {
   title: string;
   notes?: string;
   pipelineStage?: FollowUpPlanInputStepsItemPipelineStage;
+  channel?: string;
+  phase?: string;
+  dayOffset?: number;
+  touchNumber?: number;
   dueDate?: string;
   scheduledSendDate?: string;
 };
@@ -1855,6 +1887,8 @@ export interface FollowUpPlanInput {
   description?: string;
   referralId?: number;
   contactId?: number;
+  leadId?: number;
+  startDate?: string;
   steps?: FollowUpPlanInputStepsItem[];
 }
 
@@ -2048,6 +2082,7 @@ export interface PlanTemplateInput {
 export interface AssignPlanTemplateInput {
   contactId?: number;
   referralId?: number;
+  leadId?: number;
   /** Date from which day offsets are calculated (defaults to today) */
   startDate?: string;
 }
@@ -2872,6 +2907,7 @@ export type ProcessScheduledEmails200 = {
 export type ListFollowUpPlansParams = {
   referralId?: number;
   contactId?: number;
+  leadId?: number;
   status?: ListFollowUpPlansStatus;
 };
 

@@ -8,6 +8,7 @@ import {
   followUpStepsTable,
   contactsTable,
   referralsTable,
+  leadsTable,
 } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -52,13 +53,19 @@ router.post("/plan-templates", async (req, res): Promise<void> => {
 
   if (Array.isArray(steps) && steps.length > 0) {
     await db.insert(planTemplateStepsTable).values(
-      steps.map((s: { title: string; notes?: string; dayOffset?: number; pipelineStage?: string }, i: number) => ({
+      steps.map((s: {
+        title: string; notes?: string; dayOffset?: number;
+        pipelineStage?: string; channel?: string; phase?: string; touchNumber?: number;
+      }, i: number) => ({
         templateId: t.id,
         title: s.title,
         notes: s.notes ?? null,
         dayOffset: typeof s.dayOffset === "number" ? s.dayOffset : 0,
         sortOrder: i,
         pipelineStage: s.pipelineStage ?? null,
+        channel: s.channel ?? null,
+        phase: s.phase ?? null,
+        touchNumber: typeof s.touchNumber === "number" ? s.touchNumber : null,
       }))
     );
   }
@@ -76,12 +83,12 @@ router.delete("/plan-templates/:id", async (req, res): Promise<void> => {
   res.sendStatus(204);
 });
 
-// Assign template → creates a follow-up plan
+// Assign template → creates a follow-up plan with scheduled steps
 router.post("/plan-templates/:id/assign", async (req, res): Promise<void> => {
   const id = parseInt(req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const { contactId, referralId, startDate } = req.body ?? {};
+  const { contactId, referralId, leadId, startDate } = req.body ?? {};
   const start = startDate ? new Date(startDate) : new Date();
   if (isNaN(start.getTime())) { res.status(400).json({ error: "Invalid startDate" }); return; }
 
@@ -97,36 +104,49 @@ router.post("/plan-templates/:id/assign", async (req, res): Promise<void> => {
   const [plan] = await db.insert(followUpPlansTable).values({
     title: t.title,
     description: t.description ?? null,
-    referralId: referralId ? parseInt(referralId, 10) : null,
-    contactId: contactId ? parseInt(contactId, 10) : null,
+    referralId: referralId ? parseInt(String(referralId), 10) : null,
+    contactId: contactId ? parseInt(String(contactId), 10) : null,
+    leadId: leadId ? parseInt(String(leadId), 10) : null,
+    startDate: start,
     status: "active",
   }).returning();
 
   if (templateSteps.length > 0) {
     await db.insert(followUpStepsTable).values(
       templateSteps.map((s, i) => {
-        const sendDate = new Date(start);
-        sendDate.setDate(sendDate.getDate() + s.dayOffset);
+        const dueDate = new Date(start);
+        dueDate.setDate(dueDate.getDate() + s.dayOffset);
         return {
           planId: plan.id,
           title: s.title,
           notes: s.notes ?? null,
           sortOrder: i,
           pipelineStage: s.pipelineStage ?? null,
-          scheduledSendDate: s.dayOffset >= 0 ? sendDate : null,
+          channel: s.channel ?? null,
+          phase: s.phase ?? null,
+          dayOffset: s.dayOffset,
+          touchNumber: s.touchNumber ?? null,
+          scheduledSendDate: dueDate,
           status: "pending" as const,
         };
       })
     );
   }
 
-  // Enrich the new plan before returning
-  const steps = await db.select().from(followUpStepsTable).where(eq(followUpStepsTable.planId, plan.id));
+  const steps = await db
+    .select()
+    .from(followUpStepsTable)
+    .where(eq(followUpStepsTable.planId, plan.id))
+    .orderBy(followUpStepsTable.sortOrder);
+
   const [contact] = plan.contactId
     ? await db.select().from(contactsTable).where(eq(contactsTable.id, plan.contactId!))
     : [null];
   const [referral] = plan.referralId
     ? await db.select().from(referralsTable).where(eq(referralsTable.id, plan.referralId!))
+    : [null];
+  const [lead] = plan.leadId
+    ? await db.select().from(leadsTable).where(eq(leadsTable.id, plan.leadId!))
     : [null];
 
   res.status(201).json({
@@ -136,6 +156,7 @@ router.post("/plan-templates/:id/assign", async (req, res): Promise<void> => {
     completedSteps: 0,
     contactName: contact ? `${contact.firstName} ${contact.lastName}` : null,
     referralTitle: referral?.title ?? null,
+    leadName: lead ? [lead.firstName, lead.lastName].filter(Boolean).join(" ") : null,
   });
 });
 

@@ -21,6 +21,23 @@ export interface FollowUpStep {
    * @nullable
    */
   pipelineStage?: FollowUpStepPipelineStage;
+  /**
+   * Communication channel (Phone, Text, Email, System, etc.)
+   * @nullable
+   */
+  channel?: string | null;
+  /**
+   * Cadence phase label (e.g. Phase 1 - Speed to Lead)
+   * @nullable
+   */
+  phase?: string | null;
+  /** Days from plan start date this step is scheduled */
+  dayOffset: number;
+  /**
+   * Sequential touch number within the cadence
+   * @nullable
+   */
+  touchNumber?: number | null;
   /** @nullable */
   dueDate?: Date | null;
   /** @nullable */
@@ -34,6 +51,11 @@ export interface FollowUpStep {
    * @nullable
    */
   completedBy?: number | null;
+  /**
+   * Resolved name of the person who completed this step
+   * @nullable
+   */
+  completedByName?: string | null;
   /** @nullable */
   completionNote?: string | null;
   createdAt: Date;

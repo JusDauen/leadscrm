@@ -3,7 +3,7 @@ import {
   Phone, Mail, User, MessageSquare, Calendar, ArrowRight,
   Plus, Search, Edit, Trash2, CheckCircle2, Clock, XCircle,
   PhoneCall, PhoneOutgoing, CalendarCheck, StickyNote, TrendingUp,
-  ChevronRight, Send,
+  ChevronRight, Send, ListChecks, CheckCheck, RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,7 +34,15 @@ import {
   useListReferralSources,
   useListContacts,
   useSendMessageToLead,
+  useListPlanTemplates,
+  useAssignPlanTemplate,
+  useListFollowUpPlans,
+  getListFollowUpPlansQueryKey,
+  useCompleteFollowUpStep,
+  useUncompleteFollowUpStep,
   type Lead,
+  type FollowUpPlan,
+  type FollowUpStep,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -148,6 +156,10 @@ export default function LeadPipeline() {
   const [msgSubject, setMsgSubject] = useState("");
   const [msgBody, setMsgBody] = useState("");
 
+  // cadence state
+  const [showAssignCadence, setShowAssignCadence] = useState(false);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
+
   const stageParam = filterStage !== "all" ? { stage: filterStage } : undefined;
   const { data: leads = [], isLoading } = useListLeads(stageParam);
   const { data: detail, refetch: refetchDetail } = useGetLead(selectedId ?? 0, {
@@ -162,6 +174,21 @@ export default function LeadPipeline() {
   const addActivity = useAddLeadActivity();
   const convertLead = useConvertLeadToReferral();
   const sendMessage = useSendMessageToLead();
+
+  // cadence queries & mutations
+  const { data: planTemplates = [] } = useListPlanTemplates();
+  const leadPlansParams = selectedId ? { leadId: selectedId } : {};
+  const { data: leadPlans = [], refetch: refetchPlans } = useListFollowUpPlans(
+    leadPlansParams,
+    { query: { enabled: selectedId !== null, queryKey: getListFollowUpPlansQueryKey(leadPlansParams) } }
+  );
+  const activePlan: FollowUpPlan | undefined = (leadPlans as FollowUpPlan[]).find(
+    (p: FollowUpPlan) => p.status === "active"
+  ) ?? (leadPlans as FollowUpPlan[])[0];
+
+  const assignTemplate = useAssignPlanTemplate();
+  const completeStep = useCompleteFollowUpStep();
+  const uncompleteStep = useUncompleteFollowUpStep();
 
   const agents = allContacts.filter((c: any) => c.type === "agent");
 
@@ -290,6 +317,43 @@ export default function LeadPipeline() {
     if (tpl.subject || idx < LEAD_MESSAGE_TEMPLATES.length - 1) setMsgSubject(tpl.subject);
     if (tpl.body) setMsgBody(tpl.body.replace(/\{leadName\}/g, name));
     else if (idx === LEAD_MESSAGE_TEMPLATES.length - 1) { setMsgSubject(""); setMsgBody(""); }
+  }
+
+  // ── Cadence handlers ────────────────────────────────────────────────────────
+
+  async function handleAssignCadence() {
+    if (!selectedId || !selectedTemplateId) return;
+    try {
+      await assignTemplate.mutateAsync({
+        id: Number(selectedTemplateId),
+        data: { leadId: selectedId, startDate: new Date().toISOString() },
+      });
+      setShowAssignCadence(false);
+      setSelectedTemplateId("");
+      refetchPlans();
+      toast({ title: "Cadence assigned" });
+    } catch {
+      toast({ title: "Failed to assign cadence", variant: "destructive" });
+    }
+  }
+
+  async function handleCompleteStep(stepId: number) {
+    try {
+      await completeStep.mutateAsync({ id: stepId, data: {} });
+      refetchPlans();
+      toast({ title: "Step marked complete" });
+    } catch {
+      toast({ title: "Failed to complete step", variant: "destructive" });
+    }
+  }
+
+  async function handleUncompleteStep(stepId: number) {
+    try {
+      await uncompleteStep.mutateAsync({ id: stepId });
+      refetchPlans();
+    } catch {
+      toast({ title: "Failed to undo step", variant: "destructive" });
+    }
   }
 
   async function handleSendMsg() {
@@ -562,6 +626,140 @@ export default function LeadPipeline() {
               </CardContent>
             </Card>
 
+            {/* ── Follow-up cadence ── */}
+            <Card>
+              <CardContent className="pt-4">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <ListChecks className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Follow-up Cadence</span>
+                  </div>
+                  {isAdmin && !activePlan && (
+                    <Button size="sm" variant="outline" onClick={() => { setSelectedTemplateId(""); setShowAssignCadence(true); }}>
+                      <Plus className="h-3.5 w-3.5 mr-1" /> Assign Cadence
+                    </Button>
+                  )}
+                  {isAdmin && activePlan && (
+                    <Button size="sm" variant="ghost" onClick={() => { setSelectedTemplateId(""); setShowAssignCadence(true); }}>
+                      <Plus className="h-3.5 w-3.5 mr-1" /> Reassign
+                    </Button>
+                  )}
+                </div>
+
+                {!activePlan ? (
+                  <p className="text-sm text-muted-foreground italic">
+                    No cadence assigned yet.{isAdmin ? ' Use "Assign Cadence" to start a follow-up plan.' : ""}
+                  </p>
+                ) : (
+                  <div>
+                    {/* Plan header */}
+                    <div className="flex items-center justify-between mb-3">
+                      <div>
+                        <div className="font-medium text-sm">{activePlan.title}</div>
+                        <div className="text-xs text-muted-foreground mt-0.5">
+                          {activePlan.completedSteps} of {activePlan.totalSteps} steps complete
+                          {activePlan.startDate && (
+                            <> · started {format(new Date(activePlan.startDate), "MMM d")}</>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {activePlan.status === "completed" ? (
+                          <Badge variant="outline" className="bg-green-100 text-green-700 border-green-200">
+                            <CheckCheck className="h-3 w-3 mr-1" /> Complete
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="bg-blue-100 text-blue-700 border-blue-200">
+                            Active
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Progress bar */}
+                    <div className="w-full bg-muted rounded-full h-1.5 mb-4">
+                      <div
+                        className="bg-primary rounded-full h-1.5 transition-all"
+                        style={{ width: `${activePlan.totalSteps > 0 ? (activePlan.completedSteps / activePlan.totalSteps) * 100 : 0}%` }}
+                      />
+                    </div>
+
+                    {/* Steps grouped by phase */}
+                    {(() => {
+                      const steps = activePlan.steps as FollowUpStep[];
+                      const phases: Record<string, FollowUpStep[]> = {};
+                      for (const step of steps) {
+                        const phase = step.phase ?? "Steps";
+                        if (!phases[phase]) phases[phase] = [];
+                        phases[phase].push(step);
+                      }
+                      return Object.entries(phases).map(([phase, phaseSteps]) => (
+                        <div key={phase} className="mb-4">
+                          <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-primary/40 inline-block" />
+                            {phase}
+                          </div>
+                          <div className="space-y-1.5">
+                            {phaseSteps.map((step: FollowUpStep) => {
+                              const done = step.status === "completed";
+                              return (
+                                <div
+                                  key={step.id}
+                                  className={`flex items-start gap-2.5 p-2.5 rounded-lg border transition-colors ${
+                                    done ? "bg-muted/40 border-muted" : "bg-white border-border hover:border-primary/30"
+                                  }`}
+                                >
+                                  <button
+                                    onClick={() => done ? handleUncompleteStep(step.id) : handleCompleteStep(step.id)}
+                                    disabled={completeStep.isPending || uncompleteStep.isPending}
+                                    className={`mt-0.5 shrink-0 w-4.5 h-4.5 rounded-full border-2 flex items-center justify-center transition-colors ${
+                                      done
+                                        ? "border-green-500 bg-green-500 text-white"
+                                        : "border-muted-foreground/40 hover:border-primary"
+                                    }`}
+                                    style={{ width: 18, height: 18 }}
+                                    title={done ? "Mark incomplete" : "Mark complete"}
+                                  >
+                                    {done && <CheckCheck className="h-2.5 w-2.5" />}
+                                  </button>
+                                  <div className="flex-1 min-w-0">
+                                    <div className={`text-sm leading-snug ${done ? "line-through text-muted-foreground" : ""}`}>
+                                      {step.touchNumber && (
+                                        <span className="text-xs font-semibold text-muted-foreground mr-1">#{step.touchNumber}</span>
+                                      )}
+                                      {step.title}
+                                    </div>
+                                    <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                                      {step.channel && (
+                                        <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{step.channel}</span>
+                                      )}
+                                      {step.scheduledSendDate && (
+                                        <span className="text-xs text-muted-foreground">
+                                          Day {step.dayOffset}
+                                          {" · "}
+                                          {format(new Date(step.scheduledSendDate), "MMM d")}
+                                        </span>
+                                      )}
+                                      {done && step.completedByName && (
+                                        <span className="text-xs text-green-700">✓ {step.completedByName}</span>
+                                      )}
+                                    </div>
+                                    {step.notes && !done && (
+                                      <p className="text-xs text-muted-foreground mt-1 italic">{step.notes}</p>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ));
+                    })()}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
             {/* ── Activity timeline ── */}
             {detail.activities && detail.activities.length > 0 && (
               <Card>
@@ -765,6 +963,48 @@ export default function LeadPipeline() {
             >
               <Send className="h-4 w-4 mr-1" />
               {sendMessage.isPending ? "Sending…" : `Send ${msgChannel === "email" ? "Email" : "SMS"}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Assign Cadence Dialog ── */}
+      <Dialog open={showAssignCadence} onOpenChange={setShowAssignCadence}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Assign Follow-up Cadence</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1">
+              <Label>Cadence Template <span className="text-destructive">*</span></Label>
+              <Select value={selectedTemplateId} onValueChange={setSelectedTemplateId}>
+                <SelectTrigger><SelectValue placeholder="Select a cadence…" /></SelectTrigger>
+                <SelectContent>
+                  {(planTemplates as any[]).map((t: any) => (
+                    <SelectItem key={t.id} value={String(t.id)}>
+                      {t.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {selectedTemplateId && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  {(planTemplates as any[]).find((t: any) => String(t.id) === selectedTemplateId)?.description}
+                </p>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              The cadence starts today. Steps will be scheduled based on day offsets from the start date.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAssignCadence(false)}>Cancel</Button>
+            <Button
+              onClick={handleAssignCadence}
+              disabled={!selectedTemplateId || assignTemplate.isPending}
+            >
+              <ListChecks className="h-4 w-4 mr-1" />
+              {assignTemplate.isPending ? "Assigning…" : "Assign Cadence"}
             </Button>
           </DialogFooter>
         </DialogContent>

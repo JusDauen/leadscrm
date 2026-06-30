@@ -10,5 +10,6 @@ import type { ListFollowUpPlansStatus } from "./listFollowUpPlansStatus";
 export type ListFollowUpPlansParams = {
   referralId?: number;
   contactId?: number;
+  leadId?: number;
   status?: ListFollowUpPlansStatus;
 };

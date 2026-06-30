@@ -12,5 +12,7 @@ export interface FollowUpPlanInput {
   description?: string;
   referralId?: number;
   contactId?: number;
+  leadId?: number;
+  startDate?: Date;
   steps?: FollowUpPlanInputStepsItem[];
 }
